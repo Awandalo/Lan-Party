@@ -15,7 +15,6 @@ const browserPath = process.env.LAN_PARTY_TEST_BROWSER ??
   (process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'chromium');
 
 let server, browser, profile, tempRoot, socket, origin, sequence = 0;
-const replies = new Map();
 const states = new Map();
 
 async function until(read, label) {
@@ -29,18 +28,22 @@ async function until(read, label) {
 }
 async function cdp(method, params = {}) {
   const id = ++sequence;
+  const listener = new AbortController();
   let timeout;
   try {
     const response = await new Promise((resolve, reject) => {
       timeout = setTimeout(() => reject(new Error('Browser did not respond to ' + method)), 5000);
-      replies.set(id, resolve);
+      socket.addEventListener('message', event => {
+        const reply = JSON.parse(event.data);
+        if (reply?.id === id) resolve(reply);
+      }, { signal: listener.signal });
       socket.send(JSON.stringify({ id, method, params }));
     });
     assert.ok(!response.error, response.error?.message);
     return response.result;
   } finally {
     clearTimeout(timeout);
-    replies.delete(id);
+    listener.abort();
   }
 }
 async function inPage(expression) {
@@ -144,10 +147,6 @@ before(async () => {
   const port = (await readFile(portFile, 'utf8')).split(/\r?\n/)[0];
   const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(5000) })).json();
   socket = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
-  socket.addEventListener('message', event => {
-    const data = JSON.parse(event.data), resolve = replies.get(data.id);
-    if (resolve) { replies.delete(data.id); resolve(data); }
-  });
   await until(() => {
     if (socket.readyState === WebSocket.CLOSED) throw new Error('Browser debugger connection closed');
     return socket.readyState === WebSocket.OPEN;
