@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+import { after, before, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const require = createRequire(import.meta.url);
+const { build } = createRequire(require.resolve('wrangler/package.json'))('esbuild');
+const browserPath = process.env.LAN_PARTY_TEST_BROWSER ??
+  (process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'chromium');
+
+let server, browser, profile, tempRoot, socket, origin, sequence = 0;
+const replies = new Map();
+const states = new Map();
+
+async function until(read, label) {
+  const end = Date.now() + 8000;
+  while (Date.now() < end) {
+    const value = await read();
+    if (value) return value;
+    await delay(50);
+  }
+  throw Error('Timed out waiting for ' + label);
+}
+async function cdp(method, params = {}) {
+  const id = ++sequence;
+  let timeout;
+  try {
+    const response = await new Promise((resolve, reject) => {
+      timeout = setTimeout(() => reject(new Error('Browser did not respond to ' + method)), 5000);
+      replies.set(id, resolve);
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+    assert.ok(!response.error, response.error?.message);
+    return response.result;
+  } finally {
+    clearTimeout(timeout);
+    replies.delete(id);
+  }
+}
+async function inPage(expression) {
+  const response = await cdp('Runtime.evaluate', { expression, returnByValue: true });
+  assert.ok(!response.exceptionDetails, response.exceptionDetails?.exception?.description);
+  return response.result.value;
+}
+const button = name => 'Array.from(document.querySelectorAll("button")).find(b => b.textContent.trim() === ' + JSON.stringify(name) + ')';
+async function click(name) {
+  await until(() => inPage('Boolean(' + button(name) + ' && !' + button(name) + '.matches(":disabled"))'), name);
+  await inPage(button(name) + '.click()');
+}
+const ack = 'document.querySelector(".finance-final-confirm input[required]")';
+const finish = () => click('Finish event');
+
+async function open(scenario) {
+  states.set(scenario, { revision: 1, instructions: '', instructionPosts: 0, finalizeRevisions: [], finalized: false, failedRead: false });
+  await cdp('Page.navigate', { url: origin + '/' + scenario });
+  await click('Next: bills');
+}
+
+before(async () => {
+  const output = await build({
+    stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
+      import React from 'react';
+      import { createRoot } from 'react-dom/client';
+      import FinishEventWizard from './src/components/FinishEventWizard';
+      createRoot(document.querySelector('#root')).render(<FinishEventWizard id={location.pathname.slice(1)}
+        title="Fictional LAN" revision={1} onChange={()=>{}} onClose={()=>{}} onFinished={()=>{}}/>);
+    ` },
+    bundle: true, write: false, loader: { '.css': 'empty' },
+    define: { 'import.meta.env.DEV': 'false', 'import.meta.env.VITE_AUTH_MODE': 'undefined' },
+    plugins: [{
+      name: 'fictional-staff',
+      setup(plugin) {
+        plugin.onResolve({ filter: /\/lib\/auth$/ }, () => ({ path: 'auth', namespace: 'fictional' }));
+        plugin.onLoad({ filter: /.*/, namespace: 'fictional' }, () => ({
+          contents: 'export const useAuth = () => ({status:"ready",session:{csrfToken:"fictional",account:{userId:"fictional"}},administration:{status:"ready",revision:1}});',
+        }));
+      },
+    }],
+  });
+  const bundle = output.outputFiles[0].text;
+  server = createServer(async (req, res) => {
+    const path = req.url;
+    if (path === '/fixture.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bundle);
+      return;
+    }
+    const route = /^\/api\/event-(review|finance)\/([^/]+)(?:\/manage)?$/.exec(path);
+    if (!route && !path.startsWith('/api/')) {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><meta charset="utf-8"><div id="root"></div><script src="/fixture.js"></script>');
+      return;
+    }
+    const json = (status, data) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(data));
+    const state = states.get(route?.[2]);
+    if (!state) return json(404, { error: 'Unexpected fixture request' });
+    if (req.method === 'POST') {
+      let raw = '';
+      for await (const chunk of req) raw += chunk;
+      const body = JSON.parse(raw);
+      if (body.action === 'instructions') {
+        if (++state.instructionPosts === 1) return json(400, { error: 'Fictional save rejected. Check the instructions and retry.' });
+        state.instructions = body.instructions;
+        return json(200, { revision: ++state.revision });
+      }
+      if (body.action !== 'finalize') return json(400, { error: 'Unexpected fixture action' });
+      state.finalizeRevisions.push(body.revision);
+      if (route[2] === 'changed' && state.finalizeRevisions.length === 1) {
+        state.revision++;
+        return json(409, { error: 'The bills changed. Reload before continuing.' });
+      }
+      state.finalized = true;
+      return json(200, { revision: ++state.revision });
+    }
+    if (route[1] === 'review') return json(200, {
+      revision: state.revision, ended: true, open: false, canFinance: true, rentalCents: 10000,
+      days: [], people: [], anonymousDays: [], anonymousPeople: 0, deletedAccounts: 0, activity: [],
+      settings: { payment_url: '', instructions: state.instructions },
+    });
+    if (route[2] === 'refresh' && state.finalized && !state.failedRead) {
+      state.failedRead = true;
+      return json(503, { error: 'Fictional bills refresh unavailable.' });
+    }
+    return json(200, {
+      revision: state.revision, ended: true, finalized: state.finalized, closedAt: 1760000000,
+      rentalCents: 10000, participantDays: state.revision, dailyRateCents: state.revision === 1 ? 10000 : 5000,
+      bills: [], canSkipPaymentEmails: true,
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  origin = 'http://127.0.0.1:' + server.address().port;
+  tempRoot = await realpath(tmpdir());
+  profile = await mkdtemp(join(tempRoot, 'lan-party-finishing-'));
+  browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking',
+    '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
+  let launchError;
+  browser.once('error', error => { launchError = error; });
+  const portFile = join(profile, 'DevToolsActivePort');
+  await until(() => { if (launchError) throw launchError; return existsSync(portFile); }, 'browser startup');
+  const port = (await readFile(portFile, 'utf8')).split(/\r?\n/)[0];
+  const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(5000) })).json();
+  socket = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
+  socket.addEventListener('message', event => {
+    const data = JSON.parse(event.data), resolve = replies.get(data.id);
+    if (resolve) { replies.delete(data.id); resolve(data); }
+  });
+  await until(() => {
+    if (socket.readyState === WebSocket.CLOSED) throw new Error('Browser debugger connection closed');
+    return socket.readyState === WebSocket.OPEN;
+  }, 'browser debugger connection');
+}, { timeout: 25000 });
+
+after(async () => {
+  socket?.close();
+  if (browser?.pid && browser.exitCode === null) {
+    const stopped = new Promise(resolve => browser.once('exit', resolve));
+    browser.kill();
+    await Promise.race([stopped, delay(1200)]);
+  }
+  if (server) {
+    await new Promise(resolve => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
+  }
+  if (profile) {
+    const actual = await realpath(profile);
+    assert.equal(dirname(actual), tempRoot);
+    assert.match(relative(tempRoot, actual), /^lan-party-finishing-[a-zA-Z0-9]+$/);
+    await rm(actual, { recursive: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test('Q01: rejected payment instructions keep input and expose a retry on Bills', async () => {
+  await open('instructions');
+  await inPage('document.querySelector(".review-payment-settings textarea").focus()');
+  await cdp('Input.insertText', { text: 'Fictional payment instructions' });
+  await until(() => inPage('Boolean(document.querySelector(".review-payment-settings input[required]"))'), 'reason input');
+  await inPage('document.querySelector(".review-payment-settings input[required]").focus()');
+  await cdp('Input.insertText', { text: 'Fictional update' });
+  await click('Save payment instructions');
+  await until(() => states.get('instructions').instructionPosts === 1, 'rejected save');
+  await until(() => inPage('Boolean(' + button('Save payment instructions') + ' && !' + button('Save payment instructions') + '.matches(":disabled"))'), 're-enabled save');
+  assert.match(await inPage('document.querySelector(".review-payment-settings").innerText'), /Fictional save rejected/);
+  assert.equal(await inPage('document.querySelector(".review-payment-settings textarea").value'), 'Fictional payment instructions');
+  assert.equal(await inPage('document.querySelector(".review-payment-settings input[required]").value'), 'Fictional update');
+  await click('Save payment instructions');
+  await until(() => states.get('instructions').instructionPosts === 2, 'successful retry');
+  await until(() => inPage('document.querySelector(".review-payment-settings").innerText.includes("Review saved.")'), 'save confirmation');
+  assert.equal(states.get('instructions').instructions, 'Fictional payment instructions');
+});
+
+test('Q02: reloading a changed bill requires acknowledgement again', async () => {
+  await open('changed');
+  await click('Next: confirm');
+  await until(() => inPage(ack + ' && !' + ack + '.matches(":disabled")'), 'acknowledgement');
+  await inPage(ack + '.click()');
+  await finish();
+  await click('Reload latest review');
+  await until(() => inPage('document.querySelector(".finance-totals div:nth-child(2) dd")?.textContent === "2"'), 'new bill revision');
+  assert.equal(await inPage(ack + '.checked'), false);
+  assert.equal(await inPage(button('Finish event') + '.matches(":disabled")'), true);
+  assert.deepEqual(states.get('changed').finalizeRevisions, [1]);
+  await inPage(ack + '.click()');
+  await finish();
+  await click('Done');
+  assert.deepEqual(states.get('changed').finalizeRevisions, [1, 2]);
+});
+
+test('Q03: after a recorded closure, failed refresh can only retry the read', async () => {
+  await open('refresh');
+  await click('Next: confirm');
+  await until(() => inPage(ack + ' && !' + ack + '.matches(":disabled")'), 'acknowledgement');
+  await inPage(ack + '.click()');
+  await finish();
+  await until(() => states.get('refresh').failedRead, 'failed post-closure read');
+  await until(() => inPage('document.querySelector(".finish-event-content").innerText.includes("Fictional bills refresh unavailable.")'), 'refresh error');
+  const content = await inPage('document.querySelector(".finish-event-content").innerText');
+  assert.match(content, /Event finished/);
+  assert.doesNotMatch(content, /These are draft amounts/);
+  assert.equal(await inPage('Boolean(' + button('Finish event') + ')'), false);
+  assert.equal(await inPage('Boolean(' + button('Back') + ')'), false);
+  await until(() => inPage('document.activeElement?.textContent === "Event finished"'), 'focus on closure confirmation');
+  await click('Retry loading final bills');
+  await click('Done');
+  assert.deepEqual(states.get('refresh').finalizeRevisions, [1]);
+});
