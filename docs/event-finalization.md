@@ -113,6 +113,12 @@ to existing project privacy and release review; no new purge policy is implied.
 
 ## Verification and local review
 
+Run `node --test scripts/finish-wizard-browser.test.mjs` from the repository root
+for the #79 regressions. The suite uses fictional responses on a loopback server
+to check payment-instruction save errors, acknowledgement after a bill revision
+changes, and recovery after a confirmed finish. Set `LAN_PARTY_TEST_BROWSER` to
+the path of a Chromium-based browser to override the default (Edge on Windows).
+
 Twelve new checks cover worked rounding and combined bills, complimentary days,
 Planner-only closure, end/closed/name/zero-day validation, stale and concurrent
 closure, operation replay, immutable inputs, live revocation, audit rollback,
