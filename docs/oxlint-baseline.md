@@ -82,5 +82,6 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 ## Rule follow-ups
 
 - `curly` is enabled without an exception. The first follow-up adds the missing braces for all 2,429 diagnostics in the initial inventory. The counts above record the initial scan.
+- `eqeqeq` is enabled without an exception. Three rich-text attribute checks now compare explicitly to `null` and `undefined`, preserving both forms and rejecting unsupported values.
 
 Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.

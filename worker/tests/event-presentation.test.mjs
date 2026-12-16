@@ -43,6 +43,20 @@ test('allowlisted rich text supports tables, headings and marks while rejecting 
  assert.equal(eventDocument('**Legacy bold**').content[0].content[0].marks[0].type,'bold');
 });
 
+test('rich-text validation treats null and omitted attributes alike while rejecting falsy literals',()=>{
+ const paragraph={type:'paragraph',content:[]};
+ const doc=node=>({type:'doc',content:[node]});
+ const list=attrs=>doc({type:'orderedList',attrs,content:[{type:'listItem',content:[paragraph]}]});
+ const table=attrs=>doc({type:'table',content:[{type:'tableRow',content:[{type:'tableCell',attrs,content:[paragraph]}]}]});
+ assert.deepEqual(validateEventDocument(list({type:null})),validateEventDocument(list({})));
+ assert.deepEqual(validateEventDocument(table({colwidth:null,align:null})),validateEventDocument(table({})));
+ for(const value of [false,0,'']){
+  assert.throws(()=>validateEventDocument(list({type:value})),/Invalid numbered list/);
+  assert.throws(()=>validateEventDocument(table({colwidth:value})),/Only simple table cells/);
+  assert.throws(()=>validateEventDocument(table({align:value})),/Only simple table cells/);
+ }
+});
+
 test('date entry rejects malformed years/calendar dates and preserves exact legacy instants',()=>{
  for(const date of ['01/01/101223','01/01/1012','31/02/2027','29/02/2027','00/01/2027','01/13/2027']){assert.equal(eventInputDate(date),null,date);}
  assert.equal(eventInputDate('29/02/2028'),'2028-02-29');

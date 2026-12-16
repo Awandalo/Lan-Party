@@ -40,9 +40,14 @@ export function validateEventDocument(raw:unknown):EventNode {
   }
   if(value.text!==undefined||value.marks!==undefined){throw Error('Invalid block text');}
   if(type==='heading'){if(![2,3,4].includes(Number(attrs?.level))){throw Error('Invalid heading');}result.attrs={level:Number(attrs!.level)};}
-  if(type==='orderedList'){const start=attrs?.start??1;if(!Number.isSafeInteger(start)||Number(start)<1||Number(start)>1000||attrs?.type!=null){throw Error('Invalid numbered list');}result.attrs={start};}
+  if(type==='orderedList'){
+   const start=attrs?.start??1,listType=attrs?.type;
+   if(!Number.isSafeInteger(start)||Number(start)<1||Number(start)>1000||(listType!==null&&listType!==undefined)){throw Error('Invalid numbered list');}
+   result.attrs={start};
+  }
   if(['tableCell','tableHeader'].includes(type)){
-   if((attrs?.colspan??1)!==1||(attrs?.rowspan??1)!==1||attrs?.colwidth!=null||attrs?.align!=null){throw Error('Only simple table cells are supported');}
+   const {colwidth,align}=attrs??{};
+   if((attrs?.colspan??1)!==1||(attrs?.rowspan??1)!==1||(colwidth!==null&&colwidth!==undefined)||(align!==null&&align!==undefined)){throw Error('Only simple table cells are supported');}
    result.attrs={colspan:1,rowspan:1,colwidth:null};
   }
   const content=value.content??[];if(!Array.isArray(content)||content.length>100){throw Error('Invalid description content');}
