@@ -1,0 +1,82 @@
+# Cloudflare Oxlint baseline
+
+Issue [#81](https://github.com/Awandalo/Lan-Party/issues/81) implements Sentinel Q09. The repository previously had no lint command. The existing frontend, Vite, and Worker TypeScript checks passed before the migration.
+
+## Compatibility and scope
+
+- Run `npm ci` and `npm run lint` on Node.js 22.18+ on the 22.x line, or Node.js 24+. CI uses Node.js 24. The Cloudflare preset requires a newer development Node than the project’s existing 22.12 floor. The runtime engine entry remains as before.
+- Development dependencies are pinned to `@cloudflare/oxlint-config@0.3.0`, `oxlint@1.98.0`, and `tsrs@7.1.0-rc.5`. This uses standalone Oxlint with the existing Vite setup. npm pins the inherited `@nkzw/oxlint-config@4.2.1` and platform-specific optional binaries in the lockfile. Existing dependency versions were preserved, an isolated `npm ci` succeeded, and the npm advisory comparison identified no new affected package.
+- The type-aware rules use tsrs. Compiler errors are handled by the existing three TypeScript commands in `npm run typecheck`. The Worker config alias at `worker/tsconfig.json` extends the existing Worker project so discovery resolves Cloudflare types without changing any compiler options.
+- `npm run lint` scans JS and TS using Oxlint’s normal traversal and Git ignore behavior, including the frontend, Worker, Worker tests and fixtures, repository scripts, and GitHub helper scripts. Generated and local output under `.wrangler/` and `dist/`, and dependencies, are outside the lint scope. SQL, YAML, Markdown and PowerShell continue to use their existing checks where applicable.
+- The path-aware workflow runs the same command for frontend and full plans. The docs-only plan still skips dependency installation and lint. The final completion check rejects failed, skipped or missing lint on a lint-enabled plan.
+
+Preset setup and supported Node versions are documented by [Cloudflare](https://github.com/cloudflare/oxlint-config#usage). Type-aware backend behavior is documented by [Oxlint](https://oxc.rs/docs/guide/usage/linter/type-aware).
+
+## Initial findings and exceptions
+
+The unmodified rule set first reported 10,024 diagnostics, including extra unsafe-type reports because type discovery did not select the Worker project. With the Worker alias in place it reported **5,824 diagnostics across 55 rules** in a 389-file scan. The table gives the corrected starting counts before applying baseline exceptions.
+
+Each row is a temporary migration exception for existing findings. Exact affected files are used for sparse findings. Repeated findings use the relevant frontend, Worker implementation, Worker test or tooling scope. `react-hooks/exhaustive-deps` uses its ten affected files. Two pre-existing inline directives in the MFA components became redundant under that exception and were removed. The surrounding comments and effect dependencies are preserved. [The lint config](../oxlint.config.ts) lists the exact paths and rule overrides.
+
+Review async handling, unsafe type boundaries and React hooks individually before changing behavior. Treat formatting and style rules separately from correctness changes. Several test diagnostics are from the existing Node test and fixture patterns. Keep existing test assertions and protections when reviewing those rules.
+
+| Temporarily deferred rule | Frontend | Worker | Worker tests | Tooling |
+| --- | ---: | ---: | ---: | ---: |
+| `@nkzw/no-instanceof` | 20 | 38 | 3 | – |
+| `curly` | 775 | 968 | 597 | 89 |
+| `eqeqeq` | 3 | – | – | – |
+| `import/consistent-type-specifier-style` | 6 | 5 | – | – |
+| `no-console` | – | 2 | 1 | 7 |
+| `no-control-regex` | 2 | 21 | – | 1 |
+| `no-promise-executor-return` | – | 1 | 17 | 2 |
+| `no-regex-spaces` | – | – | – | 5 |
+| `no-unused-expressions` | 1 | – | 2 | – |
+| `no-unused-vars` | – | – | 17 | 1 |
+| `no-useless-assignment` | – | 6 | 2 | – |
+| `prefer-const` | – | – | 23 | – |
+| `preserve-caught-error` | 2 | 1 | – | – |
+| `quality/no-array-filter-map` | 1 | 1 | 3 | – |
+| `quality/no-chained-type-assertions` | – | 6 | – | – |
+| `quality/no-conditional-empty-object-spread` | 50 | 16 | 41 | 2 |
+| `quality/no-unknown-returns` | 7 | 2 | 4 | – |
+| `quality/no-unsafe-dictionary-type` | 8 | 79 | 2 | – |
+| `react-hooks/exhaustive-deps` | 15 | – | – | – |
+| `react/button-has-type` | 166 | – | 13 | – |
+| `react/error-boundaries` | 2 | – | – | – |
+| `react/no-unescaped-entities` | 6 | – | – | – |
+| `react/preserve-manual-memoization` | 2 | – | – | – |
+| `react/purity` | 1 | – | – | – |
+| `react/refs` | 33 | – | – | – |
+| `react/set-state-in-effect` | 28 | – | – | – |
+| `typescript/array-type` | 145 | 70 | 12 | – |
+| `typescript/no-floating-promises` | 11 | – | 864 | 53 |
+| `typescript/no-misused-promises` | 21 | – | – | 2 |
+| `typescript/no-misused-spread` | – | 2 | 3 | – |
+| `typescript/no-non-null-assertion` | 46 | 100 | 28 | – |
+| `typescript/no-unnecessary-type-assertion` | 6 | 10 | 1 | – |
+| `typescript/no-unsafe-argument` | 116 | 14 | 21 | – |
+| `typescript/no-unsafe-assignment` | 74 | 21 | 36 | – |
+| `typescript/no-unsafe-call` | 10 | 3 | 6 | – |
+| `typescript/no-unsafe-member-access` | 255 | 22 | 98 | – |
+| `typescript/no-unsafe-return` | 9 | 3 | 4 | – |
+| `typescript/no-unsafe-type-assertion` | 58 | 100 | 6 | – |
+| `typescript/require-array-sort-compare` | – | – | 20 | 2 |
+| `typescript/use-unknown-in-catch-callback-variable` | 14 | – | – | 1 |
+| `unicorn/catch-error-name` | 28 | 15 | – | – |
+| `unicorn/consistent-function-scoping` | 3 | 2 | 7 | 3 |
+| `unicorn/no-array-fill-with-reference-type` | – | – | 2 | – |
+| `unicorn/no-hex-escape` | – | 2 | – | – |
+| `unicorn/no-typeof-undefined` | – | 2 | – | – |
+| `unicorn/no-useless-spread` | 1 | – | – | – |
+| `unicorn/numeric-separators-style` | 71 | 39 | 170 | 7 |
+| `unicorn/prefer-array-flat-map` | – | 2 | – | – |
+| `unicorn/prefer-at` | 2 | 2 | – | – |
+| `unicorn/prefer-import-meta-properties` | – | – | – | 2 |
+| `unicorn/prefer-number-properties` | 1 | – | 2 | – |
+| `unicorn/prefer-set-has` | – | 7 | 2 | – |
+| `unicorn/prefer-single-call` | – | 11 | – | – |
+| `unicorn/prefer-string-raw` | – | 4 | 3 | 2 |
+| `unicorn/prefer-string-replace-all` | 6 | 15 | 35 | 3 |
+| **Total** | **2,005** | **1,592** | **2,045** | **182** |
+
+Re-enable one rule at a time in a separate review with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason. A green baseline means the active rules passed. The table is the worklist for rules with existing debt.

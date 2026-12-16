@@ -28,6 +28,7 @@ const scenarios = [
   ['security docs', ['docs/MFA_SECURITY_REVIEW.md'], 'full'],
   ['CI documentation', ['docs/CI.md'], 'full'],
   ['dependencies', ['package-lock.json'], 'full'],
+  ['Oxlint baseline', ['oxlint.config.ts', 'worker/tsconfig.json'], 'full'],
   ['deployment', ['wrangler.jsonc'], 'full'],
   ['workflows', ['.github/workflows/ci.yml'], 'full'],
   ['monitor', ['scripts/github-issue-monitor.mjs'], 'full'],
@@ -65,9 +66,9 @@ test('invalid/ambiguous inventories fail closed', () => {
 test('completion enforces success and explicit omissions for every plan', () => {
   for (const mode of ['docs', 'frontend', 'full']) {
     const selected = mode === 'docs' ? ['policy', 'docs'] :
-      mode === 'frontend' ? ['policy', 'install', 'ui', 'types', 'build'] :
-        ['policy', 'install', 'regression', 'types', 'build'];
-    const outcomes = Object.fromEntries(['policy', 'docs', 'install', 'ui', 'regression', 'types', 'build']
+      mode === 'frontend' ? ['policy', 'install', 'lint', 'ui', 'types', 'build'] :
+      ['policy', 'install', 'lint', 'regression', 'types', 'build'];
+    const outcomes = Object.fromEntries(['policy', 'docs', 'install', 'lint', 'ui', 'regression', 'types', 'build']
       .map(name => [name, selected.includes(name) ? 'success' : 'skipped']));
     assert.match(verifyCompletion({ mode }, outcomes), /not a claim/);
     for (const name of selected) {
@@ -122,7 +123,7 @@ test('real Git multi-commit, rename/deletion, unavailable history and CLI comple
       { cwd: root, encoding: 'utf8', env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
     cli('plan'); assert.equal(readFileSync(output, 'utf8'), 'mode=docs\n');
     cli('docs');
-    const results = { RESULT_POLICY: 'success', RESULT_DOCS: 'success', RESULT_INSTALL: 'skipped',
+    const results = { RESULT_POLICY: 'success', RESULT_DOCS: 'success', RESULT_INSTALL: 'skipped', RESULT_LINT: 'skipped',
       RESULT_UI: 'skipped', RESULT_REGRESSION: 'skipped', RESULT_TYPES: 'skipped', RESULT_BUILD: 'skipped' };
     cli('verify', results);
     assert.match(readFileSync(summary, 'utf8'), /not selected; not executed/);
@@ -160,9 +161,11 @@ test('workflow preserves required context, trigger coverage and mandatory comple
   assert.doesNotMatch(yaml, /paths-ignore:|paths:|continue-on-error:|pull_request_target:/);
   assert.match(yaml, /fetch-depth: 0/);
   assert.match(yaml, /Enforce selected coverage completion\n        if: always\(\)/);
-  for (const id of ['policy','plan','docs','install','ui','regression','types','build'])
+  for (const id of ['policy','plan','docs','install','lint','ui','regression','types','build'])
     assert.equal((yaml.match(new RegExp('        id: '+id+'\\r?\\n', 'g')) ?? []).length, 1, id);
   assert.match(yaml, /node scripts\/ci-plan.mjs verify/);
+  assert.match(yaml, /id: lint\n        if: steps\.plan\.outputs\.mode == 'frontend' \|\| steps\.plan\.outputs\.mode == 'full'\n        run: npm run lint/);
+  assert.ok(yaml.includes('RESULT_LINT: ${{ steps.lint.outcome }}'));
   assert.match(yaml, /contents: read/);
   assert.doesNotMatch(yaml, /wrangler deploy|secrets\./);
 });

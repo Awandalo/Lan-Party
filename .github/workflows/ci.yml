@@ -47,6 +47,11 @@ jobs:
         if: steps.plan.outputs.mode == 'frontend' || steps.plan.outputs.mode == 'full'
         run: npm ci
 
+      - name: Lint checked-in JavaScript and TypeScript
+        id: lint
+        if: steps.plan.outputs.mode == 'frontend' || steps.plan.outputs.mode == 'full'
+        run: npm run lint
+
       - name: Validate public UI and frontend environment boundaries
         id: ui
         if: steps.plan.outputs.mode == 'frontend'
@@ -77,6 +82,7 @@ jobs:
           RESULT_POLICY: ${{ steps.policy.outcome }}
           RESULT_DOCS: ${{ steps.docs.outcome }}
           RESULT_INSTALL: ${{ steps.install.outcome }}
+          RESULT_LINT: ${{ steps.lint.outcome }}
           RESULT_UI: ${{ steps.ui.outcome }}
           RESULT_REGRESSION: ${{ steps.regression.outcome }}
           RESULT_TYPES: ${{ steps.types.outcome }}

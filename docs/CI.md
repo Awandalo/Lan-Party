@@ -10,8 +10,8 @@ has no required status checks; this change adds or removes no protection rules.
 | Change on a DEV push | Checks |
 | --- | --- |
 | Only README.md, PROJECT.md or TODO.md | Routing-policy tests; changed-document encoding and explicit relative Markdown link targets |
-| Only allowlisted public UI/assets | Routing-policy tests; npm ci; public UI smoke tests and existing frontend auth-mode boundary test; strict TypeScript; production Vite build |
-| Backend, authentication, MFA, authorization, lifecycle, migrations, security or configuration | Routing-policy tests; npm ci; public UI smoke tests; every worker/tests/*.test.mjs; strict TypeScript; production Vite build |
+| Only allowlisted public UI/assets | Routing-policy tests; npm ci; Oxlint; public UI smoke tests and existing frontend auth-mode boundary test; strict TypeScript; production Vite build |
+| Backend, authentication, MFA, authorization, lifecycle, migrations, security or configuration | Routing-policy tests; npm ci; Oxlint; public UI smoke tests; every worker/tests/*.test.mjs; strict TypeScript; production Vite build |
 | Mixed categories, new/unmapped paths, CI policy/workflows, dependencies, governance or test infrastructure | Full regression |
 | PR targeting main, main ref, manual dispatch | Full regression |
 | Missing/invalid/rewritten push comparison or empty diff | Full regression |
@@ -49,11 +49,14 @@ Use Actions → CI → Run workflow for a full run at a published revision.
 GitHub enables manual dispatch after the workflow_dispatch definition reaches
 the default branch; until then use the same full commands locally or normal
 main-promotion CI. This change does not authorize a main merge.
-Local full commands: `node --test scripts/ci-plan.test.mjs`, then
+Local full commands: `node --test scripts/ci-plan.test.mjs`, `npm run lint`, then
 `node --test scripts/ci-public-ui.test.mjs worker/tests/*.test.mjs`,
 `npm run typecheck` and `npm exec -- vite build`.
 Local focused policy check: `node --test scripts/ci-plan.test.mjs`.
 These checks use fictional/disposable fixtures, not hosted accounts.
+
+See the [Oxlint baseline](oxlint-baseline.md) for development Node requirements,
+initial findings, and the scoped exceptions.
 
 ## Workload and limits
 
