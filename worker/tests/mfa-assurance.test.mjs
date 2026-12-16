@@ -75,7 +75,7 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
   let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
-  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete SQL');parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
 const password='fictional strong password',secret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',recovery='AAAAA-AAAAA-AAAAA-AAAAA-AAAAAA';
@@ -87,12 +87,12 @@ async function local(run,{mfa=true,credential=true,age=0,legacy=false}={}){
   AUTH_PUBLIC_ORIGIN:origin,PASSWORD_PEPPER:'11'.repeat(32),AUTH_RATE_LIMIT_SECRET:'22'.repeat(32),
   AUTH_TURNSTILE_SITE_KEY:'fixture-site-key',TURNSTILE_SECRET_KEY:'fictional-turnstile-secret',...keys}}));
  try{
-  const db=await instance.getD1Database('DB');for(const part of migrations.slice(0,legacy?12:undefined))await db.batch(part.map(s=>db.prepare(s)));
+  const db=await instance.getD1Database('DB');for(const part of migrations.slice(0,legacy?12:undefined)){await db.batch(part.map(s=>db.prepare(s)));}
   const call=async(action,...args)=>{const r=await instance.dispatchFetch(origin+'/fixture',{method:'POST',body:JSON.stringify({action,args})});assert.equal(r.status,200,action);return r.json();};
   const id=randomUUID(),factor=randomUUID(),set=randomUUID(),time=Math.floor(Date.now()/1000),token='ab'.repeat(32),source=digest(token),primary='password';
   await db.prepare(`INSERT INTO users(id,first_name,last_name,email,email_normalized,email_verified_at,created_at,updated_at) VALUES (?,'Fictional','Tester','r2@example.test','r2@example.test',?,?,?)`).bind(id,time-600,time-600,time-600).run();
   await db.prepare('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,\'R2 Fixture\',?,?)').bind(id,time-600,time-600).run();
-  if(credential)await db.prepare('INSERT INTO user_password_credentials(user_id,password_hash,password_changed_at,created_at,updated_at) VALUES (?,?,?,?,?)').bind(id,await call('hash',password),time-600,time-600,time-600).run();
+  if(credential){await db.prepare('INSERT INTO user_password_credentials(user_id,password_hash,password_changed_at,created_at,updated_at) VALUES (?,?,?,?,?)').bind(id,await call('hash',password),time-600,time-600,time-600).run();}
   await db.prepare('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,0,?,?)').bind(randomUUID(),id,source,time,time+604800).run();
   await db.prepare('INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,?,?,?)').bind(source,id,primary,time,time+300).run();
   if(mfa){
@@ -113,13 +113,13 @@ async function local(run,{mfa=true,credential=true,age=0,legacy=false}={}){
 }
 
 test('MFA guard uses strict two-minute boundary and accepts only current proof',async()=>{
- for(const age of [0,119,120,121])await local(async({call,account,source,time})=>{
+ for(const age of [0,119,120,121]){await local(async({call,account,source,time})=>{
   assert.equal(await call('guard',account,source,time),age<120,'proof age '+age);
   assert.equal(await call('guard',account,'cd'.repeat(32),time),false);
   assert.equal(await call('guard',{...account,authVersion:1},source,time),false);
-  if(age===119)assert.equal(await call('guard',account,source,time+1),false,'expiry at exactly 120 seconds');
-  if(age===0)assert.equal(await call('guard',account,source,time-1),false,'future proof rejected');
- },{age});
+  if(age===119){assert.equal(await call('guard',account,source,time+1),false,'expiry at exactly 120 seconds');}
+  if(age===0){assert.equal(await call('guard',account,source,time-1),false,'future proof rejected');}
+ },{age});}
 });
 test('stale MFA blocks every credential mutation before primary checks; browsing does not prompt',()=>local(async({request,headers,db})=>{
  for(const [path,input] of [['security/change-password',{password,newPassword:password+' new'}]]){
@@ -129,20 +129,20 @@ test('stale MFA blocks every credential mutation before primary checks; browsing
  assert.equal(await db.prepare('SELECT auth_version FROM users').first('auth_version'),0);
 },{age:121}));
 test('recent MFA permits password change with existing sign-out policies',async()=>{
- for(const action of ['change-password'])await local(async({request,headers,db})=>{
+ for(const action of ['change-password']){await local(async({request,headers,db})=>{
   const r=await request('security/'+action,{password,newPassword:password+' changed'},headers);
   assert.equal(r.status,200,JSON.stringify(await r.clone().json()));assert.equal((await r.json()).next,'/login');
   assert.equal((await request('session',undefined,headers)).status,401);
   assert.equal(await db.prepare('SELECT auth_version FROM users').first('auth_version'),1);
- });
+ });}
 });
 test('no-factor accounts and pre-MFA schema retain password behavior',async()=>{
- for(const legacy of [false,true])await local(async({request,headers})=>{
+ for(const legacy of [false,true]){await local(async({request,headers})=>{
   assert.equal((await request('security/change-password',{password,newPassword:password+' new'},headers)).status,200);
- },{mfa:false,legacy});
+ },{mfa:false,legacy});}
 });
 test('prepared MFA write guard rejects concurrent revocation, missing proof and generation changes',async()=>{
- for(const change of ['revoke','missing','generation'])await local(async({call,account,source})=>assert.equal(await call('race',account,source,change),false));
+ for(const change of ['revoke','missing','generation']){await local(async({call,account,source})=>assert.equal(await call('race',account,source,change),false));}
 });
 test('step-up rotates session, preserves primary age, allows subsequent mutation and rejects replay',()=>local(async({request,headers,db,source,time,account})=>{
  await db.prepare('UPDATE auth_recent_authentication SET authenticated_at=?,expires_at=?').bind(time-200,time+100).run();
@@ -160,13 +160,13 @@ test('step-up rotates session, preserves primary age, allows subsequent mutation
  assert.equal((await request('security/change-password',{password,newPassword:password+' new'},next)).status,200);
 },{age:121}));
 test('TOTP and recovery step-up have one concurrent winner, revoke source and never reuse a code',async()=>{
- for(const method of ['totp','recovery'])await local(async({request,call,headers,db})=>{
+ for(const method of ['totp','recovery']){await local(async({request,call,headers,db})=>{
  const code=method==='totp'?await call('otp',secret):recovery,responses=await Promise.all([request('mfa/step-up',{method,code},headers),request('mfa/step-up',{method,code},headers)]);
  assert.equal(responses.filter(r=>r.status===200).length,1);
  const Cookie=cookies(responses.find(r=>r.status===200)),session=await(await request('session',undefined,{Cookie})).json();
  assert.equal((await request('mfa/step-up',{method,code},{Cookie,'X-CSRF-Token':session.csrfToken})).status,401);
  assert.equal(await db.prepare('SELECT count(*) FROM auth_sessions WHERE revoked_at IS NULL').first('count(*)'),1);
- },{age:121});
+ },{age:121});}
 });
 test('step-up preserves CSRF/origin, rejects invalid code and an expired lease without spending recovery proof',()=>local(async({request,headers,call,account,source,db})=>{
  assert.equal((await request('mfa/step-up',{method:'recovery',code:recovery},{...headers,'X-CSRF-Token':'invalid'})).status,403);
@@ -177,7 +177,7 @@ test('step-up preserves CSRF/origin, rejects invalid code and an expired lease w
  assert.equal((await request('session',undefined,headers)).status,200);
 },{age:121}));
 test('each session insert failure rolls back step-up recovery consumption and source revocation',async()=>{
- for(const table of ['auth_sessions','auth_session_mfa','auth_recent_authentication'])for(const failure of ["ABORT,'fictional failure'",'IGNORE'])await local(async({request,headers,db,source})=>{
+ for(const table of ['auth_sessions','auth_session_mfa','auth_recent_authentication']){for(const failure of ["ABORT,'fictional failure'",'IGNORE']){await local(async({request,headers,db,source})=>{
  await db.exec(`CREATE TRIGGER fixture_session_failure BEFORE INSERT ON ${table} BEGIN SELECT RAISE(${failure}); END;`);
  assert.equal((await request('mfa/step-up',{method:'recovery',code:recovery},headers)).status,401);
  assert.equal(await db.prepare('SELECT consumed_at FROM auth_mfa_recovery_codes').first('consumed_at'),null);
@@ -186,16 +186,16 @@ test('each session insert failure rolls back step-up recovery consumption and so
  assert.equal(await db.prepare('SELECT count(*) FROM auth_session_mfa').first('count(*)'),1);
  assert.equal(await db.prepare('SELECT count(*) FROM auth_recent_authentication').first('count(*)'),1);
  assert.equal(await db.prepare('SELECT session_digest FROM auth_recent_authentication').first('session_digest'),source);
- },{age:121});
+ },{age:121});}}
 });
 test('all credential write guards reject assurance expiring after the precheck',async()=>{
- for(const action of ['change-password'])await local(async({request,headers,call,db})=>{
+ for(const action of ['change-password']){await local(async({request,headers,call,db})=>{
   const before=await db.prepare('SELECT auth_version FROM users').first('auth_version');
   await call('expireNextWrite');
   const r=await request('security/'+action,{password,newPassword:password+' new'},headers);
   assert.equal(r.status,428,action);assert.equal((await r.json()).code,'mfa_required');assert.equal(await db.prepare('SELECT auth_version FROM users').first('auth_version'),before);
   assert.equal(await db.prepare('SELECT count(*) FROM user_password_credentials').first('count(*)'),1);
- },{});
+ },{});}
 });
 test('lost step-up response requires normal primary plus MFA login; recovery code stays spent and no mutation is retried',()=>local(async({request,headers,call,db})=>{
  const result=await request('mfa/step-up',{method:'recovery',code:recovery},headers);assert.equal(result.status,200);
@@ -250,7 +250,7 @@ test('retired OAuth endpoints return 404 without changing accounts, credentials,
  const snapshot=async()=>Promise.all(tables.map(async table=>(await db.prepare('SELECT * FROM '+table).all()).results));
  const before=await snapshot();
  for(const action of ['start','callback','complete','profile','methods','unlink','add-password','request-password','reauth-password','reauth-status']){
-  for(const input of [undefined,{}])assert.equal((await request('google/'+action,input,headers)).status,404,action);
+  for(const input of [undefined,{}]){assert.equal((await request('google/'+action,input,headers)).status,404,action);}
  }
  assert.deepEqual(await snapshot(),before);
  assert.deepEqual(await(await request('security/methods',undefined,headers)).json(),{password:true});
@@ -261,7 +261,7 @@ test('password confirmation retains CSRF, origin, failure allowance and password
  assert.equal((await request('security/reauth-password',{password},{...headers,'X-CSRF-Token':'invalid'})).status,403);
  assert.equal((await request('security/reauth-password',{password},{...headers,Origin:'https://other.example.test'})).status,403);
  assert.equal((await request('security/change-password',{password,newPassword:'short'},headers)).status,400);
- for(let i=0;i<4;i++)assert.equal((await request('security/reauth-password',{password:'fictional wrong'},headers)).status,401);
+ for(let i=0;i<4;i++){assert.equal((await request('security/reauth-password',{password:'fictional wrong'},headers)).status,401);}
  assert.equal((await request('security/reauth-password',{password},headers)).status,200,'correct fifth attempt succeeds');
  assert.equal(await db.prepare('SELECT password_hash FROM user_password_credentials').first('password_hash'),before);
  assert.equal(await db.prepare('SELECT method FROM auth_recent_authentication').first('method'),'password');

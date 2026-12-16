@@ -7,7 +7,7 @@ const nav=await load('src/lib/navigation.ts'),dto=await load('src/lib/user-activ
 const {MemberReadCache}=await load('src/lib/member-read-cache.ts');
 test('context menus derive from routes, omit empty areas and retain authorized order',()=>{
  const all=['users','roles','events','activity','userActivity'];
- for(const route of ['/','/privacy','/reactivate'])assert.deepEqual(nav.contextualNavigation(route,all,true),[]);
+ for(const route of ['/','/privacy','/reactivate']){assert.deepEqual(nav.contextualNavigation(route,all,true),[]);}
  assert.deepEqual(nav.contextualNavigation('/events',all,true).map(x=>[x.label,x.disabled]),[['Event details',true],['Your registration & crew',true]]);
  assert.deepEqual(nav.contextualNavigation('/manage/users/fictional',all,true).map(x=>x.label),['Overview','Events','Members','Roles & Permissions','Logs']);
  assert.deepEqual(nav.contextualNavigation('/account/security',[],true).map(x=>x.href),['/account','/account/profile','/account/profile/display-case','/account/security']);
@@ -20,7 +20,7 @@ test('context menus derive from routes, omit empty areas and retain authorized o
 test('User Log contract rejects role payloads and identifying anonymized records',()=>{
  const e={sequence:'1',occurredAt:1793318400,event:'account.deleted',actorKind:'anonymous',dateOnly:1,actorId:null,targetId:null,operationId:null,actorName:null,targetName:null};
  assert.ok(dto.validUserActivity({entries:[e],nextBefore:null}));assert.match(dto.userActivityTime(e),/UTC day; time removed/);
- for(const patch of [{actorId:'fictional'},{actorName:'Former name'},{dateOnly:0},{event:'invitation.delivered'},{sequence:'9223372036854775808'}])assert.equal(dto.validUserActivity({entries:[{...e,...patch}],nextBefore:null}),false);
+ for(const patch of [{actorId:'fictional'},{actorName:'Former name'},{dateOnly:0},{event:'invitation.delivered'},{sequence:'9223372036854775808'}]){assert.equal(dto.validUserActivity({entries:[{...e,...patch}],nextBefore:null}),false);}
  assert.equal(dto.validUserActivity({entries:[{roleId:'role',delta:'{}'}],nextBefore:null}),false);
  assert.equal(dto.userActivityLabels['invitation.accepted'],'Provider accepted submission');
 });
@@ -37,7 +37,7 @@ test('effective-authority fingerprint changes clear member and log caches despit
  for(const cache of [new MemberReadCache(),new RoleReadCache()]){
   cache.synchronize(state);
   const read=()=>Promise.resolve({data:{private:'fictional'},message:''});
-  if(cache instanceof MemberReadCache)cache.read('private',read);else cache.read('private','userActivity',read);
+  if(cache instanceof MemberReadCache){cache.read('private',read);}else {cache.read('private','userActivity',read);}
   await new Promise(r=>setImmediate(r));assert.ok(cache.get('private').data);
   cache.synchronize({...state,access:{...state.access,authorization:'b'.repeat(64)}});assert.equal(cache.get('private'),undefined);
  }

@@ -9,7 +9,7 @@ export async function registrationLimiter(db: D1Database, secret: string, now: n
   action: 'registration' | 'login' | 'email-resend' | 'email-confirm' | 'password-forgot' | 'password-reset' | 'password-add' | 'lifecycle-invite' = 'registration') {
   serverTime(now);
   const bytes = fromHex(secret, 32);
-  if (!bytes) throw new Error('Registration limiter unavailable');
+  if (!bytes) {throw new Error('Registration limiter unavailable');}
   const key = await crypto.subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   // At most 61 admitted global/IP/email keys per hour; delete at most 100 expired
   // keys per request. Idle cleanup still needs an operational policy before public use.
@@ -19,7 +19,7 @@ export async function registrationLimiter(db: D1Database, secret: string, now: n
   return async (scope: keyof typeof REGISTRATION_LIMITS, identifier: string) => {
     // Resend prefixes the normalized email to separate email and UUID buckets.
     // Preserve the full approved 254-character email boundary plus that prefix.
-    if (identifier.length > (['email-resend', 'password-forgot'].includes(action) ? 260 : 254)) throw new Error('Invalid limiter identifier');
+    if (identifier.length > (['email-resend', 'password-forgot'].includes(action) ? 260 : 254)) {throw new Error('Invalid limiter identifier');}
     const seconds = scope === 'ip' ? 900 : 3600;
     const window = Math.floor(now / seconds) * seconds;
     const digest = await crypto.subtle.sign('HMAC', key,
@@ -28,6 +28,6 @@ export async function registrationLimiter(db: D1Database, secret: string, now: n
       ON CONFLICT(key_hash) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits`)
       .bind(toHex(new Uint8Array(digest)), window + seconds,
         action === 'login' && scope === 'account' ? 5 : REGISTRATION_LIMITS[scope]).first<{ hits: number }>();
-    if (!allowed) throw new RegistrationRateLimit('Registration rate limit reached');
+    if (!allowed) {throw new RegistrationRateLimit('Registration rate limit reached');}
   };
 }

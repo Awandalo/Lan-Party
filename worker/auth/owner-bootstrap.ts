@@ -9,13 +9,13 @@ import type { EmailEnvironment } from './email';
 // choosing the initial password. It is never stored in URLs, D1 or responses.
 export async function createFirstOwner(request: Request, env: EmailEnvironment & { DB: D1Database; PASSWORD_PEPPER?: string },
   input: RegistrationInput, now: number): Promise<string | null> {
-  if (!hostedProd(request, env) || env.PROD_OWNER_BOOTSTRAP_MODE !== 'enabled') throw Error('Owner setup unavailable');
+  if (!hostedProd(request, env) || env.PROD_OWNER_BOOTSTRAP_MODE !== 'enabled') {throw Error('Owner setup unavailable');}
   const owner = emailAddress(env.PROD_OWNER_BOOTSTRAP_EMAIL).toLowerCase();
   const expected = fromHex(env.PROD_OWNER_BOOTSTRAP_TOKEN ?? '', 32);
-  if (!expected || !env.PASSWORD_PEPPER) throw Error('Owner setup unavailable');
+  if (!expected || !env.PASSWORD_PEPPER) {throw Error('Owner setup unavailable');}
   const profile = validateRegistration(input);
   const proof = fromHex(request.headers.get('X-LAN-Owner-Bootstrap') ?? '', 32);
-  if (profile.emailNormalized !== owner || !proof || !crypto.subtle.timingSafeEqual(proof, expected)) return null;
+  if (profile.emailNormalized !== owner || !proof || !crypto.subtle.timingSafeEqual(proof, expected)) {return null;}
   const id = newAccountId(), password = await hashPassword(profile.password, env.PASSWORD_PEPPER);
   // One D1 batch: the singleton and zero-account predicate serialize races. Any
   // failed insert rolls back the receipt AND ledger claim; no partial reservation.

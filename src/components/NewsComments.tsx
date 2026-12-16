@@ -33,10 +33,10 @@ type CommentForm = 'edit' | 'delete' | 'redact' | 'remove';
 export default function NewsComments({ articleId, language }: { articleId: string; language: NewsLanguage }) {
   const auth = useAuth();
   const copy = translations[language];
-  if (auth.status === 'loading') return null;
-  if (auth.status === 'error') return <p className="news-comments" lang={language}>{copy.unavailable}</p>;
-  if (!auth.session) return <div className="news-comments" lang={language}><Link className="text-link" to="/login">{copy.signIn}</Link></div>;
-  if (!auth.session.emailVerified) return <p className="news-comments" lang={language}>{copy.verify}</p>;
+  if (auth.status === 'loading') {return null;}
+  if (auth.status === 'error') {return <p className="news-comments" lang={language}>{copy.unavailable}</p>;}
+  if (!auth.session) {return <div className="news-comments" lang={language}><Link className="text-link" to="/login">{copy.signIn}</Link></div>;}
+  if (!auth.session.emailVerified) {return <p className="news-comments" lang={language}>{copy.verify}</p>;}
   return <Thread key={`${articleId}:${auth.session.account.userId}:${auth.session.csrfToken}`}
     articleId={articleId} proof={auth.session.csrfToken} language={language} />;
 }
@@ -59,9 +59,9 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
     request.current = controller;
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
     void newsRequest<NewsCommentPage>(endpoint, proof, undefined, signal).then(result => {
-      if (!controller.signal.aborted) setPage(result);
+      if (!controller.signal.aborted) {setPage(result);}
     }).catch(() => {
-      if (!controller.signal.aborted) setError(copy.unavailable);
+      if (!controller.signal.aborted) {setError(copy.unavailable);}
     }).finally(() => {
       if (!controller.signal.aborted) { request.current = null; setPending(false); }
     });
@@ -69,7 +69,7 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
   }, [endpoint, proof, copy.unavailable]);
 
   async function load(action?: NewsCommentAction, cursor?: string) {
-    if (request.current) return false;
+    if (request.current) {return false;}
     const controller = new AbortController();
     request.current = controller;
     setPending(true);
@@ -79,12 +79,12 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
       const path = cursor ? endpoint + '?before=' + encodeURIComponent(cursor) : endpoint;
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
       const result = await newsRequest<NewsCommentPage>(path, proof, action, signal);
-      if (controller.signal.aborted) return false;
+      if (controller.signal.aborted) {return false;}
       setPage(current => cursor && current ? { ...result, comments: [...current.comments, ...result.comments] } : result);
       if (action) { setForm(null); setMessage(copy.saved); }
       return true;
     } catch {
-      if (!controller.signal.aborted) setError(action ? copy.failed : copy.unavailable);
+      if (!controller.signal.aborted) {setError(action ? copy.failed : copy.unavailable);}
       return false;
     } finally {
       if (!controller.signal.aborted) { request.current = null; setPending(false); }
@@ -92,7 +92,7 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
   }
 
   async function post() {
-    if (operation.current?.text !== text) operation.current = { text, id: crypto.randomUUID() };
+    if (operation.current?.text !== text) {operation.current = { text, id: crypto.randomUUID() };}
     if (await load({ action: 'post', id: operation.current.id, text })) {
       operation.current = null;
       setText('');
@@ -113,7 +113,7 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
     <p className="visually-hidden" role="status">{message}</p>
     {page && <>
       {!page.open && <p>{copy.closed}</p>}
-      {page.open && <form onSubmit={event => { event.preventDefault(); if (text.trim() && !error) void post(); }}>
+      {page.open && <form onSubmit={event => { event.preventDefault(); if (text.trim() && !error) {void post();} }}>
         <label className="news-comment-field">{copy.message}
           <textarea value={text} maxLength={COMMENT_LIMIT} rows={3} disabled={pending || !!error} onChange={event => setText(event.target.value)} />
         </label>
@@ -180,11 +180,11 @@ function ActionForm({ action, comment, copy, blocked, onCancel, onSubmit }: {
   const reference = { id: comment.id, revision: comment.revision };
   return <form className="news-comment-editor" onSubmit={event => {
     event.preventDefault();
-    if (blocked) return;
-    if (action === 'edit') onSubmit({ ...reference, action, parts: parts.flatMap(item => 'text' in item ? [item.text] : []) });
-    else if (action === 'delete') onSubmit({ ...reference, action });
-    else if (action === 'remove' && reason.trim()) onSubmit({ ...reference, action, reason });
-    else if (action === 'redact' && reason.trim() && selectedText.trim()) onSubmit({ ...reference, action, reason, part: section, ...selection });
+    if (blocked) {return;}
+    if (action === 'edit') {onSubmit({ ...reference, action, parts: parts.flatMap(item => 'text' in item ? [item.text] : []) });}
+    else if (action === 'delete') {onSubmit({ ...reference, action });}
+    else if (action === 'remove' && reason.trim()) {onSubmit({ ...reference, action, reason });}
+    else if (action === 'redact' && reason.trim() && selectedText.trim()) {onSubmit({ ...reference, action, reason, part: section, ...selection });}
   }}>
     {action === 'delete' && <p>{copy.confirm}</p>}
     {editing && parts.map((item, index) => 'text' in item ? <label className="news-comment-field" key={index}>

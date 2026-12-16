@@ -13,7 +13,7 @@ export default function VerifyEmail() {
   const { refresh } = useAuth();
   useEffect(() => () => clearVerificationLink(), []);
   async function confirm() {
-    if (busy || !proof) return;
+    if (busy || !proof) {return;}
     setBusy(true); setFeedback('');
     try {
       const response = await fetch('/api/auth/verify-email', { method: 'POST', credentials: 'same-origin', redirect: 'error',
@@ -22,9 +22,9 @@ export default function VerifyEmail() {
       if (response.ok) {
         setVerified(true); setFeedback('');
         await refresh();
-      } else if (response.status === 400) setFeedback('This link is invalid, expired or already used. Request a new email below.');
-      else if (response.status === 429) setFeedback('Too many attempts. Please wait up to one hour.');
-      else setFeedback('Verification is unavailable. Request a new email after trying again later.');
+      } else if (response.status === 400) {setFeedback('This link is invalid, expired or already used. Request a new email below.');}
+      else if (response.status === 429) {setFeedback('Too many attempts. Please wait up to one hour.');}
+      else {setFeedback('Verification is unavailable. Request a new email after trying again later.');}
     } catch { setFeedback('We could not confirm the result. Check your account before requesting a new email. No automatic retry was made.'); }
     finally {
       clearVerificationLink(); setProof(null); setBusy(false);
@@ -33,7 +33,7 @@ export default function VerifyEmail() {
   }
   async function resend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy) {return;}
     const email = String(new FormData(event.currentTarget).get('email') ?? '');
     setBusy(true); setFeedback('');
     try {

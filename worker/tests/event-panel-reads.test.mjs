@@ -22,8 +22,8 @@ test('event, session, permissions and revision switches abort pending reads and 
   reads.synchronize(context);assert.equal(signal.aborted,true);
   const latest=context?await reads.read('participants',async()=>({revision:2})):null;
   finish({revision:1});await assert.rejects(old,{name:'AbortError'});
-  if(context)assert.equal(await reads.read('participants',async()=>{throw Error('Must reuse newest');}),latest);
-  else await assert.rejects(reads.read('finance',async()=>{throw Error('Must not request');}),{name:'AbortError'});
+  if(context){assert.equal(await reads.read('participants',async()=>{throw Error('Must reuse newest');}),latest);}
+  else {await assert.rejects(reads.read('finance',async()=>{throw Error('Must not request');}),{name:'AbortError'});}
  }
 });
 test('writes invalidate both tabs and abort in-flight data; read errors clear other privileged snapshots',async()=>{

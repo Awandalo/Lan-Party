@@ -52,7 +52,7 @@ test('finalization requires early acknowledgement, exact name, migration readine
  const s=await setup(f);assert.equal((await finalize(f,s)).status,409);
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:'yes'})).status,400);
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:true,confirmation:'wrong'})).status,400);assert.equal((await finance(f,s,s.member,{action:'finalize'})).status,403);
- for(const person of (await s.read()).people)assert.equal((await s.change(s.admin,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]})).status,200);
+ for(const person of (await s.read()).people){assert.equal((await s.change(s.admin,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]})).status,200);}
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:true})).status,503);assert.equal(await f.sql('SELECT count(*) n FROM event_finalizations').first('n'),0);
 },32));
 
@@ -198,15 +198,15 @@ test('payment mutation enforces CSRF, types, bill ownership, free/erased exclusi
 },32));
 
 test('zero-value bills have no payable status mutation',()=>local(async f=>{
- const s=await setup(f);await s.end();for(const p of(await s.read()).people)assert.equal((await s.change(s.admin,'complimentary',{registrationId:p.registrationId,personId:p.id,complimentary:true})).status,200);
+ const s=await setup(f);await s.end();for(const p of(await s.read()).people){assert.equal((await s.change(s.admin,'complimentary',{registrationId:p.registrationId,personId:p.id,complimentary:true})).status,200);}
  await finalize(f,s);assert.equal((await payment(f,s,s.admin,true)).status,409);assert.equal(await f.sql('SELECT paid FROM event_bills').first('paid'),0);
 },33));
 
-for(const fence of ['permission','session','generation'])test('payment commit rechecks '+fence+' without a partial audit',()=>local(async f=>{
+for(const fence of ['permission','session','generation']){test('payment commit rechecks '+fence+' without a partial audit',()=>local(async f=>{
  const s=await setup(f);await s.end();await finalize(f,s);await grantFinance(f);
  const headers={'X-Fixture-Registration-Fence':fence,'X-Fixture-Payment-Commit':'1','X-Fixture-Actor':s.planner.id,'X-Fixture-Digest':s.planner.digest};
  assert.equal((await payment(f,s,s.planner,true,{},headers)).status,409);assert.equal(await f.sql('SELECT paid FROM event_bills').first('paid'),0);assert.equal(await f.sql('SELECT count(*) n FROM event_bill_payment_activity').first('n'),0);
-},33));
+},33));}
 
 test('payment audit failure rolls back status and revision; concurrent updates reject stale state',()=>local(async f=>{
  const s=await setup(f);await s.end();await finalize(f,s);const before=await f.sql('SELECT revision FROM event_management WHERE event_id=?',s.id).first('revision');
@@ -233,7 +233,7 @@ test('adjusted event rental feeds preview and final bills, remains private befor
 
 test('empty attendance can be finalized with no bills or email claims; locks and replay guards remain',()=>local(async f=>{
  const s=await setup(f);
- for(const person of (await s.read()).people)assert.equal((await s.change(s.admin,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]})).status,200);
+ for(const person of (await s.read()).people){assert.equal((await s.change(s.admin,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]})).status,200);}
  const before=await f.sql('SELECT count(*) AS n FROM event_registration_notifications').first('n');
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:true})).status,200);
  const final=await f.sql('SELECT participant_days,daily_rate_cents,rental_cents FROM event_finalizations WHERE event_id=?',s.id).first();
@@ -261,11 +261,11 @@ test('0036 preserves populated final bills, payment/email history, audit sequenc
  await f.migrate(36);assert.deepEqual(await rows(),before);
  assert.equal(await f.sql("SELECT count(*) AS n FROM sqlite_schema WHERE name LIKE '%0036_saved'").first('n'),0);
  const expectedTriggers=schema.filter(r=>r.type==='trigger');
- for(const trigger of expectedTriggers)assert.equal(await f.sql('SELECT sql FROM sqlite_schema WHERE name=?',trigger.name).first('sql'),trigger.sql);
+ for(const trigger of expectedTriggers){assert.equal(await f.sql('SELECT sql FROM sqlite_schema WHERE name=?',trigger.name).first('sql'),trigger.sql);}
  await assert.rejects(f.sql('UPDATE event_bills SET total_cents=1 WHERE id=?',bill).run(),/immutable/);
  await assert.rejects(f.sql('DELETE FROM event_finalizations WHERE event_id=?',s.id).run(),/permanent/);
  assert.equal(await f.sql("SELECT seq FROM sqlite_sequence WHERE name='event_bill_payment_activity'").first('seq'),120);
- const empty=await setup(f);for(const person of (await empty.read()).people)await empty.change(empty.admin,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]});
+ const empty=await setup(f);for(const person of (await empty.read()).people){await empty.change(empty.admin,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]});}
  assert.equal((await finalize(f,empty,empty.planner,{acknowledgeEarly:true})).status,200);
 },35));
 

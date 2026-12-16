@@ -23,24 +23,24 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
   let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();const parts=[];
-  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete migration');parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete migration');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
 async function local(run,trusted=true,enabled=true){
  const instance=new Miniflare(convertV4MiniflareOptions({modules:true,script:scripts[trusted?1:0],cf:false,compatibilityDate:'2026-10-11',d1Databases:{DB:randomUUID()},bindings:{EVENTS_MODE:enabled?'enabled':'disabled',RESEND_API_KEY:'fixture-only',AUTH_PROD_EMAIL_DAILY_LIMIT:'60',AUTH_PROD_EMAIL_MONTHLY_LIMIT:'3000',AUTH_EMAIL_PROVIDER_DAILY_LIMIT:'100',AUTH_EMAIL_PROVIDER_MONTHLY_LIMIT:'3000',AUTH_ENVIRONMENT:'prod',AUTH_SESSION_MODE:'hosted-prod',AUTH_PUBLIC_ORIGIN:origin,AUTH_EMAIL_TRANSPORT:'resend',AUTH_RATE_LIMIT_SECRET:'33'.repeat(32),PASSWORD_PEPPER:'44'.repeat(32),MFA_ENCRYPTION_KEYS:JSON.stringify({fixture:'55'.repeat(32)}),MFA_ACTIVE_KEY_ID:'fixture',AUTH_LIFECYCLE_ADMIN_MODE:'enabled'}}));
  try{
   const db=await instance.getD1Database('DB'),sql=(q,...args)=>db.prepare(q).bind(...args);
-  for(const parts of migrations)await db.batch(parts.map(s=>db.prepare(s)));
+  for(const parts of migrations){await db.batch(parts.map(s=>db.prepare(s)));}
   const user=async(admin=false)=>{
    const id=randomUUID(),now=await sql('SELECT unixepoch() n').first('n'),session=await(await instance.dispatchFetch(origin+'/fixture')).json();
    await sql("INSERT INTO users(id,first_name,last_name,email,email_normalized,email_verified_at,created_at,updated_at) VALUES(?,'Fictional','Activation',?,?,?,?,?)",id,id+'@example.test',id+'@example.test',now-5,now-5,now-5).run();
    await sql('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES(?,?,?,?)',id,'Fixture '+id.slice(0,8),now-5,now-5).run();
-   if(admin)await sql("INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES(?,'1ff3ba6a-1567-4b90-bd5f-74d4d35a7ca7',0)",id).run();
+   if(admin){await sql("INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES(?,'1ff3ba6a-1567-4b90-bd5f-74d4d35a7ca7',0)",id).run();}
    await sql('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES(?,?,?,0,?,?)',randomUUID(),id,session.digest,now-1,now+3600).run();return{id,...session};
   };
   const request=(path,u,body,overrides={},base=origin)=>{
    const headers=new Headers({'X-Fixture-Host':new URL(base).host,'X-LAN-Request':'1','CF-Connecting-IP':'203.0.113.1',Origin:origin,...(u?{Cookie:'__Host-lan_session='+u.token,'X-LAN-Session-Proof':u.csrf,'X-CSRF-Token':u.csrf}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})});
-   for(const [key,value] of Object.entries(overrides))value===null?headers.delete(key):headers.set(key,value);
+   for(const [key,value] of Object.entries(overrides)){value===null?headers.delete(key):headers.set(key,value);}
    return instance.dispatchFetch(base+'/api/'+path,{method:body===undefined?'GET':'POST',headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
   };
   await run({sql,user,request});
@@ -50,10 +50,10 @@ async function local(run,trusted=true,enabled=true){
 
 test('Phase 5 production gate denies disabled activation, default bundles and noncanonical origins',async()=>{
  const id='20000000-0000-4000-8000-000000000001';
- for(const [trusted,enabled] of [[false,true],[true,false]])await local(async f=>{
-  const admin=await f.user(true);for(const path of ['events','events/'+id,'event-registration/'+id,'event-participants/'+id,'event-review/'+id,'event-finance/'+id+'/manage','manage/events','manage/locations'])assert.equal((await f.request(path,admin)).status,404,path);
- },trusted,enabled);
- await local(async f=>{const admin=await f.user(true);for(const base of ['https://dev.lan-party.club','https://lan-party.club','https://lan-party.servok.workers.dev'])assert.equal((await f.request('events',admin,undefined,{'X-Forwarded-Host':'www.lan-party.club'},base)).status,404);});
+ for(const [trusted,enabled] of [[false,true],[true,false]]){await local(async f=>{
+  const admin=await f.user(true);for(const path of ['events','events/'+id,'event-registration/'+id,'event-participants/'+id,'event-review/'+id,'event-finance/'+id+'/manage','manage/events','manage/locations']){assert.equal((await f.request(path,admin)).status,404,path);}
+ },trusted,enabled);}
+ await local(async f=>{const admin=await f.user(true);for(const base of ['https://dev.lan-party.club','https://lan-party.club','https://lan-party.servok.workers.dev']){assert.equal((await f.request('events',admin,undefined,{'X-Forwarded-Host':'www.lan-party.club'},base)).status,404);}});
 });
 
 test('production event flow preserves privacy, closure locks and explicit recipient-scoped email receipts',()=>local(async f=>{
@@ -88,7 +88,7 @@ test('production event flow preserves privacy, closure locks and explicit recipi
 test('production event emails require activation, exact event paths and preserve authentication delivery',async()=>{
  const id='20000000-0000-4000-8000-000000000001',mail={purpose:'event-registration',to:'fictional@example.test',url:origin+'/events/'+id,expiresAt:Math.floor(Date.now()/1000)+600,idempotencyKey:randomUUID()};
  await local(async f=>{
-  for(const url of [origin+'/verify-email',origin+'/events/'+id+'/registration',origin+'/events/'+id+'#x','https://dev.lan-party.club/events/'+id])assert.equal((await f.request('fixture-email',null,{...mail,url})).status,503);
+  for(const url of [origin+'/verify-email',origin+'/events/'+id+'/registration',origin+'/events/'+id+'#x','https://dev.lan-party.club/events/'+id]){assert.equal((await f.request('fixture-email',null,{...mail,url})).status,503);}
   assert.equal(await f.sql('SELECT count(*) n FROM auth_email_daily_budget').first('n'),0);
   const receipt=await f.request('fixture-email',null,mail);assert.equal(receipt.status,200);assert.equal((await(await f.request('fixture-emails')).json()).length,1);
   assert.equal(await f.sql('SELECT sum(attempts) n FROM auth_email_daily_budget').first('n'),1);
@@ -104,5 +104,5 @@ test('public event UI follows the canonical DEV/PROD presentation gate',async()=
    globalThis.window={location:{origin:base}};const compiled=new Module(import.meta.filename);compiled.paths=Module._nodeModulePaths(process.cwd());compiled._compile(code,import.meta.filename);
    assert.equal(compiled.exports.PUBLIC_EVENTS_AVAILABLE,flag==='hosted-prod'&&base===origin||flag==='hosted-dev'&&base==='https://dev.lan-party.club');
   }
- }}finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
+ }}finally{if(previous===undefined){delete globalThis.window;}else {globalThis.window=previous;}}
 });

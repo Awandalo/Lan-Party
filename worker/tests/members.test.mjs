@@ -16,14 +16,14 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
- while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete SQL '+name);parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+ while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL '+name);}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
 async function local(run){
  const simulator=new Miniflare(convertV4MiniflareOptions({modules:true,script,compatibilityDate:'2026-10-11',cf:false,d1Databases:{DB:randomUUID()},bindings:{AUTH_RATE_LIMIT_SECRET:'33'.repeat(32),AUTH_SESSION_MODE:'local-only',AUTH_EMAIL_TRANSPORT:'local',AUTH_PUBLIC_ORIGIN:origin}}));
  try{
  const db=await simulator.getD1Database('DB'),sql=(q,...args)=>db.prepare(q).bind(...args);
- for(const parts of migrations)await db.batch(parts.map(p=>db.prepare(p)));
+ for(const parts of migrations){await db.batch(parts.map(p=>db.prepare(p)));}
  const value=async()=> (await simulator.dispatchFetch(origin+'/fixture')).json();
  const user=async({admin=false}={})=>{
  const id=randomUUID(),time=await sql('SELECT unixepoch() n').first('n'),session=await value();
@@ -41,14 +41,14 @@ async function local(run){
  }finally{await simulator.dispose();}
 }
 async function target(f,{nickname='Fictional '+randomUUID().slice(0,8),number=null,state='active',verified=true}={}){
- if(number)await f.sql("UPDATE sqlite_sequence SET seq=CAST(? AS INTEGER)-1 WHERE name='member_numbers'",number).run();
+ if(number){await f.sql("UPDATE sqlite_sequence SET seq=CAST(? AS INTEGER)-1 WHERE name='member_numbers'",number).run();}
  const u=await f.user();
- if(nickname!==null)await f.sql('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,?,0,0)',u.id,nickname).run();
+ if(nickname!==null){await f.sql('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,?,0,0)',u.id,nickname).run();}
 
- if(!verified)await f.sql('UPDATE users SET email_verified_at=NULL WHERE id=?',u.id).run();
+ if(!verified){await f.sql('UPDATE users SET email_verified_at=NULL WHERE id=?',u.id).run();}
  if(state!=='active'){
   await f.sql("UPDATE users SET status='disabled' WHERE id=?",u.id).run();
-  if(['deactivated','deleting'].includes(state))await f.sql('INSERT INTO account_lifecycle(user_id,state,deactivated_at) VALUES (?,?,0)',u.id,state).run();
+  if(['deactivated','deleting'].includes(state)){await f.sql('INSERT INTO account_lifecycle(user_id,state,deactivated_at) VALUES (?,?,0)',u.id,state).run();}
  }
  return {...u,number:await f.sql('SELECT CAST(member_number AS TEXT) n FROM member_numbers WHERE user_id=?',u.id).first('n')};
 }
@@ -93,15 +93,15 @@ test('combined substring and numeric search treats wildcards literally and retai
  assert.deepEqual((await body(f,'?search='+a.number,admin)).members.map(r=>r.userId),[a.id,mixed.id]);
  const both=await target(f,{nickname:'Member9007199254740995',number:'9007199254740995'});
  assert.deepEqual((await body(f,'?search='+both.number,admin)).members.map(r=>r.userId),[both.id]);
- for(const q of ['%','\\',"x' OR 1=1 --",'é','😀'])assert.equal((await body(f,'?search='+encodeURIComponent(q),admin)).members.length,0);
+ for(const q of ['%','\\',"x' OR 1=1 --",'é','😀']){assert.equal((await body(f,'?search='+encodeURIComponent(q),admin)).members.length,0);}
  assert.equal((await body(f,'?search=%230000'+a.number,admin)).members[0].userId,a.id);
  assert.equal((await body(f,'?search=9007199254740993',admin)).members[0].memberNumber,big.number);
  assert.deepEqual((await body(f,'?search=0',admin)).members.map(r=>r.userId),[both.id]);
- for(const q of ['9223372036854775808','999999999999999999999999'])assert.equal((await body(f,'?search='+q,admin)).members.length,0);
- for(const query of ['kind=email','limit=51','limit=0','limit=20&limit=10','search=1234567890123456789012345','search=%00','unknown=1','cursor=bad'])assert.equal((await get(f,'?'+query,admin)).status,400,query);
+ for(const q of ['9223372036854775808','999999999999999999999999']){assert.equal((await body(f,'?search='+q,admin)).members.length,0);}
+ for(const query of ['kind=email','limit=51','limit=0','limit=20&limit=10','search=1234567890123456789012345','search=%00','unknown=1','cursor=bad']){assert.equal((await get(f,'?'+query,admin)).status,400,query);}
 }));
 test('stable bounded cursor pages bind query criteria, exclude duplicates from multiple roles and survive insert between pages',()=>local(async f=>{
- const admin=await f.user({admin:true}),rows=[];for(let i=0;i<23;i++)rows.push(await target(f,{nickname:'Page '+String(i).padStart(2,'0')}));
+ const admin=await f.user({admin:true}),rows=[];for(let i=0;i<23;i++){rows.push(await target(f,{nickname:'Page '+String(i).padStart(2,'0')}));}
  await f.sql("INSERT INTO roles(id,code,name,is_active,created_at,updated_at) VALUES ('40000000-0000-4000-8000-000000000001','fixture_role','Fictional ordinary role',1,0,0)").run();
  await f.sql("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,0 FROM roles WHERE code IN ('admin','fixture_role')",rows[0].id).run();
  assert.equal((await body(f,'?limit=50',admin)).members.length,24);
@@ -120,7 +120,7 @@ test('stable bounded cursor pages bind query criteria, exclude duplicates from m
 
 test('role-filtered member pages include inactive/future assignments, stay bounded and bind cursors to the selected role',()=>local(async f=>{
  const admin=await f.user({admin:true}),role=randomUUID(),other=randomUUID(),rows=[];
- for(const [id,code] of [[role,'role_filter_a'],[other,'role_filter_b']])await f.sql('INSERT INTO roles(id,code,name,is_active,created_at,updated_at) VALUES (?,?,?,1,0,0)',id,code,code).run();
+ for(const [id,code] of [[role,'role_filter_a'],[other,'role_filter_b']]){await f.sql('INSERT INTO roles(id,code,name,is_active,created_at,updated_at) VALUES (?,?,?,1,0,0)',id,code,code).run();}
  for(let i=0;i<23;i++){
   const u=await target(f,{nickname:'RoleFilter '+String(i).padStart(2,'0'),state:i===21?'disabled':'active',verified:i!==22});rows.push(u);
   await f.sql('INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES (?,?,unixepoch()+?)',u.id,role,i===22?3600:0).run();
@@ -138,7 +138,7 @@ test('role-filtered member pages include inactive/future assignments, stay bound
  assert.ok(result.every(r=>r.roles.some(role=>role.code==='role_filter_a')));
  assert.ok(result.every(r=>!('email'in r)&&!('firstName'in r)));
  assert.equal((await body(f,query+'&search=RoleFilter%2022',admin)).members[0].userId,rows[22].id);
- for(const q of ['?status=all','?roleId=bad','?roleId='+role+'&roleId='+other,'?roleId='+other+'&status=all&cursor='+encodeURIComponent(first.nextCursor),'?roleId='+role+'&status=active&cursor='+encodeURIComponent(first.nextCursor)])assert.equal((await get(f,q,admin)).status,400,q);
+ for(const q of ['?status=all','?roleId=bad','?roleId='+role+'&roleId='+other,'?roleId='+other+'&status=all&cursor='+encodeURIComponent(first.nextCursor),'?roleId='+role+'&status=active&cursor='+encodeURIComponent(first.nextCursor)]){assert.equal((await get(f,q,admin)).status,400,q);}
  await grant(f,admin,'roles.manage');assert.equal((await get(f,query,admin)).status,403);
 }));
 test('revocation, disabled sessions, context mismatch, request boundaries and database failures clear access',()=>local(async f=>{

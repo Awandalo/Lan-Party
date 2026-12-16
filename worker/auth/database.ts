@@ -1,7 +1,7 @@
 import type { AccountIdentity } from './contracts';
 
 export function serverTime(now: number): void {
-  if (!Number.isSafeInteger(now) || now < 0) throw new Error('Invalid authentication timestamp');
+  if (!Number.isSafeInteger(now) || now < 0) {throw new Error('Invalid authentication timestamp');}
 }
 
 export function accountId(userId: string): void {
@@ -11,7 +11,7 @@ export function accountId(userId: string): void {
 }
 
 export function tokenDigest(digest: string): void {
-  if (typeof digest !== 'string' || digest.length !== 64 || !/^[0-9a-f]{64}$/.test(digest)) throw new Error('Invalid token digest');
+  if (typeof digest !== 'string' || digest.length !== 64 || !/^[0-9a-f]{64}$/.test(digest)) {throw new Error('Invalid token digest');}
 }
 
 export function accountVersion(account: AccountIdentity): void {
@@ -27,7 +27,7 @@ export interface PasswordCredentialSnapshot extends AccountIdentity { passwordHa
 
 export async function findPasswordCredential(db: D1Database, emailNormalized: string): Promise<PasswordCredentialSnapshot | null> {
   if (typeof emailNormalized !== 'string' || emailNormalized.length > 254
-    || emailNormalized !== emailNormalized.toLowerCase()) return null;
+    || emailNormalized !== emailNormalized.toLowerCase()) {return null;}
   return db.prepare(`SELECT u.id AS userId, u.status, u.email_verified_at AS emailVerifiedAt,
       u.auth_version AS authVersion, c.password_hash AS passwordHash
     FROM users u JOIN user_password_credentials c ON c.user_id = u.id

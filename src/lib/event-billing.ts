@@ -3,7 +3,7 @@ export interface BillLine {name:string;kind:string;days:string[];complimentary:b
 export interface CombinedBill {owner:string;lines:BillLine[];totalCents:number}
 export function calculateEventBills(rentalCents:number,people:BillingPerson[]){
  const participantDays=people.reduce((n,p)=>n+p.days.length,0);
- if(!Number.isSafeInteger(rentalCents)||rentalCents<0)throw Error('Invalid finalization inputs');
+ if(!Number.isSafeInteger(rentalCents)||rentalCents<0){throw Error('Invalid finalization inputs');}
  const dailyRateCents=participantDays?Math.ceil(rentalCents/(participantDays*50))*50:0;
  const bills:CombinedBill[]=[];
  for(const person of people.filter(p=>p.days.length)){

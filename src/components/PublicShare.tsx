@@ -17,13 +17,13 @@ export default function PublicShare({title,url,kind='article',compact=false}:{ti
  const root=useRef<HTMLDivElement>(null),button=useRef<HTMLButtonElement>(null),id=useId();
  const [open,setOpen]=useState(false),[status,setStatus]=useState(''),[fallback,setFallback]=useState(false);
  useEffect(()=>{
-  if(!open)return;
-  const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))setOpen(false);};
+  if(!open){return;}
+  const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target)){setOpen(false);}};
   const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){setOpen(false);button.current?.focus({preventScroll:true});}};
   document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
   return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
  },[open]);
- return <div className={compact?'public-share public-share--compact':'public-share'} ref={root} onBlur={event=>{if(event.relatedTarget instanceof Node&&!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}>
+ return <div className={compact?'public-share public-share--compact':'public-share'} ref={root} onBlur={event=>{if(event.relatedTarget instanceof Node&&!event.currentTarget.contains(event.relatedTarget)){setOpen(false);}}}>
   <button ref={button} className="button button-secondary" aria-expanded={open} aria-controls={id}
    aria-label={compact?'Share':undefined} title={compact?'Share':undefined} onClick={()=>setOpen(value=>!value)}>
    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4M9 14l6 4"/></svg>{!compact&&' Share'}

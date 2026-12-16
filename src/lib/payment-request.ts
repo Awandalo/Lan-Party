@@ -3,7 +3,7 @@
 const paymentHosts=new Set(['tikkie.me','www.tikkie.me','betaalverzoek.rabobank.nl','bunq.me','diensten.asnbank.nl','diensten.snsbank.nl','diensten.regiobank.nl']);
 export const paymentRequestProviders='Tikkie, Rabobank, ING, bunq, ASN Bank, SNS or RegioBank';
 export function validPaymentRequestUrl(value:string){
- if(!/^https:\/\//i.test(value)||/[\s\\]/.test(value))return false;
+ if(!/^https:\/\//i.test(value)||/[\s\\]/.test(value)){return false;}
  try{
   const url=new URL(value);
   // ING's legacy shared URL redirects to its current payreq flow. Restrict the

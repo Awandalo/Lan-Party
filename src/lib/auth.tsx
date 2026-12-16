@@ -42,21 +42,21 @@ export function AuthProvider({children}: {children: ReactNode}) {
   const invalidateAdministration=useCallback(()=>{validation.invalidate();channel.current?.postMessage('invalidate');return enabled?validation.refresh():Promise.resolve(false);},[enabled,validation]);
   // Route reads can run beside validation. Unchanged authority must not cancel
   // and restart them; explicit invalidations and failures still clear all views.
-  useEffect(() => {if (enabled) void validation.refresh(false,'background');}, [enabled, validation, pathname]);
+  useEffect(() => {if (enabled) {void validation.refresh(false,'background');}}, [enabled, validation, pathname]);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {return;}
     // Cross-tab messages carry invalidation only, never identities, grants or tokens.
     const bus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lan-auth-invalidation') : null;
     channel.current = bus;
-    if (bus) bus.onmessage = () => {validation.invalidate(); void validation.refresh();};
-    const check = () => {if (document.visibilityState === 'visible') void validation.refresh(false,'background');};
+    if (bus) {bus.onmessage = () => {validation.invalidate(); void validation.refresh();};}
+    const check = () => {if (document.visibilityState === 'visible') {void validation.refresh(false,'background');}};
     const restored = (event: PageTransitionEvent) => {if (event.persisted) {validation.invalidate(); void validation.refresh();}};
     window.addEventListener('focus', check); document.addEventListener('visibilitychange', check); window.addEventListener('pageshow', restored);
     return () => {channel.current = null; bus?.close(); validation.dispose(); window.removeEventListener('focus', check); document.removeEventListener('visibilitychange', check); window.removeEventListener('pageshow', restored);};
   }, [enabled, validation]);
   const logout = async () => {
     const session = validation.state.session;
-    if (!session || !enabled) return false;
+    if (!session || !enabled) {return false;}
     validation.invalidate();
     try {
       const response = await fetch('/api/auth/logout', {method: 'POST', credentials: 'same-origin', redirect: 'error',
@@ -74,6 +74,6 @@ export function AuthProvider({children}: {children: ReactNode}) {
 }
 export function useAuth() {
   const value = useContext(Context);
-  if (!value) throw new Error('Authentication provider missing');
+  if (!value) {throw new Error('Authentication provider missing');}
   return value;
 }

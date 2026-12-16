@@ -16,8 +16,8 @@ test('simple final message shows 1/2/3 corrected days, Dutch rate/total, escaped
 test('member and guest costs share the established branded shell without adding payment demands or external assets',()=>{
  const member=paymentInfoEmail(info),guest=paymentInfoEmail({...info,paymentUrl:'',instructions:'',responsibleMember:'Fictional Host'}),free=paymentInfoEmail({...info,lines:[{...info.lines[0],complimentary:true,totalCents:0}],totalCents:0});
  for(const message of [member,guest,free]){
-  for(const marker of ['<!doctype html>','LAN / PARTY','#101317','#171c22','#8de2bd','max-width:560px','name="viewport"'])assert.ok(message.html.includes(marker));
-  for(const tag of ['<img','<script','<iframe','<link','@import'])assert.equal(message.html.toLowerCase().includes(tag),false);
+  for(const marker of ['<!doctype html>','LAN / PARTY','#101317','#171c22','#8de2bd','max-width:560px','name="viewport"']){assert.ok(message.html.includes(marker));}
+  for(const tag of ['<img','<script','<iframe','<link','@import']){assert.equal(message.html.toLowerCase().includes(tag),false);}
  }
  assert.ok(member.html.includes('Your final bill'));assert.ok(member.html.includes('Open payment request'));assert.ok(member.html.includes('Combined total:'));
  assert.ok(guest.html.includes('Your attendance costs'));assert.ok(guest.html.includes('Your share:'));assert.ok(guest.html.includes('Fictional Host'));assert.equal(guest.html.includes('href='),false);assert.equal(guest.html.includes('Fictional bank'),false);assert.equal(guest.html.includes('Combined total:'),false);
@@ -30,5 +30,5 @@ test('payment transport records only a bounded valid provider receipt; confirmed
  for(const [status,outcome]of [[400,'failed'],[401,'failed'],[403,'failed'],[422,'failed'],[429,'failed'],[409,'unknown'],[500,'unknown']]){
   const transport=new ResendEmailTransport('fictional','sender@example.test',async()=>new Response('private provider diagnostic',{status}));await assert.rejects(transport.send(mail),e=>e instanceof EmailDeliveryError&&e.outcome===outcome&&!e.message.includes('private'));
  }
- for(const request of [async()=>{throw Error('fictional timeout');},async()=>Response.json({})])await assert.rejects(new ResendEmailTransport('fictional','sender@example.test',request).send(mail),e=>e.outcome==='unknown');
+ for(const request of [async()=>{throw Error('fictional timeout');},async()=>Response.json({})]){await assert.rejects(new ResendEmailTransport('fictional','sender@example.test',request).send(mail),e=>e.outcome==='unknown');}
 });

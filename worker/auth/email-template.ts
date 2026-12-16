@@ -4,7 +4,7 @@ type MailPurpose = 'email-verification' | 'password-reset' | 'password-changed' 
 export function authenticationEmail(link: string, purpose: MailPurpose = 'email-verification') {
   if(purpose==='event-registration'){
     const url=new URL(link);
-    if(!['https://dev.lan-party.club','https://www.lan-party.club'].includes(url.origin)||url.username||url.password||url.search||url.hash||!/^\/events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.pathname)||/[\s\u0000-\u001f\u007f]/.test(link))throw Error('Invalid event notification URL');
+    if(!['https://dev.lan-party.club','https://www.lan-party.club'].includes(url.origin)||url.username||url.password||url.search||url.hash||!/^\/events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.pathname)||/[\s\u0000-\u001f\u007f]/.test(link)){throw Error('Invalid event notification URL');}
     const text='Your LAN Party event registration has changed. This may be a confirmation, edit, cancellation or waitlist promotion. Sign in to review your current status and your guests’ days. If the event was cancelled or is no longer listed, contact the organizer.\n\n'+url.href;
     const subject='Your LAN Party registration update',action='Review your event registration',href=escapeHTML(url.href);
     return {subject,text,html:brandedEmailHtml(subject,'Registration update',
@@ -15,7 +15,7 @@ export function authenticationEmail(link: string, purpose: MailPurpose = 'email-
       '<p style="margin:0 0 24px;font-size:14px;line-height:1.6;"><a href="'+href+'" style="color:#8de2bd;">'+action+'</a></p>',
       'This is an event-registration notification. LAN Party will never ask you to send your password by email.')};
   }
-  if (!['email-verification', 'password-reset', 'password-changed','mfa-enabled','mfa-disabled','mfa-regenerated','mfa-replaced','account-reactivation'].includes(purpose)) throw new Error('Invalid email purpose');
+  if (!['email-verification', 'password-reset', 'password-changed','mfa-enabled','mfa-disabled','mfa-regenerated','mfa-replaced','account-reactivation'].includes(purpose)) {throw new Error('Invalid email purpose');}
   const url = new URL(link);
   const reset = purpose === 'password-reset';
   const reactivation = purpose === 'account-reactivation';

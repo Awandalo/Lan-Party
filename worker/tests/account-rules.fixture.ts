@@ -2,7 +2,7 @@ import { validateNickname } from '../auth/nicknames';
 import { newAccountId, publicAccount, validateRegistration } from '../auth/accounts';
 
 function check(condition: boolean): asserts condition {
-  if (!condition) throw new Error('Account rule assertion failed');
+  if (!condition) {throw new Error('Account rule assertion failed');}
 }
 function rejects(action: () => unknown) {
   let rejected = false;
@@ -47,7 +47,7 @@ export default {
         const visible = publicAccount(privateAccount);
         check(JSON.stringify(Object.keys(visible).sort()) === JSON.stringify(['memberNumber', 'nickname', 'userId']));
         check(visible.userId === userId && visible.nickname === input.nickname);
-      } else return new Response('Unknown local test', { status: 404 });
+      } else {return new Response('Unknown local test', { status: 404 });}
       return Response.json({ passed: true });
     } catch (error) {
       return Response.json({ failure: error instanceof Error ? error.message : 'Test failure' }, { status: 500 });

@@ -51,17 +51,17 @@ async function primary(db:D1Database,c:EnrollmentContext){
  .bind(c.userId,c.authVersion,c.sessionDigest,c.now,c.now-120,c.now,c.now).first<Primary>();
 }
 async function load(db:D1Database,c:EnrollmentContext,token:string){
- if(!/^[a-f0-9]{64}$/.test(token))throw Error('Regeneration unavailable');
+ if(!/^[a-f0-9]{64}$/.test(token)){throw Error('Regeneration unavailable');}
  const digest=await mfaDigest('regeneration',token),gate=binding(c,digest);
  const row=await db.prepare(`SELECT o.*,f.secret_ciphertext,f.secret_nonce,f.key_id,f.last_step FROM ${table} o
  JOIN auth_totp_factors f ON f.user_id=o.user_id WHERE o.operation_digest=? AND ${gate.sql}`)
  .bind(digest,...gate.values).first<Operation>();
- if(!row)throw new RegenerationUnavailable('This regeneration is no longer available. Check your current account settings.');return row;
+ if(!row){throw new RegenerationUnavailable('This regeneration is no longer available. Check your current account settings.');}return row;
 }
 async function ready(db:D1Database,c:EnrollmentContext,row:Operation){
- if(!await primary(db,c))throw new RegenerationProofRequired(true);
+ if(!await primary(db,c)){throw new RegenerationProofRequired(true);}
  const proof=fresh(c,row.operation_digest);
- if(!await db.prepare(`SELECT 1 WHERE ${proof.sql}`).bind(...proof.values).first())throw new RegenerationProofRequired(false);
+ if(!await db.prepare(`SELECT 1 WHERE ${proof.sql}`).bind(...proof.values).first()){throw new RegenerationProofRequired(false);}
 }
 export async function regenerationReady(db:D1Database){
  return !!await db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name=?").bind(table).first();
@@ -71,8 +71,8 @@ export async function isRegeneration(db:D1Database,token:string){
  .bind(await mfaDigest('regeneration',token)).first();
 }
 export async function startRegeneration(db:D1Database,c:EnrollmentContext){
- if(!await regenerationReady(db))throw Error('Regeneration migration unavailable');
- const proof=await primary(db,c);if(!proof)throw new RegenerationProofRequired(true);
+ if(!await regenerationReady(db)){throw Error('Regeneration migration unavailable');}
+ const proof=await primary(db,c);if(!proof){throw new RegenerationProofRequired(true);}
  const token=randomMfaToken(),digest=await mfaDigest('regeneration',token);
  await db.batch([
  db.prepare(`UPDATE ${table} SET phase='cancelled',acknowledgment_digest=NULL WHERE user_id=? AND phase IN ('prepared','revealed')`).bind(c.userId),
@@ -98,18 +98,18 @@ export async function regenerationStatus(db:D1Database,c:EnrollmentContext,token
    WHERE o.operation_digest=? AND o.user_id=? AND o.phase='activated' AND o.auth_version+1=?
    AND f.factor_id=o.factor_id AND f.recovery_set_id=o.new_set_id`)
    .bind(await mfaDigest('regeneration',token),c.userId,c.authVersion).first();
-  if(activated)return {phase:'activated',seen:true,primaryRequired:false,mfaRequired:false};
+  if(activated){return {phase:'activated',seen:true,primaryRequired:false,mfaRequired:false};}
  }
  const row=await load(db,c,token),p=await primary(db,c),proof=fresh(c,row.operation_digest);
  return {phase:row.phase,seen:row.phase==='revealed',primaryRequired:!p,mfaRequired:!await db.prepare(`SELECT 1 WHERE ${proof.sql}`).bind(...proof.values).first()};
 }
 export async function proveRegeneration(db:D1Database,c:EnrollmentContext,token:string,code:string,method:'totp'|'recovery',keys:MfaKeys,environment:'local'|'dev'|'prod',held:LoginReservation){
- const row=await load(db,c,token),p=await primary(db,c);if(!p)throw new RegenerationProofRequired(true);
+ const row=await load(db,c,token),p=await primary(db,c);if(!p){throw new RegenerationProofRequired(true);}
  const secret=await decryptTotpSecret({ciphertext:row.secret_ciphertext,nonce:row.secret_nonce,keyId:row.key_id},keys,{environment,userId:row.user_id,id:row.factor_id,purpose:'active'});
  const step=method==='totp'?await verifyTotp(secret,code,c.now,row.last_step):null;
  const verifier=method==='recovery'?await recoveryVerifier(c.userId,row.old_set_id,code):null;
- if(method==='totp'?step===null:!verifier)return null;
- if(method==='recovery'&&!await db.prepare('SELECT 1 FROM auth_mfa_recovery_codes WHERE user_id=? AND set_id=? AND verifier=? AND consumed_at IS NULL').bind(c.userId,row.old_set_id,verifier).first())return null;
+ if(method==='totp'?step===null:!verifier){return null;}
+ if(method==='recovery'&&!await db.prepare('SELECT 1 FROM auth_mfa_recovery_codes WHERE user_id=? AND set_id=? AND verifier=? AND consumed_at IS NULL').bind(c.userId,row.old_set_id,verifier).first()){return null;}
  const gate=binding(c,row.operation_digest),lease=held.activeCondition();
  const sql=`${gate.sql} AND ${lease.sql} AND EXISTS(SELECT 1 FROM auth_recent_authentication r WHERE r.session_digest=? AND r.user_id=? AND r.method='password' AND r.auth_version=? AND r.method=? AND r.authenticated_at=? AND r.authenticated_at>unixepoch()-120 AND r.authenticated_at<=unixepoch() AND r.expires_at>unixepoch())`;
  const args=[...gate.values,...lease.values,c.sessionDigest,c.userId,c.authVersion,p.method,p.authenticated_at];
@@ -133,7 +133,7 @@ export async function revealRegeneration(db:D1Database,c:EnrollmentContext,token
  return {codes:codes.codes,acknowledgment:ack};
 }
 export async function cancelRegeneration(db:D1Database,c:EnrollmentContext,token:string){
- if(!/^[a-f0-9]{64}$/.test(token))throw Error('Regeneration unavailable');
+ if(!/^[a-f0-9]{64}$/.test(token)){throw Error('Regeneration unavailable');}
  await db.prepare(`UPDATE ${table} SET phase='cancelled',acknowledgment_digest=NULL WHERE operation_digest=? AND user_id=? AND session_digest=? AND auth_version=? AND phase IN ('prepared','revealed')`)
  .bind(await mfaDigest('regeneration',token),c.userId,c.sessionDigest,c.authVersion).run();
 }
@@ -151,6 +151,6 @@ export async function finishRegeneration(db:D1Database,c:EnrollmentContext,token
  db.prepare('DELETE FROM auth_mfa_recovery_codes WHERE user_id=? AND set_id<>?').bind(c.userId,row.new_set_id),
  db.prepare('SELECT token_digest FROM auth_sessions WHERE token_digest=?').bind(digest),
  ]);
- if(result.at(-1)?.results.length!==1)throw Error('Regeneration unavailable');
+ if(result.at(-1)?.results.length!==1){throw Error('Regeneration unavailable');}
  return {token:replacement,purpose:'regenerate' as const};
 }

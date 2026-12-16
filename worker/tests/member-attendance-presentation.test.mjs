@@ -7,7 +7,7 @@ const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(pro
 const event={id:'fictional-event',title:'LAN <friends>',venue:'Example & Hall',days:['2020-11-01','2020-11-03'],achievementsEnabled:false};
 test('actual history renders reviewed days, saved venue and qualification with escaped text and no placeholder',()=>{
  const html=mod.exports.render({available:true,events:[event],hasMore:false});
- for(const value of ['LAN &lt;friends&gt;','Example &amp; Hall','01-11-2020, 03-11-2020','Excluded'])assert.ok(html.includes(value));
+ for(const value of ['LAN &lt;friends&gt;','Example &amp; Hall','01-11-2020, 03-11-2020','Excluded']){assert.ok(html.includes(value));}
  assert.equal(html.includes('will appear here'),false);assert.equal(html.includes('No completed attendance'),false);
  assert.ok(mod.exports.render({available:true,events:[{...event,achievementsEnabled:true}],hasMore:false}).includes('Qualifying event'));
 });

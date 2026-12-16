@@ -4,7 +4,7 @@ import { defaultAuthConfiguration } from '../auth/config';
 import { changeParticipantNickname, inspectLegacyNicknames } from '../auth/nickname-state';
 
 function check(condition: boolean, message: string): asserts condition {
-  if (!condition) throw new Error(message);
+  if (!condition) {throw new Error(message);}
 }
 interface Env { DB: D1Database }
 const token = '01'.repeat(32);
@@ -35,7 +35,7 @@ export default {
         const make = (overrides: Record<string, string> = {}, method = 'POST') =>
           new Request('https://example.test/api/change', { method, headers: { ...base, ...overrides } });
         check(await isValidMutationRequest(make(), 'https://example.test', digest, secret), 'Valid mutation');
-        for (const method of ['GET', 'HEAD', 'OPTIONS']) check(!await isValidMutationRequest(make({}, method), 'https://example.test', digest, secret), 'No mutation through GET');
+        for (const method of ['GET', 'HEAD', 'OPTIONS']) {check(!await isValidMutationRequest(make({}, method), 'https://example.test', digest, secret), 'No mutation through GET');}
         const invalidHeaders: Record<string, string>[] = [{ Origin: '' }, { Origin: 'null' }, { Origin: 'https://evil.test' },
           { Origin: 'https://example.test.evil.test' }, { 'Content-Type': 'text/plain' },
           { 'Content-Type': 'application/x-www-form-urlencoded' }, { 'X-LAN-Request': '' },
@@ -76,7 +76,7 @@ export default {
         await env.DB.prepare("UPDATE users SET status='disabled',updated_at=? WHERE id=?").bind(next, id).run();
         check(await changeParticipantNickname(env.DB, id, 'Disabled Name', next + 14 * 86400) === 'account-unavailable', 'Disabled account');
         check(await changeParticipantNickname(env.DB, crypto.randomUUID(), 'Other Name', next) === 'account-unavailable', 'Missing account');
-      } else return new Response('Unknown local test', { status: 404 });
+      } else {return new Response('Unknown local test', { status: 404 });}
       return Response.json({ passed: true });
     } catch (error) { return Response.json({ failure: error instanceof Error ? error.message : 'Test failure' }, { status: 500 }); }
   },

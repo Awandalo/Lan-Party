@@ -73,7 +73,7 @@ test('directional reports and comments to other recipients cannot restart resear
     result = await inspect(researchReader(undefined, snapshot), result.next);
     assert.deepEqual(result.researchCandidates, []);
     assert.equal(result.next.issues[42].researchRevision, revision);
-    if (marker.startsWith('[TECHDEVIE')) assert.deepEqual(result.notifications, []);
+    if (marker.startsWith('[TECHDEVIE')) {assert.deepEqual(result.notifications, []);}
   }
 });
 
@@ -135,7 +135,7 @@ test('failed, uncertain and interrupted research is blocked rather than automati
       const revision = first.researchCandidates[0].revision;
       await assert.rejects(researchAction('claim', 42, 'a'.repeat(64), null, path));
       await researchAction('claim', 42, revision, null, path);
-      if (outcome !== 'in_progress') await researchAction(outcome, 42, revision, null, path);
+      if (outcome !== 'in_progress') {await researchAction(outcome, 42, revision, null, path);}
       assert.equal((await researchAction('claim', 42, revision, null, path)).claimed, false);
       assert.equal((await scanNow(researchReader(), path)).researchCandidates[0].blocked, true);
       assert.equal((await researchAction('attention', 42, revision, null, path)).notify, true);
@@ -165,7 +165,7 @@ test('connector detects edited comments between snapshots and duplicate issue sn
 });
 async function removeFixture(directory) {
   const target = resolve(directory);
-  if (!target.startsWith(resolve(join(tmpdir(), 'lan-party-monitor-')))) throw new Error('unsafe_fixture_path');
+  if (!target.startsWith(resolve(join(tmpdir(), 'lan-party-monitor-')))) {throw new Error('unsafe_fixture_path');}
   await rm(target, { recursive: true });
 }
 const fixture = () => ({ title: 'Fictional issue', updatedAt: '2026-10-20T12:00:00Z', state: 'OPEN', labels: { nodes: [{ name: 'codex-ready' }] }, body: '[Q]\nFictional assignment only', comments: [] });

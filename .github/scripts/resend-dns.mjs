@@ -30,9 +30,9 @@ function hostname(value) { return typeof value === 'string' ? value.toLowerCase(
 // Cloudflare can return TXT content as quoted DNS character strings. Join those
 // strings without altering the actual value; unquoted values compare exactly.
 function txt(value) {
-  if (typeof value !== 'string' || !value.startsWith('"')) return value;
+  if (typeof value !== 'string' || !value.startsWith('"')) {return value;}
   const parts = value.match(/"(?:\\[\s\S]|[^"\\])*"/g);
-  if (!parts || parts.join('') !== value.replace(/"\s+"/g, '""')) return null;
+  if (!parts || parts.join('') !== value.replace(/"\s+"/g, '""')) {return null;}
   return parts.map(part => part.slice(1, -1).replace(/\\([0-9]{3}|[\s\S])/g,
     (_, escaped) => /^[0-9]{3}$/.test(escaped) ? String.fromCharCode(Number(escaped)) : escaped)).join('');
 }
@@ -44,7 +44,7 @@ export function matches(record, expected) {
 }
 
 export async function publishResendDNS({ token, fetcher = fetch, report = () => {} }) {
-  if (typeof token !== 'string' || !token || /\s/.test(token)) throw new Error('DNS API token unavailable or invalid.');
+  if (typeof token !== 'string' || !token || /\s/.test(token)) {throw new Error('DNS API token unavailable or invalid.');}
   // Only fixed-zone reads and four fixed record POST bodies exist. No update,
   // delete, Worker, database, arbitrary endpoint or caller-supplied record API.
   async function api(suffix = '', body) {
@@ -77,7 +77,7 @@ export async function publishResendDNS({ token, fetcher = fetch, report = () => 
       || data.result.some(r => hostname(r.name) !== expected.name)) {
       throw new Error(`Incomplete or unexpected DNS inventory for ${expected.name}; stop.`);
     }
-    if (data.result.length === 0) return null;
+    if (data.result.length === 0) {return null;}
     if (data.result.length !== 1 || !matches(data.result[0], expected)
       || !/^[0-9a-f]{32}$/.test(data.result[0].id ?? '')) {
       throw new Error(`Conflicting records at ${expected.name}; no overwrite or deletion performed.`);
@@ -85,7 +85,7 @@ export async function publishResendDNS({ token, fetcher = fetch, report = () => 
     return data.result[0];
   }
   // Detect conflicts anywhere in the fixed plan before performing the first write.
-  for (const expected of RECORDS) await inspect(expected);
+  for (const expected of RECORDS) {await inspect(expected);}
   const results = [];
   for (const expected of RECORDS) {
     let record = await inspect(expected); // Recheck immediately before each write.
@@ -96,7 +96,7 @@ export async function publishResendDNS({ token, fetcher = fetch, report = () => 
       const body = expected.type === 'TXT' ? { ...expected, content: JSON.stringify(expected.content) } : expected;
       record = (await api('/dns_records', body)).result;
       // Record a returned ID immediately for investigation of partial completion.
-      if (/^[0-9a-f]{32}$/.test(record?.id ?? '')) report(`${expected.name}: returned creation ID ${record.id}`);
+      if (/^[0-9a-f]{32}$/.test(record?.id ?? '')) {report(`${expected.name}: returned creation ID ${record.id}`);}
       if (!record || !matches(record, expected) || !/^[0-9a-f]{32}$/.test(record.id ?? '')) {
         throw new Error(`Unexpected creation result for ${expected.name}; inspect before any fresh dispatch.`);
       }
@@ -104,7 +104,7 @@ export async function publishResendDNS({ token, fetcher = fetch, report = () => 
     report(`${action}: ${expected.type} ${expected.name}; ID ${record.id}; TTL Auto; DNS Only`);
     results.push({ action, id: record.id, ...expected });
     const readback = await inspect(expected);
-    if (readback?.id !== record.id) throw new Error(`Readback mismatch for ${expected.name}; stop.`);
+    if (readback?.id !== record.id) {throw new Error(`Readback mismatch for ${expected.name}; stop.`);}
   }
   report('All four records match the approved values in Cloudflare. Public DNS and websites require separate read-only verification.');
   return results;
@@ -112,11 +112,11 @@ export async function publishResendDNS({ token, fetcher = fetch, report = () => 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    if (process.argv.length !== 2) throw new Error('This workflow accepts no command-line inputs.');
+    if (process.argv.length !== 2) {throw new Error('This workflow accepts no command-line inputs.');}
     assertTrustedRun(process.env);
     const report = line => {
       console.log(line);
-      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`);
+      if (process.env.GITHUB_STEP_SUMMARY) {appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`);}
     };
     await publishResendDNS({ token: process.env.CLOUDFLARE_DNS_API_TOKEN, report });
   } catch (error) {

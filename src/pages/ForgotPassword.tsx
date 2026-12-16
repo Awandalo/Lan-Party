@@ -9,14 +9,14 @@ export default function ForgotPassword() {
   const feedbackRef = useRef<HTMLDivElement>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy) {return;}
     const email = String(new FormData(event.currentTarget).get('email') ?? '');
     setBusy(true); setFeedback('');
     try {
       const response = await fetch('/api/auth/forgot-password', { method: 'POST', credentials: 'omit', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1' }, body: JSON.stringify({ email }),
         signal: AbortSignal.timeout(15000) });
-      if (response.status === 202) setComplete(true);
+      if (response.status === 202) {setComplete(true);}
       setFeedback(response.status === 202 ? ''
         : response.status === 429 ? 'Too many requests. Please wait up to one hour.'
           : response.status === 400 ? 'Check your email address.' : 'Password recovery is unavailable. Please try again later.');

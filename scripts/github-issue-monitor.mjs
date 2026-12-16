@@ -24,7 +24,7 @@ const labelsFor = (nodes) => watchedLabels.filter((name) => nodes.some((label) =
 // This module performs no network requests and never reads CLI credentials.
 const commentRevision = (comments) => hash(JSON.stringify(comments.map(({ id, updatedAt }) => [id, updatedAt])));
 export function connectorReader(snapshots) {
-  if (!Array.isArray(snapshots)) throw new Error('invalid_connector_snapshot');
+  if (!Array.isArray(snapshots)) {throw new Error('invalid_connector_snapshot');}
   const records = new Map();
   function normalize({ issue, comments }) {
     if (!issue || !Number.isSafeInteger(issue.number) || issue.number <= 0 ||
@@ -33,7 +33,7 @@ export function connectorReader(snapshots) {
         !labelsFor(issue.labels).length ||
         typeof issue.body !== 'string' || typeof issue.title !== 'string' ||
         !Number.isFinite(Date.parse(issue.updated_at)) || !Array.isArray(comments) ||
-        issue.comments !== comments.length) throw new Error('invalid_connector_snapshot');
+        issue.comments !== comments.length) {throw new Error('invalid_connector_snapshot');}
     const ids = new Set();
     const normalized = comments.map((comment) => {
       if (typeof comment.node_id !== 'string' || !comment.node_id || ids.has(comment.node_id) ||
@@ -50,8 +50,8 @@ export function connectorReader(snapshots) {
   for (const snapshot of snapshots) {
     const before = normalize(snapshot.before);
     const after = normalize(snapshot.after);
-    if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('github_changed_during_read');
-    if (records.has(after.number)) throw new Error('invalid_connector_snapshot');
+    if (JSON.stringify(before) !== JSON.stringify(after)) {throw new Error('github_changed_during_read');}
+    if (records.has(after.number)) {throw new Error('invalid_connector_snapshot');}
     records.set(after.number, after);
   }
   return {
@@ -62,36 +62,36 @@ export function connectorReader(snapshots) {
         labelRevision: hash(labelsFor(item.labels.nodes).join(',')) }));
     },
     async detail(number) {
-      if (!records.has(number)) throw new Error('invalid_connector_snapshot');
+      if (!records.has(number)) {throw new Error('invalid_connector_snapshot');}
       return structuredClone(records.get(number));
     },
   };
 }
 export async function inspect(reader, previous, timestamp = new Date().toISOString()) {
-  if (previous.version !== 1 || previous.repository !== repository || !previous.issues) throw new Error('invalid_journal');
+  if (previous.version !== 1 || previous.repository !== repository || !previous.issues) {throw new Error('invalid_journal');}
   const next = structuredClone(previous);
   const notifications = [];
   const researchCandidates = [];
   function queueResearch(number, record) {
-    if (record?.routingVersion !== routingVersion || !record.watchLabels?.includes('codex-research') || !record.researchRevision) return;
+    if (record?.routingVersion !== routingVersion || !record.watchLabels?.includes('codex-research') || !record.researchRevision) {return;}
     const state = record.research;
-    if (state?.status === 'completed' && state.revision === record.researchRevision) return;
+    if (state?.status === 'completed' && state.revision === record.researchRevision) {return;}
     researchCandidates.push({ number, revision: record.researchRevision,
       url: `https://github.com/${repository}/issues/${number}`,
       claimRevision: state?.revision ?? null,
       blocked: Boolean(state && state.status !== 'completed'), status: state?.status ?? 'queued' });
   }
   for (const item of await reader.metadata()) {
-    if (!Number.isSafeInteger(item.number) || item.number <= 0) throw new Error('invalid_metadata');
+    if (!Number.isSafeInteger(item.number) || item.number <= 0) {throw new Error('invalid_metadata');}
     const prior = previous.issues[item.number];
     const revision = `${item.updatedAt}:${item.titleHash}:${item.commentRevision}${item.labelRevision ? `:${item.labelRevision}` : ''}`;
     if (prior?.revision === revision && prior.routingVersion === routingVersion) { queueResearch(item.number, prior); continue; }
     const detail = await reader.detail(item.number);
-    if (detail.updatedAt !== item.updatedAt) throw new Error('github_changed_during_read');
-    if (commentRevision(detail.comments) !== item.commentRevision) throw new Error('github_changed_during_read');
+    if (detail.updatedAt !== item.updatedAt) {throw new Error('github_changed_during_read');}
+    if (commentRevision(detail.comments) !== item.commentRevision) {throw new Error('github_changed_during_read');}
     const labels = labelsFor(detail.labels.nodes);
-    if (detail.state !== 'OPEN' || !labels.length) continue;
-    if (item.labelRevision && item.labelRevision !== hash(labels.join(','))) throw new Error('github_changed_during_read');
+    if (detail.state !== 'OPEN' || !labels.length) {continue;}
+    if (item.labelRevision && item.labelRevision !== hash(labels.join(','))) {throw new Error('github_changed_during_read');}
     const bodyHash = hash(detail.body);
     const routes = [];
     const bodyRoute = route(detail.body);
@@ -99,7 +99,7 @@ export async function inspect(reader, previous, timestamp = new Date().toISOStri
     if (prior && JSON.stringify(prior.watchLabels ?? ['codex-ready']) !== JSON.stringify(labels)) {
       routes.push(...labels.map((label) => `label:${label}`));
     }
-    if ((prior?.bodyHash !== bodyHash || prior?.titleHash !== item.titleHash) && bodyRole !== 'TECHDEVIE') routes.push(`issue:${bodyRole}`);
+    if ((prior?.bodyHash !== bodyHash || prior?.titleHash !== item.titleHash) && bodyRole !== 'TECHDEVIE') {routes.push(`issue:${bodyRole}`);}
     const comments = {};
     const researchComments = [];
     for (const comment of detail.comments) {
@@ -107,10 +107,10 @@ export async function inspect(reader, previous, timestamp = new Date().toISOStri
       comments[comment.id] = fingerprint;
       const routing = route(comment.body);
       const marker = routing.author;
-      if (addressedAssignment(routing)) researchComments.push([comment.id, fingerprint]);
-      if (prior?.comments[comment.id] !== fingerprint && marker !== 'TECHDEVIE') routes.push(`comment:${marker}`);
+      if (addressedAssignment(routing)) {researchComments.push([comment.id, fingerprint]);}
+      if (prior?.comments[comment.id] !== fingerprint && marker !== 'TECHDEVIE') {routes.push(`comment:${marker}`);}
     }
-    if (routes.length) notifications.push({ number: item.number, url: `https://github.com/${repository}/issues/${item.number}`, routes });
+    if (routes.length) {notifications.push({ number: item.number, url: `https://github.com/${repository}/issues/${item.number}`, routes });}
     const record = next.issues[item.number] = {
       revision, titleHash: item.titleHash, bodyHash, comments,
       lastCommentId: detail.comments.at(-1)?.id ?? null,
@@ -137,7 +137,7 @@ async function updateJournal(transform, path) {
       await writeFile(temporary, `# GitHub issue monitoring cache\n\nNo issue contents or credentials are stored here.\n\n\u0060\u0060\u0060json\n${JSON.stringify(state, null, 2)}\n\u0060\u0060\u0060\n`, { flag: 'wx' });
       await rename(temporary, path);
     } finally {
-      await unlink(temporary).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+      await unlink(temporary).catch((error) => { if (error.code !== 'ENOENT') {throw error;} });
     }
   }
   try {
@@ -145,10 +145,10 @@ async function updateJournal(transform, path) {
     try {
       const markdown = await readFile(path, 'utf8');
       const contents = /\u0060\u0060\u0060json\n([\s\S]*?)\n\u0060\u0060\u0060/.exec(markdown);
-      if (!contents) throw new Error('invalid_journal');
+      if (!contents) {throw new Error('invalid_journal');}
       previous = JSON.parse(contents[1]);
-    } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    if (previous.version !== 1 || previous.repository !== repository || !previous.issues) throw new Error('invalid_journal');
+    } catch (error) { if (error.code !== 'ENOENT') {throw error;} }
+    if (previous.version !== 1 || previous.repository !== repository || !previous.issues) {throw new Error('invalid_journal');}
     try {
       const result = await transform(previous);
       await save(result.next);
@@ -176,28 +176,28 @@ export async function checkNow(reader, path = journalPath) {
 // Local cache claims coordinate reporting only; they grant no implementation authority.
 export async function researchAction(action, number, revision, commentId = null, path = journalPath) {
   if (!Number.isSafeInteger(number) || number <= 0 || !/^[a-f0-9]{64}$/.test(revision) ||
-      !['claim', 'complete', 'failed', 'uncertain', 'attention'].includes(action)) throw new Error('invalid_research_action');
-  if (action === 'complete' && (!Number.isSafeInteger(commentId) || commentId <= 0)) throw new Error('invalid_comment_id');
+      !['claim', 'complete', 'failed', 'uncertain', 'attention'].includes(action)) {throw new Error('invalid_research_action');}
+  if (action === 'complete' && (!Number.isSafeInteger(commentId) || commentId <= 0)) {throw new Error('invalid_comment_id');}
   const result = await updateJournal((previous) => {
     const next = structuredClone(previous);
     const record = next.issues[number];
-    if (record?.routingVersion !== routingVersion || !record.watchLabels?.includes('codex-research') || !record.researchRevision) throw new Error('research_not_eligible');
+    if (record?.routingVersion !== routingVersion || !record.watchLabels?.includes('codex-research') || !record.researchRevision) {throw new Error('research_not_eligible');}
     const prior = record.research;
     if (action === 'attention') {
-      if (!prior || prior.status === 'completed' || prior.revision !== revision) throw new Error('research_claim_mismatch');
+      if (!prior || prior.status === 'completed' || prior.revision !== revision) {throw new Error('research_claim_mismatch');}
       const notify = !prior.attentionReported;
       prior.attentionReported = true;
       return { next, value: { notify } };
     }
     if (action === 'claim') {
-      if (record.researchRevision !== revision) throw new Error('research_revision_changed');
+      if (record.researchRevision !== revision) {throw new Error('research_revision_changed');}
       if (prior && (prior.status !== 'completed' || prior.revision === revision)) {
         return { next, value: { claimed: false, status: prior.status } };
       }
       record.research = { revision, status: 'in_progress', startedAt: new Date().toISOString() };
       return { next, value: { claimed: true, status: 'in_progress' } };
     }
-    if (prior?.status !== 'in_progress' || prior.revision !== revision) throw new Error('research_claim_mismatch');
+    if (prior?.status !== 'in_progress' || prior.revision !== revision) {throw new Error('research_claim_mismatch');}
     record.research = { ...prior, status: action === 'complete' ? 'completed' : action,
       updatedAt: new Date().toISOString(), ...(action === 'complete' ? { commentId } : {}) };
     return { next, value: { status: record.research.status } };

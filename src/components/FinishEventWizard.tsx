@@ -18,15 +18,15 @@ export default function FinishEventWizard({id,title,revision,onChange,onClose,on
  useEffect(()=>()=>panels.current.invalidate(),[]);
  const invalidate=useCallback(()=>panels.current.invalidate(),[]);
  function changed(){invalidate();onChange();}
- function loadReview(_signal:AbortSignal,force=false){if(force)invalidate();return panels.current.read('review',signal=>eventReviewRequest(id,proof!,undefined,signal));}
- function loadFinance(_signal:AbortSignal,force=false){if(force)invalidate();return panels.current.read('finance',signal=>financeRequest<FinanceData>(id,proof!,true,undefined,signal));}
+ function loadReview(_signal:AbortSignal,force=false){if(force){invalidate();}return panels.current.read('review',signal=>eventReviewRequest(id,proof!,undefined,signal));}
+ function loadFinance(_signal:AbortSignal,force=false){if(force){invalidate();}return panels.current.read('finance',signal=>financeRequest<FinanceData>(id,proof!,true,undefined,signal));}
  const dialog=useRef<HTMLDialogElement>(null),[step,setStep]=useState(0),[review,setReview]=useState<ReviewStepState>({ready:false,busy:false,dirty:false}),[busy,setBusy]=useState(false),[canEmail,setCanEmail]=useState(false),[emailsSkipped,setEmailsSkipped]=useState(false);
  const [closureConfirmed,setClosureConfirmed]=useState(false);
  const updateReview=useCallback((state:ReviewStepState)=>setReview(state),[]);
  useEffect(()=>{dialog.current?.showModal();},[]);
- const blocked=busy||review.busy,leave=()=>{if(!blocked&&(!review.dirty||window.confirm('Discard unsaved payment instructions?'))){if(closureConfirmed)onFinished();else onClose();}};
+ const blocked=busy||review.busy,leave=()=>{if(!blocked&&(!review.dirty||window.confirm('Discard unsaved payment instructions?'))){if(closureConfirmed){onFinished();}else {onClose();}}};
  function move(next:number){setReview({ready:false,busy:false,dirty:false});setStep(next);}
- return <dialog ref={dialog} className="role-wizard finish-event-wizard" aria-labelledby="finish-event-title" onCancel={e=>{if(e.target!==e.currentTarget)return;e.preventDefault();leave();}} onClose={e=>{if(e.target===e.currentTarget)onClose();}}>
+ return <dialog ref={dialog} className="role-wizard finish-event-wizard" aria-labelledby="finish-event-title" onCancel={e=>{if(e.target!==e.currentTarget){return;}e.preventDefault();leave();}} onClose={e=>{if(e.target===e.currentTarget){onClose();}}}>
   <div className="wizard-heading"><h2 id="finish-event-title">Finish event · {title}</h2><button type="button" className="text-action" aria-label="Close finish event" disabled={blocked} onClick={leave}>✕</button></div>
   {step<3&&<ol className="finish-event-steps" aria-label="Finish event steps">{['Attendance','Bills','Confirm'].map((label,i)=><li key={label} aria-current={step===i?'step':undefined}><span>{i+1}</span>{label}</li>)}</ol>}
   <div className="finish-event-content" key={step}>

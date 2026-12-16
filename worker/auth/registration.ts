@@ -24,14 +24,14 @@ function reply(status: number, body: object, headers: Record<string, string> = {
 }
 export async function readInput(request: Request): Promise<unknown> {
   const declared = request.headers.get('Content-Length');
-  if (declared !== null && (!/^[0-9]+$/.test(declared) || Number(declared) > 4096)) throw new Error('Invalid body size');
-  if (!request.body) throw new Error('Missing body');
+  if (declared !== null && (!/^[0-9]+$/.test(declared) || Number(declared) > 4096)) {throw new Error('Invalid body size');}
+  if (!request.body) {throw new Error('Missing body');}
   const reader = request.body.getReader(), chunks: Uint8Array[] = [];
   let length = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {break;}
       length += value.byteLength;
       if (length > 4096) { await reader.cancel(); throw new Error('Body too large'); }
       chunks.push(value);
@@ -48,14 +48,14 @@ export async function registerAccount(request: Request, env: RegistrationEnviron
   if (!authRouteEnabled(request, env, env.REGISTRATION_MODE)) {
     return reply(404, { error: 'Not found' });
   }
-  if (request.method !== 'POST') return reply(405, { error: 'Method not allowed' }, { Allow: 'POST' });
+  if (request.method !== 'POST') {return reply(405, { error: 'Method not allowed' }, { Allow: 'POST' });}
   let origin: URL;
   try {
-    if(env.AUTH_LIFECYCLE_ADMIN_MODE==='enabled'&&!await userActivityReady(env.DB))throw Error('Lifecycle log migration unavailable');
+    if(env.AUTH_LIFECYCLE_ADMIN_MODE==='enabled'&&!await userActivityReady(env.DB)){throw Error('Lifecycle log migration unavailable');}
     origin = authOrigin(request, env);
     if (!env.PASSWORD_PEPPER || !fromHex(env.PASSWORD_PEPPER, 32)
       || !env.AUTH_RATE_LIMIT_SECRET || !fromHex(env.AUTH_RATE_LIMIT_SECRET, 32)
-      || env.AUTH_RATE_LIMIT_SECRET === env.PASSWORD_PEPPER) throw new Error('Unavailable configuration');
+      || env.AUTH_RATE_LIMIT_SECRET === env.PASSWORD_PEPPER) {throw new Error('Unavailable configuration');}
   } catch { return reply(503, { error: 'Registration is temporarily unavailable.' }); }
   // Anonymous registration has no ambient session authority. Exact Origin plus
   // JSON/custom header and no CORS support prevents browser cross-site submissions.
@@ -72,28 +72,28 @@ export async function registerAccount(request: Request, env: RegistrationEnviron
     // CF-Connecting-IP is platform-supplied in hosted DEV, never
     // X-Forwarded-For. Local requests without it share a conservative loopback bucket.
     const ip = authClientIP(request, env);
-    if (ip.length > 45 || (ip !== 'loopback' && !/^[0-9a-fA-F:.]+$/.test(ip))) return reply(400, { error: 'Invalid registration request.' });
+    if (ip.length > 45 || (ip !== 'loopback' && !/^[0-9a-fA-F:.]+$/.test(ip))) {return reply(400, { error: 'Invalid registration request.' });}
     await limit('ip', ip.toLowerCase());
     let input;
     try {
       const raw = await readInput(request);
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)
-        || Object.keys(raw).length !== fields.length || Object.keys(raw).some(key => !fields.includes(key))) throw new Error('Invalid fields');
+        || Object.keys(raw).length !== fields.length || Object.keys(raw).some(key => !fields.includes(key))) {throw new Error('Invalid fields');}
       input = validateRegistration(raw as Parameters<typeof validateRegistration>[0]);
     } catch { return reply(400, { error: 'Check your nickname, first and last name, email and password. Nicknames must follow the displayed rules; passwords need 12–128 characters.' }); }
     await limit('account', input.emailNormalized);
     if (hosted(request, env)) {
       // Deny before hashing or writing personal data, without revealing the allowlist.
-      try { if (!recipientAllowed(request, env, input.emailNormalized)) throw new Error('Recipient denied');
+      try { if (!recipientAllowed(request, env, input.emailNormalized)) {throw new Error('Recipient denied');}
         emailTransport(request, env); }
       catch { return reply(202, accepted); }
     }
     if (hostedProd(request, env) && env.PROD_OWNER_BOOTSTRAP_MODE !== undefined
       && env.PROD_OWNER_BOOTSTRAP_MODE !== 'disabled') {
-      if (env.PROD_OWNER_BOOTSTRAP_MODE !== 'enabled') throw Error('Owner setup unavailable');
+      if (env.PROD_OWNER_BOOTSTRAP_MODE !== 'enabled') {throw Error('Owner setup unavailable');}
       const ownerId = await createFirstOwner(request, env, input, now);
-      if (ownerId) await deliverVerification(env.DB, { userId: ownerId, status: 'active', authVersion: 0, emailVerifiedAt: null },
-        input.email, origin.origin, emailTransport(request, env), now);
+      if (ownerId) {await deliverVerification(env.DB, { userId: ownerId, status: 'active', authVersion: 0, emailVerifiedAt: null },
+        input.email, origin.origin, emailTransport(request, env), now);}
       return reply(202, accepted);
     }
     const passwordHash = await hashPassword(input.password, env.PASSWORD_PEPPER);
@@ -112,7 +112,7 @@ export async function registerAccount(request: Request, env: RegistrationEnviron
     } catch (error) {
       // A uniqueness failure rolls back the entire batch. Return the SAME response
       // as success for both existing emails and nicknames; never reveal an account.
-      if (!(error instanceof Error) || !/UNIQUE constraint failed: (users\.email_normalized|user_nicknames\.nickname_key)/.test(error.message)) throw error;
+      if (!(error instanceof Error) || !/UNIQUE constraint failed: (users\.email_normalized|user_nicknames\.nickname_key)/.test(error.message)) {throw error;}
     }
     // Preserve the same response for creation, duplicates and delivery failure.
     // Legacy local setups without a transport remain unverified and can resend
@@ -125,8 +125,8 @@ export async function registerAccount(request: Request, env: RegistrationEnviron
     }
     return reply(202, accepted); // No private profile, credential, session or token response.
   } catch (error) {
-    if (error instanceof RegistrationRateLimit) return reply(429,
-      { error: 'Too many registration attempts. Please wait before trying again.' }, { 'Retry-After': '3600' });
+    if (error instanceof RegistrationRateLimit) {return reply(429,
+      { error: 'Too many registration attempts. Please wait before trying again.' }, { 'Retry-After': '3600' });}
     return reply(503, { error: 'Registration is temporarily unavailable.' });
   }
 }

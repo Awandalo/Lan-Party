@@ -50,7 +50,7 @@ test('nickname collisions and stale snapshots never partially update private fie
 
 test('invalid/reserved names and unsupported or newly inactive prefixes are rejected',()=>local(async f=>{
  const u=await member(f),s=await read(f,u);
- for(const patch of [{nickname:'Admin'},{nickname:'<script>'},{firstName:' '},{lastName:'Name\u0000'},{prefixId:randomUUID()},{prefixId:'<b>Mr.</b>'},{email:'changed@example.test'}])assert.equal((await request(f,u,update(s,patch))).status,400);
+ for(const patch of [{nickname:'Admin'},{nickname:'<script>'},{firstName:' '},{lastName:'Name\u0000'},{prefixId:randomUUID()},{prefixId:'<b>Mr.</b>'},{email:'changed@example.test'}]){assert.equal((await request(f,u,update(s,patch))).status,400);}
  await f.sql('UPDATE name_prefixes SET is_active=0 WHERE id=?',s.prefixes[0].id).run();assert.equal((await request(f,u,update(s,{prefixId:s.prefixes[0].id}))).status,400);
  assert.equal((await read(f,u)).profile.nickname,'Pixel Alice');
 }));

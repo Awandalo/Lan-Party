@@ -11,6 +11,6 @@ test('member title renders the same suffix/colors as crew and distinguishes empt
 test('member reader accepts valid title projections and rejects unknown/malformed titles',async()=>{
  const original=globalThis.fetch,member={userId:'fictional',nickname:'Pixel Alice',memberNumber:'1',status:'active',roles:[],email:'fictional@example.test',firstName:'Fictional',lastName:'Person',prefix:null,verified:true,createdAt:0,attendance:{available:true,events:[],hasMore:false}};
  const read=async achievementTitle=>{globalThis.fetch=async()=>Response.json({member:{...member,achievementTitle}});return mod.exports.loadMemberRead('/api/manage/users/fictional',true,'fictional',new AbortController().signal);};
- try{for(const title of [{available:true,code:'first-lan'},{available:true,code:null},{available:false,code:null}])assert.deepEqual((await read(title)).data.member.achievementTitle,title);
+ try{for(const title of [{available:true,code:'first-lan'},{available:true,code:null},{available:false,code:null}]){assert.deepEqual((await read(title)).data.member.achievementTitle,title);}
  for(const title of [undefined,null,{available:true,code:'unknown'},{available:false,code:'first-lan'},{available:'true',code:null},{available:true,code:42}]){const result=await read(title);assert.equal(result.data,null);assert.ok(result.message);}}finally{globalThis.fetch=original;}
 });

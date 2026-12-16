@@ -27,7 +27,7 @@ before(async () => {
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-      if (end <= 0 || end === 4) throw Error('Incomplete migration');
+      if (end <= 0 || end === 4) {throw Error('Incomplete migration');}
       statements.push(rest.slice(0, end)); rest = rest.slice(end).trim();
     }
     migrations.push(statements);
@@ -41,7 +41,7 @@ async function local(run, overrides = {}) {
       PASSWORD_PEPPER: '11'.repeat(32), AUTH_RATE_LIMIT_SECRET: '22'.repeat(32), ...overrides } }));
   try {
     const db = await instance.getD1Database('DB');
-    for (const statements of migrations) await db.batch(statements.map(s => db.prepare(s)));
+    for (const statements of migrations) {await db.batch(statements.map(s => db.prepare(s)));}
     let ordinal = 0;
     const request = (action, input, headers = {}, options = {}) => instance.dispatchFetch(base + action, {
       method: input === undefined ? 'GET' : 'POST', ...(input === undefined ? {} : { body: JSON.stringify(input) }), ...options,
@@ -169,7 +169,7 @@ test('unverified accounts must verify before login; anonymous resend recovers ac
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const after = await (await request('session', undefined, { Cookie: cookie })).json(); assert.equal(after.emailVerified, true);
   assert.deepEqual(Object.keys(after.account).sort(), ['memberNumber', 'nickname', 'userId']);
-  for (const value of [profile.email, profile.firstName, profile.lastName, profile.password]) assert.equal(JSON.stringify(after).includes(value), false);
+  for (const value of [profile.email, profile.firstName, profile.lastName, profile.password]) {assert.equal(JSON.stringify(after).includes(value), false);}
 }));
 
 test('resend preserves the approved maximum email length despite counter-domain prefixes', () => local(async ({ request, register, mail, proof }) => {
@@ -183,7 +183,7 @@ test('resend preserves the approved maximum email length despite counter-domain 
 test('persistent email/account, IP and global verification rate limits prevent uncontrolled issuance', async () => {
   await local(async ({ db, request, register }) => {
     await register();
-    for (let i = 0; i < 3; i++) assert.equal((await request('resend-verification', { email: i % 2 ? profile.email.toUpperCase() : profile.email })).status, 202);
+    for (let i = 0; i < 3; i++) {assert.equal((await request('resend-verification', { email: i % 2 ? profile.email.toUpperCase() : profile.email })).status, 202);}
     assert.equal((await request('resend-verification', { email: profile.email })).status, 429);
     assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_action_tokens').first('n'), 4);
   });
@@ -193,7 +193,7 @@ test('persistent email/account, IP and global verification rate limits prevent u
     assert.equal(responses.filter(r => r.status === 202).length, 5); assert.equal(responses.filter(r => r.status === 429).length, 3);
   });
   await local(async ({ request }) => {
-    for (let i = 0; i < 30; i++) assert.equal((await request('resend-verification', { email: `missing${i}@example.test` })).status, 202);
+    for (let i = 0; i < 30; i++) {assert.equal((await request('resend-verification', { email: `missing${i}@example.test` })).status, 202);}
     assert.equal((await request('resend-verification', { email: 'last@example.test' })).status, 429);
   });
 });
@@ -201,7 +201,7 @@ test('persistent email/account, IP and global verification rate limits prevent u
 test('mailbox is secret-protected, fictional-only, no-store, and unavailable on every hosted environment', async () => {
   await local(async ({ request, register, instance }) => {
     await register();
-    for (const token of ['', 'wrong', 'ff'.repeat(32)]) assert.equal((await request('local-mail', { email: profile.email }, { Authorization: `Bearer ${token}` })).status, 401);
+    for (const token of ['', 'wrong', 'ff'.repeat(32)]) {assert.equal((await request('local-mail', { email: profile.email }, { Authorization: `Bearer ${token}` })).status, 401);}
     assert.equal((await request('local-mail', { email: 'person@example.invalid' }, { Authorization: `Bearer ${mailboxSecret}` })).status, 400);
     assert.equal((await request('local-mail', { email: profile.email }, { Authorization: `Bearer ${mailboxSecret}`, Origin: 'https://attacker.example.test' })).status, 403);
     for (const name of ['verify-email', 'resend-verification', 'local-mail']) {
@@ -269,7 +269,7 @@ test('local email transport bounds storage, expires mail and rejects real recipi
   const transport = new providers.LocalEmailTransport(), now = Math.floor(Date.now() / 1000);
   const mail = { to: 'fictional@example.test', url: `${origin}/verify-email#fictional-proof`, expiresAt: now + 86400, idempotencyKey: 'fixture' };
   await assert.rejects(transport.send({ ...mail, to: 'fictional@example.invalid' }));
-  for (let i = 0; i < 50; i++) await transport.send({ ...mail, idempotencyKey: `fixture-${i}` });
+  for (let i = 0; i < 50; i++) {await transport.send({ ...mail, idempotencyKey: `fixture-${i}` });}
   await assert.rejects(transport.send({ ...mail, idempotencyKey: 'overflow' }));
   assert.ok(transport.take(mail.to, now));
   await transport.send({ ...mail, idempotencyKey: 'recovered-capacity' });
@@ -295,6 +295,6 @@ test('verification bootstrap removes the URL proof before rendering, rejects mal
     assert.ok(replacementPaths.every(path => path === '/verify-email'));
   } finally {
     link.clearVerificationLink();
-    if (previousWindow === undefined) delete globalThis.window; else globalThis.window = previousWindow;
+    if (previousWindow === undefined) {delete globalThis.window;} else {globalThis.window = previousWindow;}
   }
 });

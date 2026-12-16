@@ -32,16 +32,16 @@ export interface EmailEnvironment {
 export class LocalEmailTransport implements EmailTransport {
   private readonly messages = new Map<string, AccountMail>();
   private purge(now: number) {
-    for (const [email, mail] of this.messages) if (mail.expiresAt <= now) this.messages.delete(email);
+    for (const [email, mail] of this.messages) {if (mail.expiresAt <= now) {this.messages.delete(email);}}
   }
   async send(mail: AccountMail): Promise<void> {
     const recipient = emailAddress(mail.to).toLowerCase();
     const url = new URL(mail.url);
     if (!recipient.endsWith('.test') || url.protocol !== 'http:'
-      || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error('Local fictional delivery only');
-    if(mail.purpose==='event-payment')paymentInfoEmail(mail.paymentInfo!);
+      || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {throw new Error('Local fictional delivery only');}
+    if(mail.purpose==='event-payment'){paymentInfoEmail(mail.paymentInfo!);}
     this.purge(Math.floor(Date.now() / 1000));
-    if (!this.messages.has(mail.idempotencyKey) && this.messages.size >= 50) throw new Error('Local mailbox full');
+    if (!this.messages.has(mail.idempotencyKey) && this.messages.size >= 50) {throw new Error('Local mailbox full');}
     this.messages.set(mail.idempotencyKey, { ...mail, to: recipient });
   }
   take(email: string, now: number, purpose: AccountMail['purpose'] = 'email-verification'): { url: string; expiresAt: number } | null {
@@ -50,7 +50,7 @@ export class LocalEmailTransport implements EmailTransport {
     // Delivery completion can reorder concurrent reissues. Retain the bounded
     // messages separately so the HTTP adapter can skip superseded digests in D1.
     for (const [key, mail] of [...this.messages.entries()].reverse()) {
-      if (mail.to !== recipient || (mail.purpose ?? 'email-verification') !== purpose) continue;
+      if (mail.to !== recipient || (mail.purpose ?? 'email-verification') !== purpose) {continue;}
       this.messages.delete(key);
       return { url: mail.url, expiresAt: mail.expiresAt };
     }
@@ -65,7 +65,7 @@ export const localMailbox = new LocalEmailTransport();
 export class ResendEmailTransport implements EmailTransport {
   constructor(private readonly apiKey: string, private readonly from: string,
     private readonly sendRequest: typeof fetch = fetch) {
-    if (!apiKey || /[\r\n]/.test(apiKey)) throw new Error('Invalid email configuration');
+    if (!apiKey || /[\r\n]/.test(apiKey)) {throw new Error('Invalid email configuration');}
     emailAddress(from);
   }
   async send(mail: AccountMail): Promise<EmailReceipt|void> {
@@ -86,11 +86,11 @@ export class ResendEmailTransport implements EmailTransport {
       if(payment){
         if(!response.ok){await response.body?.cancel();throw new EmailDeliveryError([400,401,403,404,413,422,429].includes(response.status)?'failed':'unknown');}
         const value:unknown=await response.json();
-        if(!value||typeof value!=='object'||!('id' in value)||typeof value.id!=='string'||! /^[0-9a-f-]{36}$/i.test(value.id))throw new EmailDeliveryError('unknown');
+        if(!value||typeof value!=='object'||!('id' in value)||typeof value.id!=='string'||! /^[0-9a-f-]{36}$/i.test(value.id)){throw new EmailDeliveryError('unknown');}
         return {id:value.id};
       }
       await response.body?.cancel(); // Never log or propagate provider payloads.
-      if (!response.ok) throw new Error('Delivery failed');
-    } catch(error) {if(mail.purpose==='event-payment')throw error instanceof EmailDeliveryError?error:new EmailDeliveryError('unknown');throw new Error('Email delivery unavailable');}
+      if (!response.ok) {throw new Error('Delivery failed');}
+    } catch(error) {if(mail.purpose==='event-payment'){throw error instanceof EmailDeliveryError?error:new EmailDeliveryError('unknown');}throw new Error('Email delivery unavailable');}
   }
 }

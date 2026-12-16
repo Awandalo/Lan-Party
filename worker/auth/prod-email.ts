@@ -31,12 +31,12 @@ export class ProdResendEmailTransport implements EmailTransport {
   }
   async send(mail: AccountMail): Promise<EmailReceipt|void> {
     const eventMail=mail.purpose==='event-payment'||mail.purpose==='event-registration';
-    if(eventMail&&this.env.EVENTS_MODE!=='enabled')throw new Error('Production event email is not enabled');
+    if(eventMail&&this.env.EVENTS_MODE!=='enabled'){throw new Error('Production event email is not enabled');}
     emailAddress(mail.to);
     const url = new URL(mail.url);
     const eventPath=/^\/events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/registration)?$/.test(url.pathname)
       && (mail.purpose==='event-payment'?url.pathname.endsWith('/registration'):!url.pathname.endsWith('/registration'));
-    if(eventMail&&(!eventPath||url.hash))throw new Error('Production event email link denied');
+    if(eventMail&&(!eventPath||url.hash)){throw new Error('Production event email link denied');}
     const path = eventMail&&eventPath?url.pathname:['password-changed','mfa-enabled','mfa-disabled','mfa-regenerated','mfa-replaced'].includes(mail.purpose ?? '')
       ? '/account/security' : mail.purpose === 'account-reactivation' ? '/reactivate'
       : mail.purpose === 'password-reset' ? '/reset-password' : '/verify-email';

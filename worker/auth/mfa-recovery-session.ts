@@ -15,8 +15,8 @@ export async function startSessionRecovery(db:D1Database,c:RecoveryContext,user:
  AND s.token_digest=? AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.created_at<=? AND s.expires_at>?
  AND m.user_id=u.id AND m.auth_version=u.auth_version AND m.factor_id=f.factor_id AND m.verified_at<=?`)
  .bind(user,version,session,now,now,now).first<{factor_id:string;recovery_set_id:string;method:'password'|null;authenticated_at:number|null;mfa_method:'totp'|'recovery';verified_at:number;trusted_primary:number}>();
- if(!row||row.verified_at<=now-120)throw new RecoveryMfaRequired();
- if(!row.trusted_primary||!row.method||row.authenticated_at===null||row.authenticated_at<=now-120||row.authenticated_at>now)throw new RecoveryPrimaryRequired();
+ if(!row||row.verified_at<=now-120){throw new RecoveryMfaRequired();}
+ if(!row.trusted_primary||!row.method||row.authenticated_at===null||row.authenticated_at<=now-120||row.authenticated_at>now){throw new RecoveryPrimaryRequired();}
  const tokenDigest=await mfaDigest('transaction',c.token),id=await mfaDigest('recovery-operation',tokenDigest),browser=await mfaDigest('browser',c.browser);
  const factor=crypto.randomUUID(),set=crypto.randomUUID(),secret=generateTotpSecret();
  const sealed=await encryptTotpSecret(secret,keys,{environment,userId:user,id:factor,purpose:'pending'});

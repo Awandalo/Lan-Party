@@ -7,19 +7,19 @@ const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(pro
 const row={id:'20000000-0000-4000-8000-000000000001',revision:0,status:'draft',listed:0,registrationHistory:0},all={canCreate:true,canUpdate:true,canDelete:true,canPublish:true,canCancel:true},none=Object.fromEntries(Object.keys(all).map(k=>[k,false]));
 test('Overview groups secondary actions in a closed accessible menu and retains the primary edit control',()=>{
  const html=render(row,all);assert.ok(html.includes('aria-haspopup="menu" aria-expanded="false"'));assert.ok(html.includes('aria-label="Event actions" aria-hidden="true" inert=""'));assert.equal((html.match(/role="menuitem"/g)??[]).length,4);
- for(const label of ['Delete event','Duplicate','Cancel event','Publish','Edit Draft'])assert.ok(html.includes(label),label);
+ for(const label of ['Delete event','Duplicate','Cancel event','Publish','Edit Draft']){assert.ok(html.includes(label),label);}
  assert.equal(html.includes('View public page'),false);assert.ok(html.includes('class="event-primary-actions"'));
 });
 test('published/terminal states retain the correct public/edit hierarchy and lifecycle actions',()=>{
  const html=render({...row,status:'published',listed:1},all);assert.ok(html.includes('Unpublish'));assert.ok(html.includes('href="/events/'+row.id+'"'));assert.ok(html.includes('View public page'));assert.ok(html.includes('>Edit event</button>'));
- const terminal=render({...row,status:'cancelled'},all);assert.equal((terminal.match(/role="menuitem"/g)??[]).length,2);for(const label of ['Cancel event','Publish','Edit event','View public page'])assert.equal(terminal.includes(label),false,label);
+ const terminal=render({...row,status:'cancelled'},all);assert.equal((terminal.match(/role="menuitem"/g)??[]).length,2);for(const label of ['Cancel event','Publish','Edit event','View public page']){assert.equal(terminal.includes(label),false,label);}
 });
 test('registration menu follows current status, explicit permission, event lifecycle and pending state',()=>{
  const published={...row,status:'published',registrationStatus:'closed',endsAt:Date.now()/1000+86400},access={...none,canManageRegistrations:true};
  assert.ok(render(published,access).includes('<span>Reopen registration</span>'));assert.equal((render(published,access).match(/role="menuitem"/g)??[]).length,1);
  assert.ok(render({...published,registrationStatus:'open'},access).includes('<span>Close registration</span>'));
  assert.ok(render(published,access,true).includes('A change is being saved.'));
- for(const event of [{...published,status:'draft'},{...published,status:'cancelled'},{...published,status:'archived'},{...published,endsAt:1},{...published,revision:null}])assert.equal(render(event,access).includes('Reopen registration'),false);
+ for(const event of [{...published,status:'draft'},{...published,status:'cancelled'},{...published,status:'archived'},{...published,endsAt:1},{...published,revision:null}]){assert.equal(render(event,access).includes('Reopen registration'),false);}
  assert.equal(render(published,none).includes('Reopen registration'),false);
 });
 test('history and current permissions control menu availability without bypassing disabled actions',()=>{
@@ -44,8 +44,8 @@ test('Finish event sits beside Edit event and keeps its lifecycle and permission
  const html=render(event,access);
  assert.ok(html.includes('class="button button-secondary">Finish event</button><button class="button">Edit event</button>'));
  assert.equal(html.includes('finish-event-callout'),false);
- for(const endsAt of [null,Date.now()/1000+86400])assert.ok(render({...event,endsAt},access).includes('class="button button-secondary">Finish event</button>'));
+ for(const endsAt of [null,Date.now()/1000+86400]){assert.ok(render({...event,endsAt},access).includes('class="button button-secondary">Finish event</button>'));}
  assert.ok(render(event,access,true).includes('disabled=""'));
- for(const changed of [{...event,finalized:1},{...event,status:'draft'},{...event,revision:null}])assert.equal(render(changed,access).includes('Finish event'),false);
+ for(const changed of [{...event,finalized:1},{...event,status:'draft'},{...event,revision:null}]){assert.equal(render(changed,access).includes('Finish event'),false);}
  assert.equal(render(event,all).includes('Finish event'),false);
 });

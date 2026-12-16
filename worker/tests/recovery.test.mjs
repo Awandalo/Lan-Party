@@ -39,7 +39,7 @@ before(async () => {
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-      if (end <= 0 || end === 4) throw Error('Incomplete migration');
+      if (end <= 0 || end === 4) {throw Error('Incomplete migration');}
       statements.push(rest.slice(0, end)); rest = rest.slice(end).trim();
     }
     migrations.push(statements);
@@ -53,7 +53,7 @@ async function local(run, overrides = {}) {
       PASSWORD_PEPPER: pepper, AUTH_RATE_LIMIT_SECRET: '22'.repeat(32), ...overrides } }));
   try {
     const db = await instance.getD1Database('DB');
-    for (const statements of migrations) await db.batch(statements.map(s => db.prepare(s)));
+    for (const statements of migrations) {await db.batch(statements.map(s => db.prepare(s)));}
     let ordinal = 0;
     const request = (action, input, headers = {}, options = {}) => instance.dispatchFetch(base + action, {
       method: input === undefined ? 'GET' : 'POST', ...(input === undefined ? {} : { body: JSON.stringify(input) }), ...options,
@@ -71,7 +71,7 @@ async function local(run, overrides = {}) {
     };
     const forgot = async () => { const response = await request('forgot-password', { email: profile.email }); assert.equal(response.status, 202); return proof(await mail()); };
     const login = async (password = profile.password) => {
-      if ((await snapshot()).emailVerifiedAt === null) assert.equal((await request('verify-email', proof(await mail('email-verification')))).status, 200);
+      if ((await snapshot()).emailVerifiedAt === null) {assert.equal((await request('verify-email', proof(await mail('email-verification')))).status, 200);}
       return request('login', { email: profile.email, password });
     };
     const snapshot = () => db.prepare(`SELECT id AS userId,status,auth_version AS authVersion,email_verified_at AS emailVerifiedAt
@@ -89,7 +89,7 @@ test('forgot-password issues a digest-only purpose-bound 30-minute token without
   assert.equal(stored.token_digest, createHash('sha256').update(`lan-party:password-reset:v1:${input.token}`).digest('hex'));
   assert.equal(stored.expires_at - stored.created_at, 1800); assert.equal(message.expiresAt, stored.expires_at);
   assert.equal(stored.email_normalized, null); assert.equal(stored.consumed_at, null); assert.equal(stored.revoked_at, null);
-  for (const value of [input.token, profile.email, profile.password]) assert.equal(JSON.stringify(body).includes(value), false);
+  for (const value of [input.token, profile.email, profile.password]) {assert.equal(JSON.stringify(body).includes(value), false);}
   assert.equal(JSON.stringify(stored).includes(input.token), false);
   assert.equal((await request('reset-password')).status, 405);
   assert.equal((await request('session', undefined, { Cookie: cookie })).status, 200);
@@ -99,14 +99,14 @@ test('forgot-password issues a digest-only purpose-bound 30-minute token without
 test('reset accepts 128 Unicode characters, stores an independently verified peppered hash and revokes all old sessions', () => local(async ({ db, request, register, forgot, login }) => {
   await register();
   const cookies = [];
-  for (let i = 0; i < 2; i++) cookies.push((await login()).headers.get('set-cookie').split(';')[0]);
+  for (let i = 0; i < 2; i++) {cookies.push((await login()).headers.get('set-cookie').split(';')[0]);}
   const input = await forgot(), password = '𐐀'.repeat(128);
   await db.prepare("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,unixepoch() FROM roles WHERE code='admin'").bind(input.userId).run();
   const permissions = JSON.stringify((await db.prepare('SELECT * FROM user_roles').all()).results);
   const reset = await request('reset-password', { ...input, password }); assert.equal(reset.status, 200);
   assert.match(reset.headers.get('set-cookie'), /Max-Age=0; Secure; HttpOnly; SameSite=Lax; Path=\/$/);
   const body = await reset.json(); assert.deepEqual(Object.keys(body), ['message']);
-  for (const value of [input.token, password, pepper, profile.email]) assert.equal(JSON.stringify(body).includes(value), false);
+  for (const value of [input.token, password, pepper, profile.email]) {assert.equal(JSON.stringify(body).includes(value), false);}
   const record = await db.prepare('SELECT password_hash FROM user_password_credentials').first('password_hash');
   const [version, iterations, salt, verifier] = record.split('$');
   assert.equal(version, 'lp-pbkdf2-hmac-sha256-v2'); assert.equal(iterations, '20000');
@@ -115,7 +115,7 @@ test('reset accepts 128 Unicode characters, stores an independently verified pep
   assert.equal(await db.prepare('SELECT auth_version FROM users').first('auth_version'), 1);
   assert.notEqual(await db.prepare('SELECT email_verified_at FROM users').first('email_verified_at'), null);
   assert.equal(JSON.stringify((await db.prepare('SELECT * FROM user_roles').all()).results), permissions);
-  for (const Cookie of cookies) assert.equal((await request('session', undefined, { Cookie })).status, 401);
+  for (const Cookie of cookies) {assert.equal((await request('session', undefined, { Cookie })).status, 401);}
   assert.equal((await login()).status, 401); assert.equal((await login(password)).status, 200);
   assert.equal((await request('reset-password', { ...input, password: newPassword })).status, 400);
 }));
@@ -197,7 +197,7 @@ test('notification failure cannot reverse a reset; failed reset-email delivery r
 
 test('password bounds reject short/129-character input without consumption and permit the 12-character minimum', () => local(async ({ db, request, register, forgot }) => {
   await register(); const input = await forgot();
-  for (const password of ['a'.repeat(11), 'a'.repeat(129)]) assert.equal((await request('reset-password', { ...input, password })).status, 400);
+  for (const password of ['a'.repeat(11), 'a'.repeat(129)]) {assert.equal((await request('reset-password', { ...input, password })).status, 400);}
   assert.equal(await db.prepare("SELECT consumed_at FROM auth_action_tokens WHERE purpose='password-reset'").first('consumed_at'), null);
   assert.equal((await request('reset-password', { ...input, password: 'a'.repeat(12) })).status, 200);
 }));
@@ -218,18 +218,18 @@ test('forgot responses are identical for missing, disabled, verified, unverified
 
 test('persistent forgot/reset admission bounds email/IP/global abuse and accepts maximum-length email keys', async () => {
   await local(async ({ request }) => {
-    for (let i = 0; i < 3; i++) assert.equal((await request('forgot-password', { email: i % 2 ? 'MISSING@example.test' : 'missing@example.test' })).status, 202);
+    for (let i = 0; i < 3; i++) {assert.equal((await request('forgot-password', { email: i % 2 ? 'MISSING@example.test' : 'missing@example.test' })).status, 202);}
     assert.equal((await request('forgot-password', { email: 'missing@example.test' })).status, 429);
     const email = 'a'.repeat(64) + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(56) + '.test';
     assert.equal(email.length, 254); assert.equal((await request('forgot-password', { email })).status, 202);
   });
-  for (const action of ['forgot-password', 'reset-password']) await local(async ({ request }) => {
+  for (const action of ['forgot-password', 'reset-password']) {await local(async ({ request }) => {
     const input = i => action === 'forgot-password' ? { email: `missing${i}@example.test` } : { userId: randomUUID(), token: 'aa'.repeat(32), password: newPassword };
     const responses = await Promise.all(Array.from({ length: 8 }, (_, i) => request(action, input(i), { 'CF-Connecting-IP': '203.0.113.50' })));
     assert.equal(responses.filter(r => r.status === 429).length, 3);
-  });
+  });}
   await local(async ({ request, db }) => {
-    for (let i = 0; i < 30; i++) assert.equal((await request('forgot-password', { email: `missing${i}@example.test` })).status, 202);
+    for (let i = 0; i < 30; i++) {assert.equal((await request('forgot-password', { email: `missing${i}@example.test` })).status, 202);}
     assert.equal((await request('forgot-password', { email: 'last@example.test' })).status, 429);
     const saved = JSON.stringify((await db.prepare('SELECT * FROM registration_rate_limits').all()).results);
     assert.equal(saved.includes('example.test'), false); assert.equal(saved.includes('203.0.113'), false);
@@ -253,10 +253,10 @@ test('credential write failure rolls back consumption and preserves old sessions
 test('email or credential changes and account disabling make previously issued reset proofs stale', async () => {
   for (const change of ["UPDATE users SET email='changed@example.test',email_normalized='changed@example.test',updated_at=unixepoch()",
     'UPDATE user_password_credentials SET password_changed_at=password_changed_at+1,updated_at=updated_at+1',
-    "UPDATE users SET status='disabled',updated_at=unixepoch()"] ) await local(async ({ db, request, register, forgot }) => {
+    "UPDATE users SET status='disabled',updated_at=unixepoch()"] ) {await local(async ({ db, request, register, forgot }) => {
     await register(); const input = await forgot(); await db.prepare(change).run();
     assert.equal((await request('reset-password', { ...input, password: newPassword })).status, 400);
-  });
+  });}
 });
 
 test('recovery remains loopback-only/default-disabled and rejects cross-site, oversized and malformed requests', async () => {
@@ -266,11 +266,11 @@ test('recovery remains loopback-only/default-disabled and rejects cross-site, ov
       const response = await request('forgot-password', { email: profile.email }, headers); assert.equal(response.status, 403);
       assert.equal(response.headers.has('access-control-allow-origin'), false);
     }
-    for (const value of [null, [], { email: 'bad' }, { email: profile.email, role: 'admin' }]) assert.equal((await request('forgot-password', value)).status, 400);
+    for (const value of [null, [], { email: 'bad' }, { email: profile.email, role: 'admin' }]) {assert.equal((await request('forgot-password', value)).status, 400);}
     assert.equal((await request('forgot-password', {}, {}, { body: 'x'.repeat(4097) })).status, 400);
-    for (const action of ['forgot-password', 'reset-password']) for (const host of ['lan-party-dev.servok.workers.dev','lan-party.servok.workers.dev']) {
+    for (const action of ['forgot-password', 'reset-password']) {for (const host of ['lan-party-dev.servok.workers.dev','lan-party.servok.workers.dev']) {
       assert.equal((await instance.dispatchFetch(`https://${host}/api/auth/${action}`, { method: 'POST' })).status, 404);
-    }
+    }}
     await db.exec('DROP TABLE registration_rate_limits;');
     assert.equal((await request('forgot-password', { email: profile.email })).status, 503);
   });
@@ -315,7 +315,7 @@ test('reset link bootstrap strips the proof before rendering and keeps verificat
     assert.equal(links.getVerificationLink(), null); assert.deepEqual(paths, ['/reset-password']);
     links.clearResetLink(); assert.equal(links.getResetLink(), null);
     globalThis.window.location.hash += '&token=' + token; links.captureVerificationLink(); assert.equal(links.getResetLink(), null);
-  } finally { links.clearResetLink(); if (previous === undefined) delete globalThis.window; else globalThis.window = previous; }
+  } finally { links.clearResetLink(); if (previous === undefined) {delete globalThis.window;} else {globalThis.window = previous;} }
 });
 
 test('same-password reset rotates generation, revokes the old session and preserves login after earlier failures and repeated logout',()=>local(async({db,request,register,forgot,login,snapshot})=>{

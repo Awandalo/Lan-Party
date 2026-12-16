@@ -26,7 +26,7 @@ export async function verification(request: Request, env: AuthenticationEnvironm
     || (action === 'local-mail' && !loopback(url))) {
     return reply(404, { error: 'Not found' });
   }
-  if (request.method !== 'POST') return reply(405, { error: 'Use an explicit confirmation request.' });
+  if (request.method !== 'POST') {return reply(405, { error: 'Use an explicit confirmation request.' });}
   try {
     const origin = authOrigin(request, env);
     const rateSecret = env.AUTH_RATE_LIMIT_SECRET, mailSecret = env.AUTH_LOCAL_MAIL_SECRET;
@@ -47,30 +47,30 @@ export async function verification(request: Request, env: AuthenticationEnvironm
       const authorization = request.headers.get('Authorization');
       const supplied = authorization?.startsWith('Bearer ') ? authorization.slice(7) : null;
       const bytes = supplied ? fromHex(supplied, 32) : null;
-      if (!bytes || !mailSecret || !crypto.subtle.timingSafeEqual(bytes, fromHex(mailSecret, 32)!)) return reply(401, { error: 'Local mailbox access denied.' });
+      if (!bytes || !mailSecret || !crypto.subtle.timingSafeEqual(bytes, fromHex(mailSecret, 32)!)) {return reply(401, { error: 'Local mailbox access denied.' });}
       let input;
       try {
         input = await readInput(request);
         if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !['email', 'purpose'].includes(key))
-          || !('email' in input)) throw new Error('Invalid mailbox request');
+          || !('email' in input)) {throw new Error('Invalid mailbox request');}
         const purpose = 'purpose' in input ? input.purpose : 'email-verification';
-        if (purpose !== 'email-verification' && purpose !== 'password-reset') throw new Error('Invalid purpose');
+        if (purpose !== 'email-verification' && purpose !== 'password-reset') {throw new Error('Invalid purpose');}
         const email = emailAddress(input.email);
-        if (!email.toLowerCase().endsWith('.test')) throw new Error('Fictional address required');
+        if (!email.toLowerCase().endsWith('.test')) {throw new Error('Fictional address required');}
         const now = Math.floor(Date.now() / 1000);
         for (let i = 0; i < 50; i++) {
           const mail = localMailbox.take(email, now, purpose);
-          if (!mail) break;
+          if (!mail) {break;}
           const params = new URLSearchParams(new URL(mail.url).hash.slice(1));
           const token = params.get('token');
-          if (!token || !isValidToken(token)) continue;
+          if (!token || !isValidToken(token)) {continue;}
           const active = await env.DB.prepare(`SELECT t.id FROM auth_action_tokens t JOIN users u ON u.id=t.user_id
             WHERE t.token_digest=? AND t.purpose=? AND t.user_id=? AND u.email_normalized=? AND t.consumed_at IS NULL AND t.revoked_at IS NULL
             AND t.created_at<=? AND t.expires_at>? AND u.status='active' AND u.auth_version=t.auth_version
             AND ((t.purpose='email-verification' AND u.email_verified_at IS NULL AND u.email_normalized=t.email_normalized)
               OR (t.purpose='password-reset' AND EXISTS (SELECT 1 FROM user_password_credentials WHERE user_id=u.id)))`)
             .bind(await digestToken(token, purpose), purpose, params.get('user'), email.toLowerCase(), now, now).first();
-          if (active) return reply(200, { mail });
+          if (active) {return reply(200, { mail });}
         }
         return reply(200, { mail: null });
       } catch { return reply(400, { error: 'Use one fictional .test email address.' }); }
@@ -79,17 +79,17 @@ export async function verification(request: Request, env: AuthenticationEnvironm
     const limit = await registrationLimiter(env.DB, rateSecret, now, action === 'verify-email' ? 'email-confirm' : 'email-resend');
     await limit('global', 'all');
     const ip = authClientIP(request, env);
-    if (ip.length > 45 || (ip !== 'loopback' && !/^[0-9a-fA-F:.]+$/.test(ip))) return reply(400, { error: 'Invalid request.' });
+    if (ip.length > 45 || (ip !== 'loopback' && !/^[0-9a-fA-F:.]+$/.test(ip))) {return reply(400, { error: 'Invalid request.' });}
     await limit('ip', ip.toLowerCase());
     let input: Record<string, unknown>;
     try {
       const value = await readInput(request);
-      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid fields');
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {throw new Error('Invalid fields');}
       input = value as Record<string, unknown>;
     } catch { return reply(400, { error: 'Invalid request.' }); }
     if (action === 'verify-email') {
       try {
-        if (Object.keys(input).length !== 2 || typeof input.userId !== 'string' || !isValidToken(input.token as string)) throw new Error('Invalid link');
+        if (Object.keys(input).length !== 2 || typeof input.userId !== 'string' || !isValidToken(input.token as string)) {throw new Error('Invalid link');}
         accountId(input.userId);
       } catch { return reply(400, badToken); }
       await limit('account', input.userId as string);
@@ -99,19 +99,19 @@ export async function verification(request: Request, env: AuthenticationEnvironm
     let email: string, account: (AccountIdentity & { email: string }) | null;
     if (Object.keys(input).length === 0) {
       const token = readSessionCookie(request), session = token ? await resolveSession(env.DB, token, now) : null;
-      if (!token || !session) return reply(401, { error: 'Please log in.' });
+      if (!token || !session) {return reply(401, { error: 'Please log in.' });}
       if (!await validAuthMutation(request, origin.origin, await digestToken(token, 'session'), rateSecret)) {
         return reply(403, { error: 'Request rejected. Reload and try again.' });
       }
       account = await env.DB.prepare(`SELECT id AS userId,status,auth_version AS authVersion,email_verified_at AS emailVerifiedAt,email
         FROM users WHERE id=? AND status='active' AND auth_version=?`)
         .bind(session.userId, session.authVersion).first();
-      if (!account) return reply(401, { error: 'Please log in.' });
+      if (!account) {return reply(401, { error: 'Please log in.' });}
       email = account.email.toLowerCase();
       await limit('account', `email:${email}`);
     } else {
       try {
-        if (Object.keys(input).length !== 1 || !('email' in input)) throw new Error('Invalid fields');
+        if (Object.keys(input).length !== 1 || !('email' in input)) {throw new Error('Invalid fields');}
         email = emailAddress(input.email).toLowerCase();
       } catch { return reply(400, { error: 'Check your email address.' }); }
       await limit('account', `email:${email}`); // Missing/existing emails have identical buckets.
@@ -126,7 +126,7 @@ export async function verification(request: Request, env: AuthenticationEnvironm
     }
     return reply(202, accepted);
   } catch (error) {
-    if (error instanceof RegistrationRateLimit) return reply(429, { error: 'Too many attempts. Please wait up to one hour.' });
+    if (error instanceof RegistrationRateLimit) {return reply(429, { error: 'Too many attempts. Please wait up to one hour.' });}
     return reply(503, { error: 'Email verification is temporarily unavailable.' });
   }
 }

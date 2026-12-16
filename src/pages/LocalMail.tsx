@@ -7,25 +7,25 @@ export default function LocalMail() {
   const [busy, setBusy] = useState(false);
   async function retrieve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy) {return;}
     const form = event.currentTarget, data = new FormData(form);
     setBusy(true); setLink(null); setFeedback('');
     try {
       const response = await fetch('/api/auth/local-mail', { method: 'POST', credentials: 'omit', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1', Authorization: `Bearer ${String(data.get('secret') ?? '')}` },
         body: JSON.stringify({ email: String(data.get('email') ?? ''), purpose: String(data.get('purpose') ?? '') }), signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error('Mailbox unavailable');
+      if (!response.ok) {throw new Error('Mailbox unavailable');}
       const value = await response.json();
-      if (!value.mail) setFeedback('No usable message. Request a new email if the local Worker restarted or a link was replaced.');
+      if (!value.mail) {setFeedback('No usable message. Request a new email if the local Worker restarted or a link was replaced.');}
       else {
         const url = new URL(value.mail.url);
-        if (url.origin !== window.location.origin || !['/verify-email', '/reset-password', '/account/security'].includes(url.pathname)) throw new Error('Unexpected link');
+        if (url.origin !== window.location.origin || !['/verify-email', '/reset-password', '/account/security'].includes(url.pathname)) {throw new Error('Unexpected link');}
         setLink(url.href); setFeedback('One disposable account message retrieved. Open it now; the link is not saved.');
       }
     } catch { setFeedback('Mailbox access denied or unavailable. Check your separate local mailbox secret and configuration.'); }
     finally {
       const secret = form.elements.namedItem('secret');
-      if (secret instanceof HTMLInputElement) secret.value = '';
+      if (secret instanceof HTMLInputElement) {secret.value = '';}
       setBusy(false);
     }
   }

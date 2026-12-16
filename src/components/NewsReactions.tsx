@@ -43,11 +43,11 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
     void newsRequest<NewsReactionState>(endpoint, proof, undefined, signal).then(state => {
-      if (!controller.signal.aborted) setData(state);
+      if (!controller.signal.aborted) {setData(state);}
     }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true);
+      if (!controller.signal.aborted) {setFailed(true);}
     }).finally(() => {
-      if (!controller.signal.aborted) setLoading(false);
+      if (!controller.signal.aborted) {setLoading(false);}
     });
     return () => {
       controller.abort();
@@ -56,12 +56,12 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
   }, [endpoint, proof, reload]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {return;}
     const choices = picker.current;
     (choices?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ??
       choices?.querySelector<HTMLButtonElement>('.news-reaction-option'))?.focus();
     function dismissOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !picker.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !picker.current?.contains(event.target)) {setOpen(false);}
     }
     document.addEventListener('pointerdown', dismissOutside);
     return () => document.removeEventListener('pointerdown', dismissOutside);
@@ -73,7 +73,7 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
   }
 
   async function select(choice: NewsReaction) {
-    if (!data || !proof || mutation.current || failed) return;
+    if (!data || !proof || mutation.current || failed) {return;}
     closePicker();
     const controller = new AbortController();
     mutation.current = controller;
@@ -88,10 +88,10 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
         setResult(reaction === null ? 'removed' : 'saved');
       }
     } catch {
-      if (!controller.signal.aborted) setFailed(true);
+      if (!controller.signal.aborted) {setFailed(true);}
     } finally {
       mutation.current = null;
-      if (!controller.signal.aborted) setPending(false);
+      if (!controller.signal.aborted) {setPending(false);}
     }
   }
 
@@ -103,7 +103,7 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
     <div className="news-reaction-bar" aria-busy={pending}>
       {proof && data && <div className="news-reaction-picker" ref={picker}
         onBlur={event => {
-          if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+          if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {setOpen(false);}
         }}
         onKeyDown={event => {
           if (open && event.key === 'Escape') {
@@ -114,7 +114,7 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
         <button ref={trigger} type="button" className="button button-secondary news-reaction-trigger"
           data-selected={!!selected} aria-controls={pickerId} aria-expanded={open} aria-disabled={pending || failed}
           aria-label={`${selected?.[language] ?? copy.like} · ${copy.title}: ${total}`} title={selected?.[language] ?? copy.like}
-          onClick={() => { if (!mutation.current && !failed) setOpen(value => !value); }}>
+          onClick={() => { if (!mutation.current && !failed) {setOpen(value => !value);} }}>
           {selected ? <span aria-hidden="true">{selected.emoji}</span> :
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

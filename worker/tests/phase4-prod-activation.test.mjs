@@ -21,24 +21,24 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
   let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();const parts=[];
-  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete migration');parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete migration');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
 async function local(run,trusted=true){
  const instance=new Miniflare(convertV4MiniflareOptions({modules:true,script:scripts[trusted?1:0],cf:false,compatibilityDate:'2026-10-11',d1Databases:{DB:randomUUID()},bindings:{AUTH_ENVIRONMENT:'prod',AUTH_SESSION_MODE:'hosted-prod',AUTH_PUBLIC_ORIGIN:origin,AUTH_EMAIL_TRANSPORT:'resend',AUTH_RATE_LIMIT_SECRET:'33'.repeat(32),PASSWORD_PEPPER:'44'.repeat(32),MFA_ENCRYPTION_KEYS:JSON.stringify({fixture:'55'.repeat(32)}),MFA_ACTIVE_KEY_ID:'fixture',AUTH_LIFECYCLE_ADMIN_MODE:'enabled'}}));
  try{
   const db=await instance.getD1Database('DB'),sql=(q,...args)=>db.prepare(q).bind(...args);
-  for(const parts of migrations)await db.batch(parts.map(s=>db.prepare(s)));
+  for(const parts of migrations){await db.batch(parts.map(s=>db.prepare(s)));}
   const user=async(admin=false)=>{
    const id=randomUUID(),now=await sql('SELECT unixepoch() n').first('n'),session=await(await instance.dispatchFetch(origin+'/fixture')).json();
    await sql("INSERT INTO users(id,first_name,last_name,email,email_normalized,email_verified_at,created_at,updated_at) VALUES(?,'Fictional','Activation',?,?,?,?,?)",id,id+'@example.test',id+'@example.test',now-5,now-5,now-5).run();
    await sql('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES(?,?,?,?)',id,'Fixture '+id.slice(0,8),now-5,now-5).run();
-   if(admin)await sql("INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES(?,'1ff3ba6a-1567-4b90-bd5f-74d4d35a7ca7',0)",id).run();
+   if(admin){await sql("INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES(?,'1ff3ba6a-1567-4b90-bd5f-74d4d35a7ca7',0)",id).run();}
    await sql('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES(?,?,?,0,?,?)',randomUUID(),id,session.digest,now-1,now+3600).run();return{id,...session};
   };
   const request=(path,u,body,overrides={},base=origin)=>{
    const headers=new Headers({'X-Fixture-Host':new URL(base).host,'X-LAN-Request':'1','CF-Connecting-IP':'203.0.113.1',Origin:origin,...(u?{Cookie:'__Host-lan_session='+u.token,'X-LAN-Session-Proof':u.csrf,'X-CSRF-Token':u.csrf}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})});
-   for(const [key,value] of Object.entries(overrides))value===null?headers.delete(key):headers.set(key,value);
+   for(const [key,value] of Object.entries(overrides)){value===null?headers.delete(key):headers.set(key,value);}
    return instance.dispatchFetch(base+'/api/'+path,{method:body===undefined?'GET':'POST',headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
   };
   await run({sql,user,request});
@@ -70,12 +70,12 @@ test('PROD feedback retains private ownership, administrator triage and mutation
 test('PROD activation preserves exact origin, session proof, cross-site and alias denial',()=>local(async f=>{
  const admin=await f.user(true);
  for(const path of ['manage/roles','feedback/requests']){
-  for(const headers of [{Origin:'https://untrusted.example'},{'Sec-Fetch-Site':'cross-site'},{'X-LAN-Request':null},{'X-LAN-Session-Proof':null},{'X-LAN-Session-Proof':'00'.repeat(32)}])assert.ok([403,409].includes((await f.request(path,admin,undefined,headers)).status));
-  for(const base of ['https://dev.lan-party.club','https://lan-party.club','https://lan-party.servok.workers.dev'])assert.equal((await f.request(path,admin,undefined,{'X-Forwarded-Host':'www.lan-party.club'},base)).status,404);
+  for(const headers of [{Origin:'https://untrusted.example'},{'Sec-Fetch-Site':'cross-site'},{'X-LAN-Request':null},{'X-LAN-Session-Proof':null},{'X-LAN-Session-Proof':'00'.repeat(32)}]){assert.ok([403,409].includes((await f.request(path,admin,undefined,headers)).status));}
+  for(const base of ['https://dev.lan-party.club','https://lan-party.club','https://lan-party.servok.workers.dev']){assert.equal((await f.request(path,admin,undefined,{'X-Forwarded-Host':'www.lan-party.club'},base)).status,404);}
  }
 }));
 test('runtime PROD variables cannot activate an untrusted/default Worker build',()=>local(async f=>{
- for(const path of ['manage/capabilities','manage/roles','feedback/requests'])assert.equal((await f.request(path)).status,404);
+ for(const path of ['manage/capabilities','manage/roles','feedback/requests']){assert.equal((await f.request(path)).status,404);}
 },false));
 test('Feedback presentation is enabled only by the existing canonical frontend environment gate',async()=>{
  const previous=globalThis.window;
@@ -88,5 +88,5 @@ test('Feedback presentation is enabled only by the existing canonical frontend e
     assert.equal(compiled.exports.FEEDBACK_UI_AVAILABLE,flag==='hosted-prod'&&base===origin||flag==='hosted-dev'&&base==='https://dev.lan-party.club');
    }
   }
- }finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
+ }finally{if(previous===undefined){delete globalThis.window;}else {globalThis.window=previous;}}
 });

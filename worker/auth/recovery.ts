@@ -22,35 +22,35 @@ function reply(status: number, body: object, headers: Record<string, string> = {
 export async function passwordRecovery(request: Request, env: AuthenticationEnvironment): Promise<Response> {
   const url = new URL(request.url), reset = url.pathname === '/api/auth/reset-password';
   if (!authRouteEnabled(request, env, env.AUTH_SESSION_MODE)
-    || (!hosted(request, env) && env.AUTH_EMAIL_TRANSPORT !== 'local')) return reply(404, { error: 'Not found' });
-  if (request.method !== 'POST') return reply(405, { error: 'Method not allowed' }, { Allow: 'POST' });
+    || (!hosted(request, env) && env.AUTH_EMAIL_TRANSPORT !== 'local')) {return reply(404, { error: 'Not found' });}
+  if (request.method !== 'POST') {return reply(405, { error: 'Method not allowed' }, { Allow: 'POST' });}
   try {
     const origin = authOrigin(request, env), rate = env.AUTH_RATE_LIMIT_SECRET,
       pepper = env.PASSWORD_PEPPER, mail = env.AUTH_LOCAL_MAIL_SECRET;
     if (!rate || !fromHex(rate, 32) || !pepper || !fromHex(pepper, 32) || rate === pepper
-      || (!hosted(request, env) && (!mail || !fromHex(mail, 32) || mail === pepper || mail === rate))) throw new Error('Invalid authentication configuration');
+      || (!hosted(request, env) && (!mail || !fromHex(mail, 32) || mail === pepper || mail === rate))) {throw new Error('Invalid authentication configuration');}
     const transport = emailTransport(request, env);
     // No ambient authority is accepted. Possession of the purpose-bound reset
     // proof plus exact Origin/JSON/custom header authorizes only password replacement.
     if (url.search || request.headers.has('Content-Encoding') || request.headers.get('Origin') !== origin.origin
       || request.headers.get('X-LAN-Request') !== '1'
       || request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
-      || (request.headers.has('Sec-Fetch-Site') && request.headers.get('Sec-Fetch-Site') !== 'same-origin')) return reply(403, { error: 'Request rejected. Reload and try again.' });
+      || (request.headers.has('Sec-Fetch-Site') && request.headers.get('Sec-Fetch-Site') !== 'same-origin')) {return reply(403, { error: 'Request rejected. Reload and try again.' });}
     const now = Math.floor(Date.now() / 1000), limit = await registrationLimiter(env.DB, rate, now, reset ? 'password-reset' : 'password-forgot');
     await limit('global', 'all');
     const ip = authClientIP(request, env);
-    if (ip.length > 45 || (ip !== 'loopback' && !/^[0-9a-fA-F:.]+$/.test(ip))) return reply(400, { error: 'Invalid request.' });
+    if (ip.length > 45 || (ip !== 'loopback' && !/^[0-9a-fA-F:.]+$/.test(ip))) {return reply(400, { error: 'Invalid request.' });}
     await limit('ip', ip.toLowerCase());
     let input: Record<string, unknown>;
     try {
       const value = await readInput(request);
-      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid body');
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {throw new Error('Invalid body');}
       input = value as Record<string, unknown>;
     } catch { return reply(400, { error: 'Invalid request.' }); }
     if (!reset) {
       let email: string;
       try {
-        if (Object.keys(input).length !== 1 || !('email' in input)) throw new Error('Invalid fields');
+        if (Object.keys(input).length !== 1 || !('email' in input)) {throw new Error('Invalid fields');}
         email = emailAddress(input.email).toLowerCase();
       } catch { return reply(400, { error: 'Check your email address.' }); }
       await limit('account', `email:${email}`);
@@ -65,11 +65,11 @@ export async function passwordRecovery(request: Request, env: AuthenticationEnvi
     }
     try {
       if (Object.keys(input).length !== 3 || typeof input.userId !== 'string' || !isValidToken(input.token as string)
-        || typeof input.password !== 'string') throw new Error('Invalid fields');
+        || typeof input.password !== 'string') {throw new Error('Invalid fields');}
       accountId(input.userId);
     } catch { return reply(400, invalid); }
     await limit('account', input.userId as string);
-    if (!isValidPassword(input.password as string)) return reply(400, { error: 'Use a password of 12–128 characters. Your password is never trimmed.' });
+    if (!isValidPassword(input.password as string)) {return reply(400, { error: 'Use a password of 12–128 characters. Your password is never trimmed.' });}
     // Avoid password hashing for arbitrary/expired proofs. The subsequent atomic
     // completion rechecks everything; this read alone never authorizes a mutation.
     const usable = await env.DB.prepare(`SELECT u.id AS userId,u.status,u.auth_version AS authVersion,u.email_verified_at AS emailVerifiedAt
@@ -79,16 +79,16 @@ export async function passwordRecovery(request: Request, env: AuthenticationEnvi
         AND t.revoked_at IS NULL AND t.created_at<=? AND t.expires_at>? AND u.status='active'
         AND u.auth_version=t.auth_version AND u.updated_at<=? AND c.updated_at<=?`)
       .bind(await digestToken(input.token as string, 'password-reset'), input.userId, now, now, now, now).first<AccountIdentity>();
-    if (!usable) return reply(400, invalid);
+    if (!usable) {return reply(400, invalid);}
     const hash = await hashPassword(input.password as string, pepper);
     const completed = await new D1ActionTokenStore(env.DB).completePasswordReset(input.token as string, input.userId as string,
       hash, Math.floor(Date.now() / 1000));
-    if(!completed)return reply(400, invalid);
+    if(!completed){return reply(400, invalid);}
     await passwordNotice(request,env,usable,'password-changed');
     return reply(200, { message: 'Password reset. All previous sessions were revoked. Log in with your new password.' },
       { 'Set-Cookie': clearSessionCookie() });
   } catch (error) {
-    if (error instanceof RegistrationRateLimit) return reply(429, { error: 'Too many attempts. Please wait up to one hour.' });
+    if (error instanceof RegistrationRateLimit) {return reply(429, { error: 'Too many attempts. Please wait up to one hour.' });}
     return reply(503, { error: 'Password recovery is temporarily unavailable.' });
   }
 }

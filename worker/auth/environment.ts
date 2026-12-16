@@ -22,11 +22,11 @@ export function authRouteEnabled(request: Request, env: EmailEnvironment, mode?:
 }
 export function authClientIP(request: Request, env: EmailEnvironment): string {
   const ip = request.headers.get('CF-Connecting-IP');
-  if (!ip && hosted(request, env)) throw new Error('Trusted client address unavailable');
+  if (!ip && hosted(request, env)) {throw new Error('Trusted client address unavailable');}
   return ip ?? 'loopback';
 }
 export function recipientAllowed(request: Request, env: EmailEnvironment, email: string): boolean {
-  if (!hostedDev(request, env)) return true;
+  if (!hostedDev(request, env)) {return true;}
   try { assertDevEmailRecipient(env, email); return true; } catch { return false; }
 }
 export function authOrigin(request: Request, env: EmailEnvironment): URL {
@@ -39,9 +39,9 @@ export function authOrigin(request: Request, env: EmailEnvironment): URL {
   return origin;
 }
 export function emailTransport(request: Request, env: EmailEnvironment & { DB: D1Database }) {
-  if (hostedProd(request, env)) return new ProdResendEmailTransport(env.DB, env);
-  if (hostedDev(request, env)) return new DevResendEmailTransport(env.DB, env);
-  if (loopback(new URL(request.url)) && env.AUTH_EMAIL_TRANSPORT === 'local') return localMailbox;
+  if (hostedProd(request, env)) {return new ProdResendEmailTransport(env.DB, env);}
+  if (hostedDev(request, env)) {return new DevResendEmailTransport(env.DB, env);}
+  if (loopback(new URL(request.url)) && env.AUTH_EMAIL_TRANSPORT === 'local') {return localMailbox;}
   return { async send() { throw new Error('Email delivery unavailable'); } };
 }
 export function validAuthMutation(request: Request, origin: string, digest: string, secret: string) {

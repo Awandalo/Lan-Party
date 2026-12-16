@@ -26,7 +26,7 @@ test('deletion preflight reports all assignments without member identities and p
  await f.sql('INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES (?,?,unixepoch()+3600)',u.id,id).run();
  assert.deepEqual(await(await call(f,a,undefined,path)).json(),{state:'assigned'});
  assert.deepEqual(await(await call(f,d,undefined,path)).json(),{state:'assigned'});
- for(const roleId of builtin)assert.deepEqual(await(await call(f,a,undefined,'manage/roles/'+roleId+'/deletion')).json(),{state:'protected'});
+ for(const roleId of builtin){assert.deepEqual(await(await call(f,a,undefined,'manage/roles/'+roleId+'/deletion')).json(),{state:'protected'});}
  assert.equal((await catalogue(f,a)).revision,revision);
  assert.equal(await f.sql('SELECT count(*) n FROM user_roles WHERE role_id=?',id).first('n'),1);
  await f.sql('UPDATE auth_sessions SET revoked_at=created_at WHERE user_id=?',a.id).run();
@@ -80,7 +80,7 @@ test('deletion removes only an unassigned ordinary role, records minimal history
 test('built-in, protected and privileged roles cannot be deleted; confirmation, RBAC, CSRF and sessions are enforced',()=>local(async f=>{
  const a=await f.user({genuine:true}),d=await f.user({admin:true}),u=await f.user();
  const protectedRole=await create(f,a,{protected:true}),c=await catalogue(f,a),privileged=await create(f,a,{permissionIds:[c.permissions.find(p=>p.protected).id]});
- for(const actor of [a,d])for(const id of [...builtin,protectedRole,privileged])assert.equal((await deletion(f,actor,id)).status,403);
+ for(const actor of [a,d]){for(const id of [...builtin,protectedRole,privileged]){assert.equal((await deletion(f,actor,id)).status,403);}}
  const id=await create(f,a);
  assert.equal((await deletion(f,a,id,{confirmed:false})).status,400);
  assert.equal((await deletion(f,a,id,{accountId:u.id})).status,400);
@@ -95,8 +95,8 @@ test('all assignments block deletion, including disabled, unverified, future and
  const a=await f.user({genuine:true}),id=await create(f,a);
  for(const state of ['disabled','unverified','future','self']){
   const u=state==='self'?a:await f.user();
-  if(state==='disabled')await f.sql("UPDATE users SET status='disabled' WHERE id=?",u.id).run();
-  if(state==='unverified')await f.sql('UPDATE users SET email_verified_at=NULL WHERE id=?',u.id).run();
+  if(state==='disabled'){await f.sql("UPDATE users SET status='disabled' WHERE id=?",u.id).run();}
+  if(state==='unverified'){await f.sql('UPDATE users SET email_verified_at=NULL WHERE id=?',u.id).run();}
   await f.sql('INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES (?,?,unixepoch()+?)',u.id,id,state==='future'?3600:0).run();
   const revision=(await catalogue(f,a)).revision,r=await deletion(f,a,id);assert.equal(r.status,409);assert.equal((await r.json()).code,'role_assigned');
   assert.equal(await f.sql('SELECT revision FROM rbac_state').first('revision'),revision);

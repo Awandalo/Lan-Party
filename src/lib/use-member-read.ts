@@ -16,7 +16,7 @@ function validTitle(title:MemberDetail['achievementTitle']):boolean {
  return !!title&&typeof title.available==='boolean'&&(title.code===null||title.available&&ACHIEVEMENTS.some(def=>def.code===title.code));
 }
 function valid(value: unknown, detail: boolean): value is MemberPage | {member:MemberDetail} {
- if (!value || typeof value!=='object') return false;
+ if (!value || typeof value!=='object') {return false;}
  if (detail) {const row=(value as {member:MemberDetail}).member;return member(row) && typeof row.email==='string'
   && [row.firstName,row.lastName,row.prefix].every(v=>v===null || typeof v==='string') && typeof row.verified==='boolean' && Number.isSafeInteger(row.createdAt) && validAttendance(row.attendance) && validTitle(row.achievementTitle);}
  const page=value as MemberPage;return Array.isArray(page.members) && page.members.length<=50 && page.members.every(member)
@@ -29,7 +29,7 @@ export function useMemberRead(href: string, detail: boolean) {
  const allowed=!!session && status==='ready' && access.status==='ready' && access.sections.includes('users');
  const revision=access.revision;
  useEffect(()=>{
-  if (!allowed || !proof) return;
+  if (!allowed || !proof) {return;}
   memberReads.read(href,signal=>loadMemberRead(href,detail,proof,signal),5000);
  // Mutations advance the view revision; unchanged route/focus checks keep it stable. Identity/access failures still clear and fence reads.
  },[memberReads,allowed,proof,revision,href,detail,retry]);
@@ -40,12 +40,12 @@ export async function loadMemberRead(href:string,detail:boolean,proof:string,sig
    let data:MemberPage|{member:MemberDetail}|null=null,message='';
    try {
     const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
-    if ([401,403].includes(response.status)) message='Member access is restricted. Your account is not allowed to view members.';
-    else if (response.status===404) message='Member not found.';
-    else if (response.status===400) message='Invalid search or page. Check the search input and start from the first page.';
-    else if (response.status===409) message='Your session changed. Reload before viewing members.';
-    else if (!response.ok) message='Members are temporarily unavailable. Please try again.';
-    else {const value:unknown=await response.json();if(!valid(value,detail))throw Error('Invalid response');data=value;}
+    if ([401,403].includes(response.status)) {message='Member access is restricted. Your account is not allowed to view members.';}
+    else if (response.status===404) {message='Member not found.';}
+    else if (response.status===400) {message='Invalid search or page. Check the search input and start from the first page.';}
+    else if (response.status===409) {message='Your session changed. Reload before viewing members.';}
+    else if (!response.ok) {message='Members are temporarily unavailable. Please try again.';}
+    else {const value:unknown=await response.json();if(!valid(value,detail)){throw Error('Invalid response');}data=value;}
    } catch {message='Members are temporarily unavailable. Please try again.';}
    return {data,message};
 }

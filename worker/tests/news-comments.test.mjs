@@ -27,7 +27,7 @@ async function article(f, options = {}) {
     ...(open === undefined ? {} : { commentsOpen: open }), ...(poll ? { poll: { mode: 'single', options: ['Yes', 'No'] } } : {}) }));
   const read = async () => (await result(await f.request('manage/news?id=' + id, editor, undefined, proof(editor)))).article;
   const action = async (name, more = {}) => editorial(f, editor, { action: name, id, revision: (await read()).revision, ...more });
-  if (options.publish !== false) await result(await action('publish'));
+  if (options.publish !== false) {await result(await action('publish'));}
   return { id, editor, action, read, title, content };
 }
 
@@ -168,8 +168,8 @@ test('posting is bounded and replay-safe, and cursor paging handles tied timesta
   const { id } = await article(f, { open: true });
   const member = await f.user(), fixedId = randomUUID();
   const input = { action: 'post', id: fixedId, text: 'Fictional replay' };
-  for (const r of await Promise.all([discussion(f, id, member, input), discussion(f, id, member, input)])) await result(r);
-  for (let i = 0; i < 4; i++) await post(f, id, member, 'Fictional additional comment');
+  for (const r of await Promise.all([discussion(f, id, member, input), discussion(f, id, member, input)])) {await result(r);}
+  for (let i = 0; i < 4; i++) {await post(f, id, member, 'Fictional additional comment');}
   await result(await discussion(f, id, member, { ...input, id: randomUUID() }), 429);
   await result(await discussion(f, id, member, input));
   await f.sql('UPDATE news_comments SET created_at=unixepoch()-601').run();

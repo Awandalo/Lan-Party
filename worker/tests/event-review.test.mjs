@@ -46,8 +46,8 @@ test('authorized staff can correct billable days before the end while registrati
 
 test('review validates person ownership, valid days, reasons and safe payment request URLs while registration is open',()=>local(async f=>{
  const s=await setup(f),person=(await s.read()).people[0],extra={registrationId:person.registrationId,personId:person.id,days:[]};
- for(const patch of [{days:['2030-11-04']},{days:[s.days[0],s.days[0]]},{personId:randomUUID()},{registrationId:randomUUID()},{reason:'x'}])assert.equal((await s.change(s.admin,'attendance',{...extra,...patch})).status,400);
- for(const paymentUrl of ['javascript:alert(1)','https://tikkie.me.evil.test/x','https://user@tikkie.me/x','http://tikkie.me/x','https://example.test/x'])assert.equal((await s.change(s.admin,'instructions',{paymentUrl,instructions:''})).status,400);
+ for(const patch of [{days:['2030-11-04']},{days:[s.days[0],s.days[0]]},{personId:randomUUID()},{registrationId:randomUUID()},{reason:'x'}]){assert.equal((await s.change(s.admin,'attendance',{...extra,...patch})).status,400);}
+ for(const paymentUrl of ['javascript:alert(1)','https://tikkie.me.evil.test/x','https://user@tikkie.me/x','http://tikkie.me/x','https://example.test/x']){assert.equal((await s.change(s.admin,'instructions',{paymentUrl,instructions:''})).status,400);}
  assert.equal(await f.sql('SELECT count(*) n FROM event_review_activity').first('n'),0);
 },30));
 test('stale/replayed and simultaneous corrections commit exactly once, without notices or public financial data',()=>local(async f=>{
@@ -87,11 +87,11 @@ test('audit failure rolls back review state and revision; session loss rejects t
 },30));
 test('0030 preserves populated registrations and grants; a failed migration rolls back before retry',()=>local(async f=>{
  const s=await setup(f),tables=['registrations','registration_days','event_registration_parties','event_registration_places','user_roles','role_permissions'],before={};
- for(const table of tables)before[table]=(await f.sql('SELECT * FROM '+table+' ORDER BY 1,2').all()).results;
+ for(const table of tables){before[table]=(await f.sql('SELECT * FROM '+table+' ORDER BY 1,2').all()).results;}
  await assert.rejects(f.migrate(30,["SELECT json('fictional migration failure')"]));
  assert.equal(await f.sql("SELECT count(*) n FROM sqlite_schema WHERE name='event_attendance_review'").first('n'),0);
  await f.migrate(30);
- for(const table of tables)assert.deepEqual((await f.sql('SELECT * FROM '+table+' ORDER BY 1,2').all()).results,before[table]);
+ for(const table of tables){assert.deepEqual((await f.sql('SELECT * FROM '+table+' ORDER BY 1,2').all()).results,before[table]);}
  assert.equal(await f.sql("SELECT count(*) n FROM permissions WHERE code='finance.manage'").first('n'),1);
  assert.equal((await call(f,s.id,s.planner)).status,200);
 },29));

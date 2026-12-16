@@ -31,14 +31,14 @@ function readReactions(db: D1Database, articleId: string, viewer?: NewsMember) {
 }
 
 function reactionResponse(rows: ReactionRow[], viewer?: NewsMember) {
-  if (!rows.length) return reply(404, { error: 'Article not found' });
-  if (viewer && !rows[0].verified) return reply(401, { error: 'Sign in again' });
+  if (!rows.length) {return reply(404, { error: 'Article not found' });}
+  if (viewer && !rows[0].verified) {return reply(401, { error: 'Sign in again' });}
   const counts = Object.fromEntries(reactionChoices.map(({ id }) => [id, 0])) as NewsReactionState['counts'];
   let reaction: NewsReaction | null = null;
   for (const row of rows) {
-    if (!row.reaction) continue;
+    if (!row.reaction) {continue;}
     counts[row.reaction] = row.total;
-    if (row.selected) reaction = row.reaction;
+    if (row.selected) {reaction = row.reaction;}
   }
   return reply(200, { counts, reaction } satisfies NewsReactionState);
 }
@@ -46,8 +46,8 @@ function reactionResponse(rows: ReactionRow[], viewer?: NewsMember) {
 export async function newsReactions(request: Request, env: AuthenticationEnvironment) {
   const url = new URL(request.url);
   const articleId = url.pathname.slice('/api/news-reactions/'.length);
-  if (!UUID.test(articleId) || !authRouteEnabled(request, env, env.AUTH_SESSION_MODE)) return reply(404, { error: 'Article not found' });
-  if (request.method !== 'GET' && request.method !== 'POST') return reply(405, { error: 'Method not allowed' });
+  if (!UUID.test(articleId) || !authRouteEnabled(request, env, env.AUTH_SESSION_MODE)) {return reply(404, { error: 'Article not found' });}
+  if (request.method !== 'GET' && request.method !== 'POST') {return reply(405, { error: 'Method not allowed' });}
 
   try {
     const origin = authOrigin(request, env).origin;
@@ -59,12 +59,12 @@ export async function newsReactions(request: Request, env: AuthenticationEnviron
       return reply(403, { error: 'Request rejected' });
     }
     const viewer = wantsOwn ? await verifiedNewsMember(request, env) : undefined;
-    if (wantsOwn && !viewer) return reply(401, { error: 'Sign in with a verified account to react' });
+    if (wantsOwn && !viewer) {return reply(401, { error: 'Sign in with a verified account to react' });}
     const ready = await env.DB.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='news_article_reactions'").first();
-    if (!ready) return reply(503, { error: 'Reactions are awaiting their database migration' });
+    if (!ready) {return reply(503, { error: 'Reactions are awaiting their database migration' });}
 
     const read = readReactions(env.DB, articleId, viewer);
-    if (request.method === 'GET') return reactionResponse((await read.all<ReactionRow>()).results, viewer);
+    if (request.method === 'GET') {return reactionResponse((await read.all<ReactionRow>()).results, viewer);}
     if (!viewer || !await validAuthMutation(request, origin, viewer.digest, env.AUTH_RATE_LIMIT_SECRET!)) {
       return reply(403, { error: 'Request rejected' });
     }
@@ -75,7 +75,7 @@ export async function newsReactions(request: Request, env: AuthenticationEnviron
       return reply(400, { error: 'Choose a reaction' });
     }
     const { reaction } = input as { reaction: unknown };
-    if (reaction !== null && !isNewsReaction(reaction)) return reply(400, { error: 'Choose a reaction' });
+    if (reaction !== null && !isNewsReaction(reaction)) {return reply(400, { error: 'Choose a reaction' });}
 
     // Set the requested state atomically. Duplicate requests never add another reaction.
     const write = reaction === null

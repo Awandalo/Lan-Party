@@ -15,10 +15,10 @@ export default function LocalLogin() {
   const [verificationRequired, setVerificationRequired] = useState(false);
   const [siteKey, setSiteKey] = useState(''), [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [challengeAttempt, setChallengeAttempt] = useState(0);
-  if (session) return <Navigate to="/account" replace />;
+  if (session) {return <Navigate to="/account" replace />;}
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current) {return;}
     if (siteKey && !challengeToken) { setFeedback('Complete the security check before signing in.'); return; }
     const form = event.currentTarget, data = new FormData(form);
     const input = { email: String(data.get('email') ?? ''), password: String(data.get('password') ?? ''),
@@ -30,10 +30,10 @@ export default function LocalLogin() {
         signal: AbortSignal.timeout(15000) });
       if (response.ok) {
         const result=await response.json();
-        if(result.next==='/mfa')navigate('/mfa',{replace:true});
-        else if (await refresh()) navigate('/account', { replace: true });
-        else setFeedback('Login could not be confirmed. Check that your browser accepts secure cookies, then reload.');
-      } else if ([400, 401].includes(response.status)) setFeedback('Email or password is incorrect.');
+        if(result.next==='/mfa'){navigate('/mfa',{replace:true});}
+        else if (await refresh()) {navigate('/account', { replace: true });}
+        else {setFeedback('Login could not be confirmed. Check that your browser accepts secure cookies, then reload.');}
+      } else if ([400, 401].includes(response.status)) {setFeedback('Email or password is incorrect.');}
       else if (response.status === 429) {
         const seconds = Number(response.headers.get('Retry-After'));
         setFeedback(Number.isInteger(seconds) && seconds > 0 && seconds <= 3600
@@ -47,16 +47,16 @@ export default function LocalLogin() {
           setFeedback('Please complete the security check, then re-enter your password and select Log in. No automatic retry was made.');
         } else if (result.code === 'verification_required') {
           setVerificationRequired(true); setFeedback('Your password is correct. Please verify your email before signing in.');
-        } else setFeedback('Request rejected. Reload this page and try again.');
+        } else {setFeedback('Request rejected. Reload this page and try again.');}
       }
-      else setFeedback('Login or its security check is temporarily unavailable. Please try again later.');
+      else {setFeedback('Login or its security check is temporarily unavailable. Please try again later.');}
     } catch { setFeedback('We could not confirm your login. Reload before trying again. No automatic retry was made.'); }
     finally {
       input.password = '';
-      if ('turnstileToken' in input) input.turnstileToken = '';
+      if ('turnstileToken' in input) {input.turnstileToken = '';}
       setChallengeToken(null); setChallengeAttempt(value => value + 1);
       const password = form.elements.namedItem('password');
-      if (password instanceof HTMLInputElement) password.value = '';
+      if (password instanceof HTMLInputElement) {password.value = '';}
       pending.current=false;setBusy(false); requestAnimationFrame(() => feedbackRef.current?.focus());
     }
   }

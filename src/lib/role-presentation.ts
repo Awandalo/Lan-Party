@@ -15,8 +15,8 @@ export function enabledGroups(catalogue:Catalogue,ids:string[]){return [...new S
 // One saved-role rule for all surfaces. Only the genuine built-in Administrator
 // gets a shield; custom protection is a separate lock badge, never authority.
 export function roleIcon(catalogue:Catalogue,role:Role){
- if(role.id===administratorRole)return 'shield';
- if(role.id==='193e06d9-4dfa-4ef9-80f2-9d457b6b7b5f')return 'users';
+ if(role.id===administratorRole){return 'shield';}
+ if(role.id==='193e06d9-4dfa-4ef9-80f2-9d457b6b7b5f'){return 'users';}
  const categories=enabledGroups(catalogue,assignedPermissions(catalogue,role));
  return categories.length===1&&categories[0]!=='roles'?groupIcons[categories[0]]??'grid':'grid';
 }

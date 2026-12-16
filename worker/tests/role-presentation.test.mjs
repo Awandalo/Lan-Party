@@ -14,15 +14,15 @@ test('friendly grouping retains permission IDs and cannot grant a category impli
 });
 test('wizard normalizes metadata before enforcing backend identifier and text boundaries',()=>{
  const draft={...roleDraft(catalogue),code:defaultRoleCode('Fictional Event Crew'),name:'Fictional Event Crew'};assert.equal(draft.code,'fictional_event_crew');assert.equal(draftValid(draft),true);
- for(const code of ['x','1crew','crew_','Uppercase','a'.repeat(41)])assert.equal(draftValid({...draft,code}),false);
- for(const name of ['','   ','New\nline','a'.repeat(81)])assert.equal(draftValid({...draft,name}),false);
+ for(const code of ['x','1crew','crew_','Uppercase','a'.repeat(41)]){assert.equal(draftValid({...draft,code}),false);}
+ for(const name of ['','   ','New\nline','a'.repeat(81)]){assert.equal(draftValid({...draft,name}),false);}
  for(const name of [' Leading','Trailing ']){assert.equal(draftValid({...draft,name}),true);assert.equal(normalizeRoleDraft({...draft,name}).name,name.trim());}
  assert.equal(draftValid({...draft,description:'a'.repeat(401)}),false);
 });
 test('dirty state ignores permission order and resets when edits return to the saved values',()=>{
  const baseline={...roleDraft(catalogue),code:'fictional',name:'Fictional',permissionIds:['one','two']};
  assert.equal(sameRoleDraft(baseline,{...baseline,permissionIds:['two','one']}),true);
- for(const delta of [{name:'Changed'},{description:'Changed'},{active:false},{protected:true},{permissionIds:['one']},{permissionIds:['one','two','three']}])assert.equal(sameRoleDraft(baseline,{...baseline,...delta}),false);
+ for(const delta of [{name:'Changed'},{description:'Changed'},{active:false},{protected:true},{permissionIds:['one']},{permissionIds:['one','two','three']}]){assert.equal(sameRoleDraft(baseline,{...baseline,...delta}),false);}
  assert.equal(sameRoleDraft(baseline,structuredClone(baseline)),true);
 });
 test('role icons follow saved category and immutable identity, never names or protection flags',()=>{

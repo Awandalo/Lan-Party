@@ -5,17 +5,17 @@ import {registrationDate} from '../lib/event-registration';
 import '../CSS/EventRegistration_style.css';
 export default function EventRegistrationWizard({days,maxGuests,initial,pending,message,onSave,onCancel}:{days:string[];maxGuests:number;initial:RegistrationDraft;pending:boolean;message:string;onSave:(draft:RegistrationDraft)=>void;onCancel:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),title=useId(),heading=useRef<HTMLHeadingElement>(null),[step,setStep]=useState(0),[selected,setSelected]=useState(initial.days),[guests,setGuests]=useState<RegistrationGuest[]>(initial.guests.map(g=>({...g,days:[...g.days]}))),[error,setError]=useState('');
- useEffect(()=>{const trigger=document.activeElement;dialog.current?.showModal();return()=>{if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus({preventScroll:true});};},[]);
+ useEffect(()=>{const trigger=document.activeElement;dialog.current?.showModal();return()=>{if(trigger instanceof HTMLElement&&trigger.isConnected){trigger.focus({preventScroll:true});}};},[]);
  useEffect(()=>{heading.current?.focus();},[step]);
  const toggle=(values:string[],day:string)=>values.includes(day)?values.filter(d=>d!==day):days.filter(d=>d===day||values.includes(d));
  const change=(id:string,patch:Partial<RegistrationGuest>)=>setGuests(old=>old.map(g=>g.id===id?{...g,...patch}:g));
  function next(){
   if(!selected.length){setError('Choose at least one day for yourself.');return;}
   if(step===1&&guests.some(g=>!g.name.trim()||!g.email.trim()||!g.days.length)){setError('Give every guest a name, email and at least one day.');return;}
-  setError('');if(step<2)setStep(step+1);else onSave({days:selected,guests});
+  setError('');if(step<2){setStep(step+1);}else {onSave({days:selected,guests});}
  }
  const labels=['Your days','Invited guests','Review & confirm'];
- return <dialog ref={dialog} className="role-wizard registration-wizard" aria-labelledby={title} onCancel={e=>{if(pending)e.preventDefault();}} onClose={onCancel}>
+ return <dialog ref={dialog} className="role-wizard registration-wizard" aria-labelledby={title} onCancel={e=>{if(pending){e.preventDefault();}}} onClose={onCancel}>
   <div className="wizard-heading"><h2 id={title}>Your event registration</h2><button type="button" className="text-action" aria-label="Close registration" disabled={pending} onClick={onCancel}>✕</button></div>
   <ol className="wizard-steps" aria-label="Registration progress">{labels.map((label,i)=><li key={label} aria-current={i===step?'step':undefined}><span>{i+1}</span>{label}</li>)}</ol>
   <form onSubmit={e=>{e.preventDefault();next();}}><fieldset disabled={pending}><legend className="visually-hidden">Registration</legend><h3 tabIndex={-1} ref={heading}>{labels[step]}</h3>

@@ -19,63 +19,63 @@ let offset=0;
 Date.now=()=>originalNow()+offset;
 const timers=new Map<number,{at:number;run:()=>void}>();
 window.setTimeout=((handler:TimerHandler,delay=0,...args:unknown[])=>{
- if(typeof handler!=='function')throw Error('String timer forbidden in fixture');
+ if(typeof handler!=='function'){throw Error('String timer forbidden in fixture');}
  const run=()=>handler(...args),id=nativeSetTimeout(()=>{timers.delete(id);run();},delay);
  timers.set(id,{at:Date.now()+delay,run});return id;
 }) as typeof window.setTimeout;
-window.clearTimeout=(id?:number)=>{if(id!==undefined)timers.delete(id);nativeClearTimeout(id);};
+window.clearTimeout=(id?:number)=>{if(id!==undefined){timers.delete(id);}nativeClearTimeout(id);};
 function advance(){offset+=86400000;for(const [id,timer] of timers){if(timer.at<=Date.now()){timers.delete(id);nativeClearTimeout(id);timer.run();}}primary=false;mfa=false;}
 const perfDelay=Number(fixtureParams.get('delay')??0);
-if(fixtureParams.has('stale-primary'))primary=false;
-if(fixtureParams.has('pending-enrollment'))operation=true;
+if(fixtureParams.has('stale-primary')){primary=false;}
+if(fixtureParams.has('pending-enrollment')){operation=true;}
 const perfStarted=performance.now(),perfCounts:Record<string,number>={},perfTimes:Record<string,number>={};
 let clickAt=0;const cardHeights:number[]=[],panelHeights:number[]=[];
 const meter=document.createElement('pre');meter.style.whiteSpace='pre-wrap';meter.style.overflowWrap='anywhere';meter.setAttribute('aria-label','Safe performance measurements');document.body.append(meter);
 function measure(){
  const elapsed=()=>Math.round(performance.now()-perfStarted);
- const panel=document.querySelector('[aria-label="Recovery code regeneration"]');if(panel){const height=Math.round(panel.getBoundingClientRect().height);if(panelHeights.at(-1)!==height)panelHeights.push(height);}
- const card=document.querySelector('.account-security-page .account-security-card');if(card){const height=Math.round(card.getBoundingClientRect().height);if(cardHeights.at(-1)!==height)cardHeights.push(height);}
- if(Array.from(document.querySelectorAll('h1')).some(h=>h.textContent==='Account security')&&!('shell' in perfTimes))perfTimes.shell=elapsed();
- if(document.querySelector('[aria-label="Disable MFA"]')&&!('settings' in perfTimes))perfTimes.settings=elapsed();
- if(clickAt&&document.querySelector('[aria-label="Recovery code regeneration"]')&&!('panel' in perfTimes))perfTimes.panel=Math.round(performance.now()-clickAt);
- if(clickAt&&document.querySelector('#regeneration-code')&&!('authenticator' in perfTimes))perfTimes.authenticator=Math.round(performance.now()-clickAt);
- if(clickAt&&document.querySelector('#regeneration-password')&&!('password' in perfTimes))perfTimes.password=Math.round(performance.now()-clickAt);
+ const panel=document.querySelector('[aria-label="Recovery code regeneration"]');if(panel){const height=Math.round(panel.getBoundingClientRect().height);if(panelHeights.at(-1)!==height){panelHeights.push(height);}}
+ const card=document.querySelector('.account-security-page .account-security-card');if(card){const height=Math.round(card.getBoundingClientRect().height);if(cardHeights.at(-1)!==height){cardHeights.push(height);}}
+ if(Array.from(document.querySelectorAll('h1')).some(h=>h.textContent==='Account security')&&!('shell' in perfTimes)){perfTimes.shell=elapsed();}
+ if(document.querySelector('[aria-label="Disable MFA"]')&&!('settings' in perfTimes)){perfTimes.settings=elapsed();}
+ if(clickAt&&document.querySelector('[aria-label="Recovery code regeneration"]')&&!('panel' in perfTimes)){perfTimes.panel=Math.round(performance.now()-clickAt);}
+ if(clickAt&&document.querySelector('#regeneration-code')&&!('authenticator' in perfTimes)){perfTimes.authenticator=Math.round(performance.now()-clickAt);}
+ if(clickAt&&document.querySelector('#regeneration-password')&&!('password' in perfTimes)){perfTimes.password=Math.round(performance.now()-clickAt);}
  meter.textContent=JSON.stringify({delay:perfDelay,requests:perfCounts,milliseconds:perfTimes,cardHeights,panelHeights});
 }
 new MutationObserver(measure).observe(document.getElementById('root')!,{childList:true,subtree:true});
 document.addEventListener('click',e=>{if((e.target as HTMLElement).textContent==='Regenerate recovery codes'){clickAt=performance.now();delete perfTimes.panel;delete perfTimes.authenticator;delete perfTimes.password;panelHeights.length=0;}},true);
 window.fetch=async(input,init)=>{
  const path=String(input),data=JSON.parse(String(init?.body??'{}'));
- perfCounts[path]=(perfCounts[path]??0)+1;measure();if(perfDelay)await new Promise(resolve=>nativeSetTimeout(resolve,perfDelay));
- if(path==='/api/auth/logout'){if(fixtureParams.has('logout-fails'))return Response.json({error:'Fictional sign-out failure'},{status:503});expired=true;return Response.json({signedOut:true});}
- if(path==='/api/auth/session'&&expired)return Response.json({}, {status:401});
- if(path==='/api/auth/session')return Response.json({account:{userId:'fictional-user',nickname:'Fictional Tester',memberNumber:'11'},csrfToken:(sessionGeneration?'e':'c').repeat(64),emailVerified:true,...(fixtureParams.has('remaining')?{recoveryCodesRemaining:Number(fixtureParams.get('remaining'))}:{})});
- if(path==='/api/auth/security/methods')return Response.json(fixtureParams.has('bad-methods')?{password:'invalid'}:{password:true});
- if(path==='/api/auth/mfa/status')return Response.json({enabled:!fixtureParams.has('enrollment'),enrollmentAvailable:true,...(operation?{pendingEnrollment:{expiresAt:Math.floor(Date.now()/1000)+600}}:{})});
- if(path==='/api/auth/mfa/recovery/status')return Response.json({phase:'pending',expiresAt:Math.floor(Date.now()/1000)+300,csrfToken:'c'.repeat(64),password:true});
- if(path==='/api/auth/mfa/recovery/from-session')return Response.json({code:'mfa_required',error:'Fictional stale MFA proof; sign in again with a usable method.'},{status:428});
+ perfCounts[path]=(perfCounts[path]??0)+1;measure();if(perfDelay){await new Promise(resolve=>nativeSetTimeout(resolve,perfDelay));}
+ if(path==='/api/auth/logout'){if(fixtureParams.has('logout-fails')){return Response.json({error:'Fictional sign-out failure'},{status:503});}expired=true;return Response.json({signedOut:true});}
+ if(path==='/api/auth/session'&&expired){return Response.json({}, {status:401});}
+ if(path==='/api/auth/session'){return Response.json({account:{userId:'fictional-user',nickname:'Fictional Tester',memberNumber:'11'},csrfToken:(sessionGeneration?'e':'c').repeat(64),emailVerified:true,...(fixtureParams.has('remaining')?{recoveryCodesRemaining:Number(fixtureParams.get('remaining'))}:{})});}
+ if(path==='/api/auth/security/methods'){return Response.json(fixtureParams.has('bad-methods')?{password:'invalid'}:{password:true});}
+ if(path==='/api/auth/mfa/status'){return Response.json({enabled:!fixtureParams.has('enrollment'),enrollmentAvailable:true,...(operation?{pendingEnrollment:{expiresAt:Math.floor(Date.now()/1000)+600}}:{})});}
+ if(path==='/api/auth/mfa/recovery/status'){return Response.json({phase:'pending',expiresAt:Math.floor(Date.now()/1000)+300,csrfToken:'c'.repeat(64),password:true});}
+ if(path==='/api/auth/mfa/recovery/from-session'){return Response.json({code:'mfa_required',error:'Fictional stale MFA proof; sign in again with a usable method.'},{status:428});}
  if(path==='/api/auth/security/reauth-password'){primary=true;mfa=false;return Response.json({confirmed:true});}
  if(path==='/api/auth/mfa/enroll/start'){
   if(fixtureParams.has('enrollment-lost')&&!data.restart){operation=true;throw Error('Fictional response lost after staging');}
-  if(!primary)return Response.json({code:'reauth_required',error:'Confirm sign-in first.'},{status:428});
-  if(operation&&!(data.restart===true&&data.confirmed===true))return Response.json({code:'enrollment_pending'},{status:409});
+  if(!primary){return Response.json({code:'reauth_required',error:'Confirm sign-in first.'},{status:428});}
+  if(operation&&!(data.restart===true&&data.confirmed===true)){return Response.json({code:'enrollment_pending'},{status:409});}
   operation=true;const secret='A'.repeat(32);return Response.json({token,secret,uri:'otpauth://totp/LAN%20Party:fictional?secret='+secret+'&issuer=LAN%20Party&algorithm=SHA1&digits=6&period=30',expiresAt:Math.floor(Date.now()/1000)+600});
  }
- if(path==='/api/auth/mfa/enroll/cancel'){operation=false;cancels++;if(fixtureParams.has('cancel-lost'))throw Error('Fictional lost cancel response');return Response.json({message:'Setup cancelled.'});}
- if(!path.startsWith('/api/auth/mfa/manage/'))throw Error('External transport forbidden');
+ if(path==='/api/auth/mfa/enroll/cancel'){operation=false;cancels++;if(fixtureParams.has('cancel-lost')){throw Error('Fictional lost cancel response');}return Response.json({message:'Setup cancelled.'});}
+ if(!path.startsWith('/api/auth/mfa/manage/')){throw Error('External transport forbidden');}
  const action=path.split('/').pop();
- if(contextChanged&&data.token)return Response.json({code:'regeneration_ended',error:'Fictional session changed; check current settings.'},{status:fixtureParams.has('csrf-rejection')?403:410});
- if(action==='start'&&!primary)return Response.json({primaryRequired:true,error:'Confirm your sign-in method first.'},{status:428});
- if(action==='start'&&data.purpose==='disable')return Response.json({error:'Confirm your sign-in method first.'},{status:428});
+ if(contextChanged&&data.token){return Response.json({code:'regeneration_ended',error:'Fictional session changed; check current settings.'},{status:fixtureParams.has('csrf-rejection')?403:410});}
+ if(action==='start'&&!primary){return Response.json({primaryRequired:true,error:'Confirm your sign-in method first.'},{status:428});}
+ if(action==='start'&&data.purpose==='disable'){return Response.json({error:'Confirm your sign-in method first.'},{status:428});}
  if(action==='start'){operation=true;seen=false;mfa=false;active=false;return Response.json({token,regeneration:true});}
  if(action==='cancel'){operation=false;cancels++;return Response.json({cancelled:true});}
- if(action==='check')return Response.json({phase:active?'activated':seen?'revealed':'prepared',seen,primaryRequired:!primary,mfaRequired:!mfa});
- if(!operation)return Response.json({error:'No fictional operation'},{status:409});
- if(!primary)return Response.json({primaryRequired:true,error:'Confirm your identity; pending codes are unchanged.'},{status:428});
- if(action==='verify'&&data.code==='000000')return Response.json({error:'Fictional incorrect code'},{status:401});
+ if(action==='check'){return Response.json({phase:active?'activated':seen?'revealed':'prepared',seen,primaryRequired:!primary,mfaRequired:!mfa});}
+ if(!operation){return Response.json({error:'No fictional operation'},{status:409});}
+ if(!primary){return Response.json({primaryRequired:true,error:'Confirm your identity; pending codes are unchanged.'},{status:428});}
+ if(action==='verify'&&data.code==='000000'){return Response.json({error:'Fictional incorrect code'},{status:401});}
  if(action==='verify'){mfa=true;return Response.json({verified:true});}
- if(!mfa)return Response.json({primaryRequired:false,error:'Confirm your authenticator; pending codes are unchanged.'},{status:428});
- if(action==='reveal'){if(seen)return Response.json({error:'Already revealed'},{status:409});seen=true;reveals++;if(loseReveal){loseReveal=false;throw Error('Fictional lost reveal response');}return Response.json({codes,acknowledgment:ack});}
+ if(!mfa){return Response.json({primaryRequired:false,error:'Confirm your authenticator; pending codes are unchanged.'},{status:428});}
+ if(action==='reveal'){if(seen){return Response.json({error:'Already revealed'},{status:409});}seen=true;reveals++;if(loseReveal){loseReveal=false;throw Error('Fictional lost reveal response');}return Response.json({codes,acknowledgment:ack});}
  if(action==='finish'&&data.acknowledgment===ack&&data.confirmed===true){active=true;operation=false;if(loseActivation){loseActivation=false;throw Error('Fictional lost activation response');}return Response.json({notification:'attempted'});}
  throw Error('Unexpected fictional request');
 };
@@ -91,4 +91,4 @@ function App(){const [open,setOpen]=useState(false),[busy,setBusy]=useState(fals
  </div></main>;
 }
 const fixtureRoot=createRoot(document.getElementById('root')!);fixtureRoot.render(<App/>);
-if(import.meta.hot)import.meta.hot.dispose(()=>fixtureRoot.unmount());
+if(import.meta.hot){import.meta.hot.dispose(()=>fixtureRoot.unmount());}

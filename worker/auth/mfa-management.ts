@@ -28,11 +28,11 @@ const bound=`t.token_digest=? AND t.user_id=? AND t.auth_version=? AND t.session
 const values=(digest:string,c:EnrollmentContext)=>[digest,c.userId,c.authVersion,c.sessionDigest,c.browserDigest,c.now,c.now];
 const fresh=(c:EnrollmentContext)=>[c.now,c.now,c.now-120,c.now,c.now];
 async function transaction(db:D1Database,c:EnrollmentContext,token:string,phase:string){
- if(!/^[a-f0-9]{64}$/.test(token))throw Error('Management unavailable');
+ if(!/^[a-f0-9]{64}$/.test(token)){throw Error('Management unavailable');}
  const row=await db.prepare(`SELECT t.*,f.secret_ciphertext,f.secret_nonce,f.key_id,f.last_step,f.recovery_set_id AS active_set
  FROM auth_mfa_transactions t JOIN auth_totp_factors f ON f.user_id=t.user_id AND f.factor_id=t.factor_id
  WHERE ${bound} AND t.phase=? AND ${live}`).bind(...values(await mfaDigest('transaction',token),c),phase,...fresh(c)).first<Management>();
- if(!row)throw Error('Management unavailable');return row;
+ if(!row){throw Error('Management unavailable');}return row;
 }
 async function checkKey(row:Management,keys:MfaKeys,environment:'local'|'dev'|'prod'){
  return decryptTotpSecret({ciphertext:row.secret_ciphertext,nonce:row.secret_nonce,keyId:row.key_id},keys,
@@ -58,9 +58,9 @@ export async function beginManagement(db:D1Database,c:EnrollmentContext,purpose:
   AND s.token_digest=? AND s.user_id=u.id AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.expires_at>?
   AND r.method='password' AND r.auth_version=u.auth_version AND r.authenticated_at>? AND r.authenticated_at<=? AND r.expires_at>?`)
   .bind(c.userId,c.authVersion,c.sessionDigest,c.now,c.now-120,c.now,c.now).first<{method:string;authenticated_at:number}>();
- if(!primary)throw new MfaPrimaryRequired('Confirm your sign-in method before continuing.');
+ if(!primary){throw new MfaPrimaryRequired('Confirm your sign-in method before continuing.');}
  const factor=await db.prepare('SELECT *,recovery_set_id AS active_set FROM auth_totp_factors WHERE user_id=?').bind(c.userId).first<Management>();
- if(!factor)throw Error('MFA unavailable');await checkKey(factor,keys,environment);
+ if(!factor){throw Error('MFA unavailable');}await checkKey(factor,keys,environment);
  const token=randomMfaToken(),digest=await mfaDigest('transaction',token),expiresAt=Math.min(c.now+120,primary.authenticated_at+120);
  await db.batch([
   db.prepare(`DELETE FROM auth_mfa_recovery_codes WHERE user_id=? AND set_id IN
@@ -88,7 +88,7 @@ export async function proveManagement(db:D1Database,c:EnrollmentContext,token:st
  const row=await transaction(db,c,token,'pending'),secret=await checkKey(row,keys,environment);
  const step=method==='totp'?await verifyTotp(secret,code,c.now,row.last_step):null;
  const verifier=method==='recovery'?await recoveryVerifier(c.userId,row.active_set,code):null;
- if(method==='totp'?step===null:!verifier)return null;
+ if(method==='totp'?step===null:!verifier){return null;}
  const lease=held.activeCondition(),digest=row.token_digest;
  const guard=`${lease.sql} AND EXISTS(SELECT 1 FROM auth_mfa_transactions t WHERE ${bound} AND t.phase='pending' AND ${live})`;
  const args=[...lease.values,...values(digest,c),...fresh(c)];
@@ -105,7 +105,7 @@ export async function proveManagement(db:D1Database,c:EnrollmentContext,token:st
    SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM auth_mfa_transactions WHERE token_digest=? AND phase='verified' AND ack_digest=?)`)
    .bind(c.userId,set,v,c.now,digest,ackDigest)):[]),
  ]);
- if(result[1].results.length!==1)return null;
+ if(result[1].results.length!==1){return null;}
  return {acknowledgment:ack,...(recovery?{codes:recovery.codes}:{})};
 }
 export async function finishManagement(db:D1Database,c:EnrollmentContext,token:string,ack:string,keys:MfaKeys,environment:'local'|'dev'|'prod'){
@@ -132,6 +132,6 @@ export async function finishManagement(db:D1Database,c:EnrollmentContext,token:s
    AND EXISTS(SELECT 1 FROM auth_sessions WHERE token_digest=?)`).bind(c.userId,...(row.purpose==='regenerate'?[row.recovery_set_id]:[]),sessionDigest),
   db.prepare('SELECT token_digest FROM auth_sessions WHERE token_digest=?').bind(sessionDigest),
  ]);
- if(results[0].results.length!==1||results.at(-1)?.results.length!==1)throw Error('Management unavailable');
+ if(results[0].results.length!==1||results.at(-1)?.results.length!==1){throw Error('Management unavailable');}
  return {token:replacement,purpose:row.purpose};
 }

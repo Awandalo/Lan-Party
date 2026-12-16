@@ -11,10 +11,10 @@ test('PROD requires its trusted build, exact origin and mode; all defaults and c
   const gate=await moduleAt('worker/auth/environment.ts',identity),req=new Request(origin+'/api/auth/session');
   assert.equal(gate.authRouteEnabled(req,env,'hosted-prod'),identity===target);
   assert.equal(gate.authRouteEnabled(new Request('https://dev.lan-party.club'),{AUTH_ENVIRONMENT:'dev'},'hosted-dev'),identity!==target);
-  for(const mode of [undefined,'disabled','hosted-dev','local-only'])assert.equal(gate.authRouteEnabled(req,env,mode),false);
-  for(const host of ['https://lan-party.club','https://dev.lan-party.club','http://www.lan-party.club','https://www.lan-party.club:8443','https://lan-party.servok.workers.dev','https://www.lan-party.club.evil.test'])assert.equal(gate.authRouteEnabled(new Request(host),env,'hosted-prod'),false);
+  for(const mode of [undefined,'disabled','hosted-dev','local-only']){assert.equal(gate.authRouteEnabled(req,env,mode),false);}
+  for(const host of ['https://lan-party.club','https://dev.lan-party.club','http://www.lan-party.club','https://www.lan-party.club:8443','https://lan-party.servok.workers.dev','https://www.lan-party.club.evil.test']){assert.equal(gate.authRouteEnabled(new Request(host),env,'hosted-prod'),false);}
   if(identity===target){assert.equal(gate.authOrigin(req,env).origin,origin);assert.throws(()=>gate.authClientIP(req,env));
-   for(const invalid of [{AUTH_ENVIRONMENT:'dev'},{AUTH_PUBLIC_ORIGIN:'https://lan-party.club'},{AUTH_PUBLIC_ORIGIN:origin+'/'},{AUTH_EMAIL_TRANSPORT:'local'}])assert.equal(gate.authRouteEnabled(req,{...env,...invalid},'hosted-prod'),false);
+   for(const invalid of [{AUTH_ENVIRONMENT:'dev'},{AUTH_PUBLIC_ORIGIN:'https://lan-party.club'},{AUTH_PUBLIC_ORIGIN:origin+'/'},{AUTH_EMAIL_TRANSPORT:'local'}]){assert.equal(gate.authRouteEnabled(req,{...env,...invalid},'hosted-prod'),false);}
   }
  }
 });
@@ -24,12 +24,12 @@ test('explicit PROD deployment profile retains disabled modes and default/DEV id
  assert.equal(p.name,'lan-party');assert.equal(p.d1_databases[0].database_id,target.split(':')[1]);assert.equal(JSON.parse(p.define.__LAN_MFA_TARGET__),target);
  assert.equal(p.vars.REGISTRATION_MODE,'disabled');assert.equal(p.vars.AUTH_SESSION_MODE,'disabled');assert.equal(p.vars.AUTH_PUBLIC_ORIGIN,origin);
  assert.equal(p.vars.AUTH_LIFECYCLE_ADMIN_MODE,'enabled');assert.deepEqual(p.triggers.crons,['0 3 * * *']);
- for(const name of ['PASSWORD_PEPPER','AUTH_RATE_LIMIT_SECRET','RESEND_API_KEY','TURNSTILE_SECRET_KEY','MFA_ENCRYPTION_KEYS','MFA_ACTIVE_KEY_ID','AUTH_PROD_EMAIL_DAILY_LIMIT','AUTH_PROD_EMAIL_MONTHLY_LIMIT'])assert.equal(p.vars[name],undefined);
+ for(const name of ['PASSWORD_PEPPER','AUTH_RATE_LIMIT_SECRET','RESEND_API_KEY','TURNSTILE_SECRET_KEY','MFA_ENCRYPTION_KEYS','MFA_ACTIVE_KEY_ID','AUTH_PROD_EMAIL_DAILY_LIMIT','AUTH_PROD_EMAIL_MONTHLY_LIMIT']){assert.equal(p.vars[name],undefined);}
  assert.equal(c.env.dev.name,'lan-party-dev');assert.equal(c.env.dev.vars.AUTH_ENVIRONMENT,undefined);assert.notEqual(p.d1_databases[0].database_id,c.env.dev.d1_databases[0].database_id);
 });
 test('MFA presentation exposes PROD only with its explicit flag and canonical HTTPS origin',async()=>{
  const ui=await moduleAt('src/lib/mfa-mode.ts');
  assert.equal(ui.mfaUiEligible(false,'hosted-prod',origin),true);
- for(const flag of [undefined,'','hosted-dev'])assert.equal(ui.mfaUiEligible(false,flag,origin),false);
- for(const host of ['https://lan-party.club','https://dev.lan-party.club','http://www.lan-party.club','https://lan-party.servok.workers.dev'])assert.equal(ui.mfaUiEligible(false,'hosted-prod',host),false);
+ for(const flag of [undefined,'','hosted-dev']){assert.equal(ui.mfaUiEligible(false,flag,origin),false);}
+ for(const host of ['https://lan-party.club','https://dev.lan-party.club','http://www.lan-party.club','https://lan-party.servok.workers.dev']){assert.equal(ui.mfaUiEligible(false,'hosted-prod',host),false);}
 });

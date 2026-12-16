@@ -23,7 +23,7 @@ test('principal or CSRF context changes clear hints before new capabilities; cro
 });
 test('401/403, 503, network and timeout have distinct outcomes with no retry loops',async()=>{
  for(const failure of [401,403,503,'network','timeout']){
- const f=fixture();await ready(f);const p=f.model.refresh();f.calls.at(-1).resolve(Response.json(session()));await tick();const c=f.calls.at(-1);if(typeof failure==='number')c.resolve(new Response('{}',{status:failure}));else c.reject(new DOMException('Fictional failure',failure==='timeout'?'TimeoutError':'NetworkError'));await p;
+ const f=fixture();await ready(f);const p=f.model.refresh();f.calls.at(-1).resolve(Response.json(session()));await tick();const c=f.calls.at(-1);if(typeof failure==='number'){c.resolve(new Response('{}',{status:failure}));}else {c.reject(new DOMException('Fictional failure',failure==='timeout'?'TimeoutError':'NetworkError'));}await p;
  assert.equal(f.calls.length,4);assert.deepEqual(f.model.state.access.sections,[]);assert.equal(f.model.state.access.status,[401,403].includes(failure)?'ready':'error');assert.equal(f.model.state.session===null,failure===401);
  }
 });
@@ -59,12 +59,12 @@ test('background checks still revoke access, reject identity/proof changes and f
  for(const outcome of ['revoked','identity','proof','denied','outage']){
   const f=fixture();await ready(f);const initial=f.model.state.access.revision,p=f.model.refresh(false,'background');
   f.calls.at(-1).resolve(Response.json(outcome==='identity'?session('other'):outcome==='proof'?session('fictional-a','b'):session()));await tick();
-  if(['identity','proof'].includes(outcome))assert.deepEqual(f.model.state.access.sections,[]);
+  if(['identity','proof'].includes(outcome)){assert.deepEqual(f.model.state.access.sections,[]);}
   f.calls.at(-1).resolve(outcome==='denied'?new Response('{}',{status:401}):outcome==='outage'?new Response('{}',{status:503}):Response.json({sections:outcome==='revoked'?['roles']:['users','roles','events']}));await p;
-  if(['identity','proof','revoked'].includes(outcome))assert.ok(f.model.state.access.revision>initial);
-  if(outcome==='revoked')assert.deepEqual(f.model.state.access.sections,['roles']);
-  if(['denied','outage'].includes(outcome))assert.deepEqual(f.model.state.access.sections,[]);
-  if(outcome==='denied')assert.equal(f.model.state.session,null);
+  if(['identity','proof','revoked'].includes(outcome)){assert.ok(f.model.state.access.revision>initial);}
+  if(outcome==='revoked'){assert.deepEqual(f.model.state.access.sections,['roles']);}
+  if(['denied','outage'].includes(outcome)){assert.deepEqual(f.model.state.access.sections,[]);}
+  if(outcome==='denied'){assert.equal(f.model.state.session,null);}
  }
 });
 

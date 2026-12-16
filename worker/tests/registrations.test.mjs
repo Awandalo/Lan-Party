@@ -61,7 +61,7 @@ before(async () => {
   db = await simulator.getD1Database('DB');
   assert.equal(await db.prepare('PRAGMA foreign_keys').first('foreign_keys'), 1);
   for (const name of ['0001_create_event_structure.sql', '0002_create_accounts.sql',
-    '0003_create_auth_credentials.sql', '0004_create_authorization.sql']) await applyMigration(name);
+    '0003_create_auth_credentials.sql', '0004_create_authorization.sql']) {await applyMigration(name);}
   const venueId = randomUUID();
   await insert('locations', { id: venueId, name: 'Fictional hall', address_line: 'Example Street 1',
     postal_code: '0000 AA', city: 'Example Town', country_code: 'NL', created_at: timestamp, updated_at: timestamp });
@@ -112,7 +112,7 @@ test('five migrations apply with STRICT registration tables, expected columns an
 });
 
 test('migration seeds no registrations, selected days or participant profiles', async () => {
-  for (const table of ['registrations','registration_days']) assert.equal(await db.prepare(`SELECT count(*) AS total FROM ${table}`).first('total'), 0);
+  for (const table of ['registrations','registration_days']) {assert.equal(await db.prepare(`SELECT count(*) AS total FROM ${table}`).first('total'), 0);}
   assert.equal(await db.prepare('SELECT count(*) AS total FROM users').first('total'), 1);
 });
 
@@ -148,9 +148,9 @@ test('required fields reject null, blanks and missing nondefaulted values', asyn
         const omitted = { ...fixture }; delete omitted[column.name];
         await assert.rejects(insert(table,omitted), /NOT NULL constraint failed/);
       }
-      if (column.type === 'TEXT') for (const blank of ['', '   ', '\t\r\n']) {
+      if (column.type === 'TEXT') {for (const blank of ['', '   ', '\t\r\n']) {
         await assert.rejects(insert(table,{ ...fixture,[column.name]:blank }), /CHECK constraint failed/);
-      }
+      }}
     }
   }
 });
@@ -158,13 +158,13 @@ test('required fields reject null, blanks and missing nondefaulted values', asyn
 test('timestamp types, nonnegative values and ordering are enforced', async () => {
   const parent = await createRegistration();
   for (const field of ['registered_at','cancelled_at','created_at','updated_at']) {
-    for (const invalid of [-1,1.5,'invalid']) await assert.rejects(insert('registrations', await registration({ [field]:invalid })), /CHECK constraint failed|cannot store/);
+    for (const invalid of [-1,1.5,'invalid']) {await assert.rejects(insert('registrations', await registration({ [field]:invalid })), /CHECK constraint failed|cannot store/);}
   }
   for (const overrides of [{ registered_at:timestamp-1 },{ updated_at:timestamp-1 },
     { status:'cancelled',cancelled_at:timestamp-1 },{ status:'cancelled',cancelled_at:timestamp+1 }]) {
     await assert.rejects(insert('registrations',await registration(overrides)), /CHECK constraint failed/);
   }
-  for (const selected_at of [-1,1.5,'invalid']) await assert.rejects(insert('registration_days',selection(parent,{ selected_at })), /CHECK constraint failed|cannot store/);
+  for (const selected_at of [-1,1.5,'invalid']) {await assert.rejects(insert('registration_days',selection(parent,{ selected_at })), /CHECK constraint failed|cannot store/);}
 });
 
 test('registration status and cancellation timestamp must agree on insert and update', async () => {
@@ -186,7 +186,7 @@ test('invalid user/event references fail on INSERT and UPDATE', async () => {
 
 test('multiple selected days from the same event are accepted and duplicates fail', async () => {
   const value = await createRegistration();
-  for (const event_day_id of days[0]) await insert('registration_days',selection(value,{ event_day_id }));
+  for (const event_day_id of days[0]) {await insert('registration_days',selection(value,{ event_day_id }));}
   assert.equal(await db.prepare('SELECT count(*) AS total FROM registration_days WHERE registration_id = ?').bind(value.id).first('total'),2);
   await assert.rejects(insert('registration_days',selection(value)), /UNIQUE constraint failed/);
   await assert.rejects(db.prepare('UPDATE registration_days SET event_day_id = ? WHERE registration_id = ? AND event_day_id = ?')
@@ -235,7 +235,7 @@ test('supporting indexes cover composite parents, event/status, user and reverse
   for (const index of (await db.prepare('PRAGMA index_list(registrations)').all()).results.filter((index) => index.unique)) {
     uniqueKeys.push((await db.prepare(`PRAGMA index_info(${index.name})`).all()).results.map((column) => column.name));
   }
-  for (const expected of [['id'],['user_id','event_id'],['id','event_id']]) assert.ok(uniqueKeys.some((actual) => JSON.stringify(actual)===JSON.stringify(expected)));
+  for (const expected of [['id'],['user_id','event_id'],['id','event_id']]) {assert.ok(uniqueKeys.some((actual) => JSON.stringify(actual)===JSON.stringify(expected)));}
 });
 
 test('composite foreign keys pair both parent columns with restrictive actions', async () => {
@@ -281,7 +281,7 @@ test('active attendance counts exclude retained cancelled selections and restore
       created_at: timestamp, updated_at: timestamp });
   }
   const value = await createRegistration({ event_id: eventId });
-  for (const event_day_id of selectedDays) await insert('registration_days', selection(value, { event_day_id }));
+  for (const event_day_id of selectedDays) {await insert('registration_days', selection(value, { event_day_id }));}
 
   async function counts() {
     const wholeEvent = await db.prepare(`
@@ -329,9 +329,9 @@ test('failed atomic day replacement rolls back and preserves existing selections
 
 test('all eleven prior schemas and fictional records remain intact', async () => {
   assert.deepEqual(await previousSchema(),originalSchema);
-  for (const [table,{ keys,rows }] of originalRecords) for (const row of rows) {
+  for (const [table,{ keys,rows }] of originalRecords) {for (const row of rows) {
     assert.deepEqual(await db.prepare(`SELECT * FROM ${table} WHERE ${keys.map((key) => `${key} = ?`).join(' AND ')}`).bind(...keys.map((key) => row[key])).first(),row);
-  }
+  }}
 });
 
 test('foreign-key enforcement remains active with no violations and quick_check ok', async () => {

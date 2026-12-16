@@ -6,7 +6,7 @@ const doc=text=>({type:'doc',content:[{type:'paragraph',content:text?[{type:'tex
 const call=(f,u,body,headers={})=>f.request('manage/news',u,body,{'X-LAN-Session-Proof':u?.csrf??'','X-CSRF-Token':u?.csrf??'',...headers});
 async function actor(f,kind='editor'){
  const u=await f.user({genuine:kind==='admin'});await f.sql('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES(?,?,0,0)',u.id,'Fictional '+kind+' '+u.id.slice(0,6)).run();
- if(kind==='editor')await f.sql("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,unixepoch() FROM roles WHERE code='news_editor'",u.id).run();return u;
+ if(kind==='editor'){await f.sql("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,unixepoch() FROM roles WHERE code='news_editor'",u.id).run();}return u;
 }
 async function create(f,u,title='Crew announcement',content=doc('Bring your favourite games.')){const r=await call(f,u,{action:'create',operationId:randomUUID(),title,content});assert.equal(r.status,200,await r.clone().text());return (await r.json()).id;}
 async function article(f,u,id){const r=await f.request('manage/news?id='+id,u,undefined,{'X-LAN-Session-Proof':u.csrf});assert.equal(r.status,200,await r.clone().text());return (await r.json()).article;}
@@ -88,7 +88,7 @@ test('stale updates and duplicate operations cannot overwrite or create duplicat
 test('empty drafts, malicious documents and unsafe links fail publication/validation without side effects',()=>local(async f=>{
  const u=await actor(f),id=await create(f,u,'Empty draft',doc('')),a=await article(f,u,id);
  assert.equal((await change(f,u,a,'publish')).status,400);
- for(const content of [{type:'script',content:[]},{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'bad',marks:[{type:'link',attrs:{href:'javascript:alert(1)'}}]}]}]}])assert.equal((await change(f,u,a,'update',{title:'Unsafe',content})).status,400);
+ for(const content of [{type:'script',content:[]},{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'bad',marks:[{type:'link',attrs:{href:'javascript:alert(1)'}}]}]}]}]){assert.equal((await change(f,u,a,'update',{title:'Unsafe',content})).status,400);}
  assert.equal((await article(f,u,id)).title,'Empty draft');assert.equal(await f.sql('SELECT count(*) n FROM news_activity').first('n'),1);
 }));
 

@@ -11,7 +11,7 @@ import type {RoleReadCache} from './role-read-cache';
 
 export function prefetchLog(href:string,sections:Section[],cache:RoleReadCache,proof:string){
  const log=logDestination(href,sections);
- if(!log)return;
+ if(!log){return;}
  cache.read(log.api,log.section,signal=>log.section==='activity'
   ?loadRoleRead(log.api,'activity',proof,signal):log.section==='events'?loadEventRead(log.api,proof,signal):log.section==='locations'?loadLocations(log.api,proof,signal):loadUserActivity(log.api,proof,signal),5000);
 }
@@ -22,7 +22,7 @@ export function useNavigationPrefetch(){
  const auth=useAuth(),feedback=useFeedback();
  return (href:string)=>{
   const proof=auth.session?.csrfToken,sections=auth.administration?.sections;
-  if(!proof||auth.status!=='ready'||auth.administration?.status!=='ready')return;
+  if(!proof||auth.status!=='ready'||auth.administration?.status!=='ready'){return;}
   if(href==='/manage/users'&&sections?.includes('users')){
    auth.memberReads.read('/api/manage/users',signal=>loadMemberRead('/api/manage/users',false,proof,signal),5000);
   }else if(href==='/manage/roles'&&sections?.includes('roles')){

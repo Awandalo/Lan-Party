@@ -3,7 +3,7 @@
 export async function mfaSchemaReady(db:D1Database){
   const count=await db.prepare(`SELECT count(*) AS n FROM sqlite_schema WHERE type='table'
     AND name IN ('auth_totp_factors','auth_mfa_transactions','auth_mfa_recovery_codes','auth_session_mfa')`).first<number>('n');
-  if(count!==0&&count!==4)throw Error('MFA schema unavailable');
+  if(count!==0&&count!==4){throw Error('MFA schema unavailable');}
   return count===4;
 }
 // Shared by session resolution and repository reads, never by provider-specific UI.

@@ -44,12 +44,12 @@ test('session proof, CSRF, origin, body/method/query and field validation fail c
  assert.equal((await call(f,u,draft(),'manage/locations',{'X-CSRF-Token':''})).status,403);
  assert.equal((await call(f,u,draft(),'manage/locations',{Origin:'https://example.test'})).status,403);
  assert.equal((await call(f,u,draft(),'manage/location-activity')).status,405);
- for(const query of ['?status=wrong','?search=a&search=b','?unknown=1'])assert.equal((await call(f,u,undefined,'manage/locations'+query)).status,400);
+ for(const query of ['?status=wrong','?search=a&search=b','?unknown=1']){assert.equal((await call(f,u,undefined,'manage/locations'+query)).status,400);}
  for(const patch of [{name:' '},{name:'x'.repeat(121)},{capacity:0},{capacity:1.5},{rentalCents:-1},{rentalCents:.1},{countryCode:'NLD'},{addressLine:'a\nb'},
- {directionsUrl:'https://www.google.com.evil.test/maps'},{directionsUrl:'https://www.google.com/search?q=x'},{directionsUrl:'javascript:alert(1)'},{directionsUrl:'https://user:pass@maps.google.com/maps'},{unrecognized:'value'}])assert.equal((await call(f,u,draft(patch))).status,400,JSON.stringify(patch));
+ {directionsUrl:'https://www.google.com.evil.test/maps'},{directionsUrl:'https://www.google.com/search?q=x'},{directionsUrl:'javascript:alert(1)'},{directionsUrl:'https://user:pass@maps.google.com/maps'},{unrecognized:'value'}]){assert.equal((await call(f,u,draft(patch))).status,400,JSON.stringify(patch));}
  assert.equal((await call(f,u,draft({instructions:'x'.repeat(20000)}))).status,413);
  assert.equal(await f.sql('SELECT count(*) n FROM locations').first('n'),0);assert.equal(await f.sql('SELECT count(*) n FROM location_activity').first('n'),0);
- for(const url of ['https://www.google.com/maps/dir/?api=1&destination=Example','https://maps.google.com/?q=Example','https://maps.app.goo.gl/Fictional'])await create(f,u,{directionsUrl:url});
+ for(const url of ['https://www.google.com/maps/dir/?api=1&destination=Example','https://maps.google.com/?q=Example','https://maps.app.goo.gl/Fictional']){await create(f,u,{directionsUrl:url});}
 }));
 
 test('concurrent updates have one winner, replay rolls back and audit failure cannot leave unaudited changes',()=>local(async f=>{
@@ -73,10 +73,10 @@ test('migration preserves populated event/location/day/registration references a
  await f.sql('INSERT INTO registration_days(registration_id,event_id,event_day_id,selected_at) VALUES (?,?,?,0)',registration,event,day).run();
  const tables=['locations','events','event_days','registrations','registration_days'],before=await Promise.all(tables.map(t=>f.sql('SELECT * FROM '+t).all()));
  await assert.rejects(f.migrate(24,["SELECT json('Fictional failure')"]));
- for(let i=0;i<tables.length;i++)assert.deepEqual((await f.sql('SELECT * FROM '+tables[i]).all()).results,before[i].results);
+ for(let i=0;i<tables.length;i++){assert.deepEqual((await f.sql('SELECT * FROM '+tables[i]).all()).results,before[i].results);}
  await f.migrate(24);
- for(let i=1;i<tables.length;i++)assert.deepEqual((await f.sql('SELECT * FROM '+tables[i]).all()).results,before[i].results);
- const legacy=await f.sql('SELECT * FROM locations WHERE id=?',location).first();for(const [key,value] of Object.entries(before[0].results[0]))assert.equal(legacy[key],value);
+ for(let i=1;i<tables.length;i++){assert.deepEqual((await f.sql('SELECT * FROM '+tables[i]).all()).results,before[i].results);}
+ const legacy=await f.sql('SELECT * FROM locations WHERE id=?',location).first();for(const [key,value] of Object.entries(before[0].results[0])){assert.equal(legacy[key],value);}
  await assert.rejects(f.sql('DELETE FROM locations WHERE id=?',location).run(),/FOREIGN KEY/);
  await assert.rejects(f.sql('UPDATE events SET location_id=? WHERE id=?',randomUUID(),event).run(),/FOREIGN KEY/);
 },23));
@@ -88,7 +88,7 @@ test('pre-migration Locations stays hidden and authenticated API fails safely',(
 
 test('location log numeric pagination and filters preserve stable bounded history',()=>local(async f=>{
  const u=await f.user({genuine:true}),id=await create(f,u);
- for(let revision=0;revision<22;revision++)assert.equal((await call(f,u,draft({action:'update',id,revision,name:'Fictional '+revision}))).status,200);
+ for(let revision=0;revision<22;revision++){assert.equal((await call(f,u,draft({action:'update',id,revision,name:'Fictional '+revision}))).status,200);}
  const first=await(await call(f,u,undefined,'manage/location-activity')).json(),second=await(await call(f,u,undefined,'manage/location-activity?before='+first.nextBefore)).json();
  assert.equal(first.entries.length,20);assert.equal(second.entries.length,3);assert.equal(new Set([...first.entries,...second.entries].map(e=>e.sequence)).size,23);
  assert.equal((await call(f,u,undefined,'manage/location-activity?before=9223372036854775808')).status,400);

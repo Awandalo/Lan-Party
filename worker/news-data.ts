@@ -18,7 +18,7 @@ async function languageReady(db:D1Database){
  return !!await db.prepare("SELECT 1 FROM pragma_table_info('news_articles') WHERE name='language'").first();
 }
 export async function newsList(db:D1Database,publicView:boolean,limit=20,offset=0,openPolls=false){
- if(openPolls&&!await pollsReady(db))return {articles:[],hasMore:false};
+ if(openPolls&&!await pollsReady(db)){return {articles:[],hasMore:false};}
  const language=await languageReady(db)?',a.language':'';
  const articles=(await db.prepare(`SELECT ${columns}${language}${publicView?'':','+revision+' AS revision'} FROM news_articles a ${publicView?"WHERE a.publication_status='published'":''}${openPolls?" AND EXISTS(SELECT 1 FROM news_polls p WHERE p.article_id=a.id AND p.closed=0)":''} ORDER BY ${publicView?'a.published_at':'a.created_at'} DESC,a.id DESC LIMIT ? OFFSET ?`).bind(limit+1,offset).all()).results;
  const summaries=await pollSummaries(db,articles.slice(0,limit).map(a=>String(a.id)));
@@ -29,7 +29,7 @@ export async function newsArticle(db:D1Database,key:string,publicView:boolean){
  const language=await languageReady(db)?',a.language':'';
  const comments=!publicView&&await commentsReady(db)?',a.comments_open AS commentsOpen,a.comments_revision AS commentsRevision':'';
  const row=await db.prepare(`SELECT ${columns},a.content${language}${comments}${publicView?'':','+revision+' AS revision'} FROM news_articles a WHERE a.${publicView?'slug':'id'}=? ${publicView?"AND a.publication_status='published'":''}`).bind(key).first<{id:string;title:string;content:string;status:string;revision:number;commentsOpen?:number;commentsRevision?:number;[key:string]:unknown}>();
- if(!row)return null;
+ if(!row){return null;}
  const poll=(await pollSummaries(db,[String(row.id)])).get(String(row.id));
  return {...row,...comments?{commentsOpen:row.commentsOpen===1}:{},language:newsLanguage(row.language),...poll?{kind:'poll',poll}:{}};
 }
@@ -38,50 +38,50 @@ const assertChange=(db:D1Database)=>db.prepare("SELECT CASE WHEN changes()=1 THE
 const hash=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 export async function writeNews(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
  const action=String(raw.action) as NewsAction;
- if(!Object.hasOwn(permission,action)||typeof raw.operationId!=='string'||!UUID.test(raw.operationId))throw new NewsError(400,'Invalid News action');
+ if(!Object.hasOwn(permission,action)||typeof raw.operationId!=='string'||!UUID.test(raw.operationId)){throw new NewsError(400,'Invalid News action');}
  const allowed=['action','operationId',...(action==='create'?['title','content','poll','language','commentsOpen']:['id','revision',...(action==='update'?['title','content','poll','language','commentsOpen','commentsRevision']:action==='delete'?['confirmation']:[])])];
- if(Object.keys(raw).some(k=>!allowed.includes(k)))throw new NewsError(400,'Unsupported News fields');
+ if(Object.keys(raw).some(k=>!allowed.includes(k))){throw new NewsError(400,'Unsupported News fields');}
  const payload=await hash(JSON.stringify(raw));
  const previous=await db.prepare('SELECT article_id,actor_id,payload_digest FROM news_activity WHERE operation_id=?').bind(raw.operationId).first<{article_id:string;actor_id:string|null;payload_digest:string}>();
  // Even an idempotent replay must retain live authority; the HTTP boundary also checks.
  const guard=eventActor(permission[action]);
- if(!await db.prepare('SELECT 1 WHERE '+guard).bind(userId,digest).first())throw new NewsError(403,'News action is restricted');
- if(previous){if(previous.actor_id!==userId||previous.payload_digest!==payload)throw new NewsError(409,'This operation was already used');return {id:previous.article_id,duplicate:true};}
+ if(!await db.prepare('SELECT 1 WHERE '+guard).bind(userId,digest).first()){throw new NewsError(403,'News action is restricted');}
+ if(previous){if(previous.actor_id!==userId||previous.payload_digest!==payload){throw new NewsError(409,'This operation was already used');}return {id:previous.article_id,duplicate:true};}
  const id=action==='create'?crypto.randomUUID():String(raw.id);
- if(!UUID.test(id)||action!=='create'&&(!Number.isSafeInteger(raw.revision)||Number(raw.revision)<0))throw new NewsError(400,'Invalid article reference');
+ if(!UUID.test(id)||action!=='create'&&(!Number.isSafeInteger(raw.revision)||Number(raw.revision)<0)){throw new NewsError(400,'Invalid article reference');}
  const old=action==='create'?null:await newsArticle(db,id,false);
- if(action!=='create'&&!old)throw new NewsError(404,'Article not found');
- if(old&&old.revision!==raw.revision)throw new NewsError(409,'This article changed. Reload before continuing');
+ if(action!=='create'&&!old){throw new NewsError(404,'Article not found');}
+ if(old&&old.revision!==raw.revision){throw new NewsError(409,'This article changed. Reload before continuing');}
  const changesComments=Object.hasOwn(raw,'commentsOpen');
  if(changesComments){
-  if(typeof raw.commentsOpen!=='boolean')throw new NewsError(400,'Choose whether to allow comments');
-  if(!await commentsReady(db))throw new NewsError(503,'Comments are awaiting their database migration');
-  if(action==='update'&&(!Number.isSafeInteger(raw.commentsRevision)||old?.commentsRevision!==raw.commentsRevision))throw new NewsError(409,'The discussion changed. Reopen the editor before saving');
- }else if(Object.hasOwn(raw,'commentsRevision'))throw new NewsError(400,'Invalid discussion setting');
+  if(typeof raw.commentsOpen!=='boolean'){throw new NewsError(400,'Choose whether to allow comments');}
+  if(!await commentsReady(db)){throw new NewsError(503,'Comments are awaiting their database migration');}
+  if(action==='update'&&(!Number.isSafeInteger(raw.commentsRevision)||old?.commentsRevision!==raw.commentsRevision)){throw new NewsError(409,'The discussion changed. Reopen the editor before saving');}
+ }else if(Object.hasOwn(raw,'commentsRevision')){throw new NewsError(400,'Invalid discussion setting');}
  const oldPoll=old?.poll;
  const draft=raw.poll===undefined?null:pollDraft(raw.poll);
- if(draft&&!await pollsReady(db))throw new NewsError(503,'Polls are awaiting their database migration');
- if(draft&&action!=='create'&&!oldPoll)throw new NewsError(400,'News and Poll types cannot be changed');
- if(['close-poll','reopen-poll'].includes(action)&&(!oldPoll||old?.status!=='published'||oldPoll.closed===(action==='close-poll')))throw new NewsError(409,'Poll voting state changed');
+ if(draft&&!await pollsReady(db)){throw new NewsError(503,'Polls are awaiting their database migration');}
+ if(draft&&action!=='create'&&!oldPoll){throw new NewsError(400,'News and Poll types cannot be changed');}
+ if(['close-poll','reopen-poll'].includes(action)&&(!oldPoll||old?.status!=='published'||oldPoll.closed===(action==='close-poll'))){throw new NewsError(409,'Poll voting state changed');}
  let title='',content='',excerpt='';
  const language=newsLanguage(raw.language??old?.language);
  const storesLanguage=(action==='create'||action==='update')&&await languageReady(db);
  if(action==='create'||action==='update'){
-  if(typeof raw.title!=='string'||!raw.title.trim()||raw.title.length>160||/[\u0000-\u001f\u007f]/.test(raw.title))throw new NewsError(400,'Enter a title up to 160 characters');title=raw.title.trim();
-  if(raw.language!==undefined&&!isNewsLanguage(raw.language))throw new NewsError(400,'Choose Dutch or English');
-  if(!storesLanguage&&language==='en')throw new NewsError(503,'English content selection is awaiting a database update');
+  if(typeof raw.title!=='string'||!raw.title.trim()||raw.title.length>160||/[\u0000-\u001f\u007f]/.test(raw.title)){throw new NewsError(400,'Enter a title up to 160 characters');}title=raw.title.trim();
+  if(raw.language!==undefined&&!isNewsLanguage(raw.language)){throw new NewsError(400,'Choose Dutch or English');}
+  if(!storesLanguage&&language==='en'){throw new NewsError(503,'English content selection is awaiting a database update');}
   let doc:EventNode;try{doc=validateEventDocument(raw.content);}catch(e){throw new NewsError(400,(e as Error).message);}
   content=JSON.stringify(doc);excerpt=Array.from(newsText(doc)).slice(0,180).join('');
-  if(old?.status==='published'&&!oldPoll&&!excerpt)throw new NewsError(400,'Published posts need content');
+  if(old?.status==='published'&&!oldPoll&&!excerpt){throw new NewsError(400,'Published posts need content');}
  }
  if(action==='publish'){
-  if(old?.status==='published')throw new NewsError(409,'Article is already published');
+  if(old?.status==='published'){throw new NewsError(409,'Article is already published');}
   let text='';try{text=newsText(validateEventDocument(JSON.parse(String(old?.content))));}catch{throw new NewsError(400,'Correct unsupported content before publishing');}
-  if(!text&&!oldPoll)throw new NewsError(400,'Add content before publishing');
+  if(!text&&!oldPoll){throw new NewsError(400,'Add content before publishing');}
  }
- if(action==='unpublish'&&old?.status!=='published')throw new NewsError(409,'Article is not published');
- if(action==='delete'&&raw.confirmation!==old?.title)throw new NewsError(400,'Confirm the article title before deleting');
- if(oldPoll?.locked&&action==='update'&&(title!==old?.title||draft&&(draft.mode!==oldPoll.mode||JSON.stringify(draft.options)!==JSON.stringify(oldPoll.options.map(o=>o.label)))))throw new NewsError(400,'Question, voting mode and choices lock after the first vote');
+ if(action==='unpublish'&&old?.status!=='published'){throw new NewsError(409,'Article is not published');}
+ if(action==='delete'&&raw.confirmation!==old?.title){throw new NewsError(400,'Confirm the article title before deleting');}
+ if(oldPoll?.locked&&action==='update'&&(title!==old?.title||draft&&(draft.mode!==oldPoll.mode||JSON.stringify(draft.options)!==JSON.stringify(oldPoll.options.map(o=>o.label))))){throw new NewsError(400,'Question, voting mode and choices lock after the first vote');}
  const statements:D1PreparedStatement[]=[];
  const current=`coalesce((SELECT max(sequence) FROM news_activity WHERE article_id=news_articles.id),0)=?`;
  if(action==='create'){
@@ -89,10 +89,10 @@ export async function writeNews(db:D1Database,userId:string,digest:string,raw:Re
   statements.push(db.prepare(`INSERT INTO news_articles(id,title,slug,content,excerpt,author_user_id,updated_by_user_id,created_at,updated_at${storesLanguage?',language':''}${changesComments?',comments_open':''}) SELECT ?,?,?,?,?,?,?,unixepoch(),unixepoch()${storesLanguage?',?':''}${changesComments?',?':''} WHERE ${guard}`).bind(id,title,stem+'-'+id,content,excerpt,userId,userId,...storesLanguage?[language]:[],...changesComments?[Number(raw.commentsOpen)]:[],userId,digest));
  }else{
   const where=`WHERE id=? AND ${current} AND ${guard}`;
-  if(action==='update')statements.push(db.prepare(`UPDATE news_articles SET title=?,content=?,excerpt=?,updated_by_user_id=?,updated_at=max(updated_at,unixepoch())${storesLanguage?',language=?':''}${changesComments?',comments_open=?,comments_revision=comments_revision+1':''} ${where}${changesComments?' AND comments_revision=?':''}`).bind(title,content,excerpt,userId,...storesLanguage?[language]:[],...changesComments?[Number(raw.commentsOpen)]:[],id,raw.revision,userId,digest,...changesComments?[raw.commentsRevision]:[]));
-  else if(action==='delete')statements.push(db.prepare(`DELETE FROM news_articles ${where}`).bind(id,raw.revision,userId,digest));
-  else if(action==='close-poll'||action==='reopen-poll')statements.push(db.prepare(`UPDATE news_articles SET updated_at=max(updated_at,unixepoch()),updated_by_user_id=? ${where}`).bind(userId,id,raw.revision,userId,digest));
-  else statements.push(db.prepare(`UPDATE news_articles SET publication_status=?,published_at=${action==='publish'?'coalesce(published_at,unixepoch())':'published_at'},updated_at=max(updated_at,unixepoch()),updated_by_user_id=? ${where}`).bind(action==='publish'?'published':'archived',userId,id,raw.revision,userId,digest));
+  if(action==='update'){statements.push(db.prepare(`UPDATE news_articles SET title=?,content=?,excerpt=?,updated_by_user_id=?,updated_at=max(updated_at,unixepoch())${storesLanguage?',language=?':''}${changesComments?',comments_open=?,comments_revision=comments_revision+1':''} ${where}${changesComments?' AND comments_revision=?':''}`).bind(title,content,excerpt,userId,...storesLanguage?[language]:[],...changesComments?[Number(raw.commentsOpen)]:[],id,raw.revision,userId,digest,...changesComments?[raw.commentsRevision]:[]));}
+  else if(action==='delete'){statements.push(db.prepare(`DELETE FROM news_articles ${where}`).bind(id,raw.revision,userId,digest));}
+  else if(action==='close-poll'||action==='reopen-poll'){statements.push(db.prepare(`UPDATE news_articles SET updated_at=max(updated_at,unixepoch()),updated_by_user_id=? ${where}`).bind(userId,id,raw.revision,userId,digest));}
+  else {statements.push(db.prepare(`UPDATE news_articles SET publication_status=?,published_at=${action==='publish'?'coalesce(published_at,unixepoch())':'published_at'},updated_at=max(updated_at,unixepoch()),updated_by_user_id=? ${where}`).bind(action==='publish'?'published':'archived',userId,id,raw.revision,userId,digest));}
  }
  statements.push(assertChange(db));
  if(action==='create'&&draft){

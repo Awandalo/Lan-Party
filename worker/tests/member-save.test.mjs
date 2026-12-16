@@ -12,12 +12,12 @@ test('one Save commits roles first and gives accurate partial delivery feedback'
  assert.equal(r.roleSaved,true);assert.equal(r.accountSaved,false);assert.equal(r.uncertain,true);assert.match(r.message,/Role change saved/);assert.match(r.message,/cancelled/);
 });
 test('role failure and changed actor/route stop subsequent writes',async()=>{
- for(const status of [409,200]){const calls=[];let current=true;const r=await saveMemberChanges(async(path)=>{calls.push(path);if(status===200)current=false;return Response.json({revision:8},{status});},'csrf','member',[role],command,()=>current);assert.equal(calls.length,1);assert.equal(r.accountSaved,false);}
+ for(const status of [409,200]){const calls=[];let current=true;const r=await saveMemberChanges(async(path)=>{calls.push(path);if(status===200){current=false;}return Response.json({revision:8},{status});},'csrf','member',[role],command,()=>current);assert.equal(calls.length,1);assert.equal(r.accountSaved,false);}
  let calls=0;await saveMemberChanges(async()=>{calls++;return Response.json({});},'csrf','member',[role],command,()=>false);assert.equal(calls,0);
 });
 test('network uncertainty never automatically retries; completion differs from invitation acceptance',async()=>{
  let calls=0;const r=await saveMemberChanges(async()=>{calls++;throw Error('fictional lost response');},'csrf','member',[],command,()=>true);assert.equal(calls,1);assert.equal(r.uncertain,true);assert.match(r.message,/unknown/);
- for(const outcome of ['accepted','completed','cancelled','disabled','pending']){const x=await saveMemberChanges(async()=>Response.json({outcome}),'csrf','member',[],command,()=>true);assert.equal(x.accountSaved,outcome!=='pending');if(outcome==='accepted')assert.match(x.message,/remains disabled/);if(outcome==='completed')assert.match(x.message,/is active/);}
+ for(const outcome of ['accepted','completed','cancelled','disabled','pending']){const x=await saveMemberChanges(async()=>Response.json({outcome}),'csrf','member',[],command,()=>true);assert.equal(x.accountSaved,outcome!=='pending');if(outcome==='accepted'){assert.match(x.message,/remains disabled/);}if(outcome==='completed'){assert.match(x.message,/is active/);}}
 });
 test('multiple removals and additions use fresh revisions and then disable once',async()=>{
  const roles=[{...role,roleId:'new',operationId:'new-operation',action:'assign'},{...role,roleId:'old-a',operationId:'old-a-operation'},{...role,roleId:'old-b',operationId:'old-b-operation'}],requests=[];

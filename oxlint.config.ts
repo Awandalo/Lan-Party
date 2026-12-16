@@ -15,7 +15,6 @@ export default defineConfig({
     // Frontend
     defer(['src/**'], [
       '@nkzw/no-instanceof',
-      'curly',
       'quality/no-conditional-empty-object-spread',
       'quality/no-unknown-returns',
       'quality/no-unsafe-dictionary-type',
@@ -78,7 +77,6 @@ export default defineConfig({
     // Worker
     defer(['worker/**'], [
       '@nkzw/no-instanceof',
-      'curly',
       'no-control-regex',
       'no-useless-assignment',
       'quality/no-conditional-empty-object-spread',
@@ -138,7 +136,6 @@ export default defineConfig({
       '@nkzw/no-instanceof',
     ]),
     defer(['worker/tests/**'], [
-      'curly',
       'no-promise-executor-return',
       'no-unused-vars',
       'prefer-const',
@@ -193,7 +190,6 @@ export default defineConfig({
     ]),
     // Tooling
     defer(['scripts/**', '.github/scripts/**', '.github/tests/**', 'vite.config.ts', 'oxlint.config.ts'], [
-      'curly',
       'typescript/no-floating-promises',
     ]),
     defer(['.github/scripts/resend-dns.mjs', 'scripts/ci-plan.mjs', 'scripts/github-issue-monitor.mjs', 'scripts/preview-layout.mjs'], [

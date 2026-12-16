@@ -34,7 +34,7 @@ export async function pageShell(request: Request, env: SiteEnvironment) {
 
 export function pageResponse(request: Request, response: Response, indexable: boolean) {
   const headers = new Headers(response.headers);
-  if (!indexable || !response.ok) headers.set('X-Robots-Tag', 'noindex');
+  if (!indexable || !response.ok) {headers.set('X-Robots-Tag', 'noindex');}
   return new Response(request.method === 'HEAD' ? null : response.body, {
     status: response.status, statusText: response.statusText, headers,
   });
@@ -44,13 +44,13 @@ async function sitemap(request: Request, env: SiteEnvironment) {
   const paths = [...publicPages.keys()];
   const authEnabled = authRouteEnabled(request, env, env.AUTH_SESSION_MODE);
   if (authEnabled && eventEnvironmentEnabled(request, env)) {
-    if (!await eventsReady(env.DB)) throw new Error('Events unavailable');
+    if (!await eventsReady(env.DB)) {throw new Error('Events unavailable');}
     const events = await env.DB.prepare(`SELECT e.id FROM events e JOIN event_management m ON m.event_id=e.id
       WHERE e.publication_status='published' AND m.is_listed=1 ORDER BY e.id LIMIT 24998`).all<{id: string}>();
     paths.push(...events.results.filter(({id}) => UUID.test(id)).map(({id}) => '/events/' + id));
   }
   if (authEnabled) {
-    if (!await newsReady(env.DB)) throw new Error('News unavailable');
+    if (!await newsReady(env.DB)) {throw new Error('News unavailable');}
     const news = await env.DB.prepare(`SELECT slug FROM news_articles WHERE publication_status='published'
       ORDER BY slug LIMIT 24998`).all<{slug: string}>();
     paths.push(...news.results.filter(({slug}) => slug.length <= 120 && articleSlug.test(slug))
@@ -66,9 +66,9 @@ export async function sitePage(request: Request, env: SiteEnvironment): Promise<
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const prod = hostedProd(request, env);
   const read = request.method === 'GET' || request.method === 'HEAD';
-  if (!read) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
-  if (path === '/index.html') return pageResponse(request,
-    new Response(null, { status: 308, headers: { Location: '/' + url.search } }), prod);
+  if (!read) {return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });}
+  if (path === '/index.html') {return pageResponse(request,
+    new Response(null, { status: 308, headers: { Location: '/' + url.search } }), prod);}
   if (path === '/robots.txt') {
     // Allow crawlers to read the noindex headers on non-production HTML.
     return pageResponse(request, new Response('User-agent: *\nAllow: /\n'
@@ -77,7 +77,7 @@ export async function sitePage(request: Request, env: SiteEnvironment): Promise<
     }), prod);
   }
   if (path === '/sitemap.xml') {
-    if (!prod) return pageResponse(request, new Response(null, { status: 404 }), false);
+    if (!prod) {return pageResponse(request, new Response(null, { status: 404 }), false);}
     try {
       return pageResponse(request, new Response(await sitemap(request, env), {
         headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' },
@@ -89,18 +89,18 @@ export async function sitePage(request: Request, env: SiteEnvironment): Promise<
     }
   }
   // Missing static assets keep their native 404 and never receive an HTML shell.
-  if (/\.[^/]+$/.test(path) || /^\/(?:assets|images)(?:\/|$)/.test(path)) return env.ASSETS.fetch(request);
+  if (/\.[^/]+$/.test(path) || /^\/(?:assets|images)(?:\/|$)/.test(path)) {return env.ASSETS.fetch(request);}
   const publicPage = publicPages.get(path);
   const privatePage = privatePages.has(path) || /^\/manage\/users\/[^/]+$/.test(path)
     || /^\/(?:account|manage)\/feedback(?:\/.*)?$/.test(path)
     || path === '/preview/registration' && (env.AUTH_ENVIRONMENT === 'dev' || loopback(url))
     || path === '/local-mail' && loopback(url);
   const shell = await pageShell(request, env);
-  if (!shell.ok) return pageResponse(request, shell, false);
+  if (!shell.ok) {return pageResponse(request, shell, false);}
   if (publicPage) {
     const canonical = new URL(path, url.origin).href;
     return pageResponse(request, rewritePreview(shell, previewTags({ ...publicPage, canonical })), prod);
   }
-  if (privatePage) return pageResponse(request, shell, false);
+  if (privatePage) {return pageResponse(request, shell, false);}
   return pageResponse(request, new Response(shell.body, { status: 404, headers: shell.headers }), false);
 }

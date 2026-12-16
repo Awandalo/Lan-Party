@@ -28,7 +28,7 @@ export async function createOrganizationAccount(db: D1Database, adminSessionToke
    AND a.updated_at<=? AND a.auth_version=s.auth_version AND ${administratorPredicate('a')}
    AND ${mfaSessionCondition.replaceAll('u.','a.')}`:legacyAdministrator;
   const actor = await db.prepare(administrator).bind(digest, now, now, now).first<{ id: string }>();
-  if (!actor) throw new Error('Organization provisioning denied');
+  if (!actor) {throw new Error('Organization provisioning denied');}
   const profile = validateRegistration(input), userId = newAccountId();
   const passwordHash = await hashPassword(profile.password, pepper);
   const result = await db.batch([

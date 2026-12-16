@@ -9,7 +9,7 @@ import type { AccountIdentity } from '../auth/contracts';
 interface Env { DB: D1Database }
 const now = 1791849600;
 const pepper = '07'.repeat(32); // Synthetic fixture, not deployment configuration.
-function check(value: unknown, message: string): asserts value { if (!value) throw new Error(message); }
+function check(value: unknown, message: string): asserts value { if (!value) {throw new Error(message);} }
 async function rejects(action: () => Promise<unknown>) {
   let failed = false; try { await action(); } catch { failed = true; }
   check(failed, 'Operation must reject');
@@ -131,7 +131,7 @@ const cases: Record<string, (db: D1Database) => Promise<void>> = {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const run = cases[new URL(request.url).pathname.slice(1)];
-    if (!run) return new Response(null, { status: 404 });
+    if (!run) {return new Response(null, { status: 404 });}
     try { await run(env.DB); return Response.json({ passed: true }); }
     catch (error) { return Response.json({ failure: error instanceof Error ? error.message : 'Local test failed' }, { status: 500 }); }
   },

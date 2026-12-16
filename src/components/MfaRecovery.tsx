@@ -17,19 +17,19 @@ export default function MfaRecovery(){
  function clearSecrets(){setSetup(null);setQr('');setCodes([]);setCopied(false);}
  async function refresh(signal?:AbortSignal):Promise<Status>{
   const r=await fetch('/api/auth/mfa/recovery/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:signal??AbortSignal.timeout(15000)});
-  if(!r.ok)throw Error();const value=await r.json();
+  if(!r.ok){throw Error();}const value=await r.json();
   if(!['initial','pending','committed','acknowledged'].includes(value.phase)||!Number.isSafeInteger(value.expiresAt)||value.expiresAt<=Date.now()/1000
-   ||!/^[a-f0-9]{64}$/.test(value.csrfToken)||typeof value.password!=='boolean'||typeof value.primaryRequired!=='boolean')throw Error();
-  if(mounted.current)setStatus(value);return value;
+   ||!/^[a-f0-9]{64}$/.test(value.csrfToken)||typeof value.password!=='boolean'||typeof value.primaryRequired!=='boolean'){throw Error();}
+  if(mounted.current){setStatus(value);}return value;
  }
  useEffect(()=>{mounted.current=true;const controller=new AbortController();void refresh(controller.signal).catch(()=>{
-  if(mounted.current&&!controller.signal.aborted)setFeedback('Recovery is unavailable or expired. If replacement completed, log in with your new authenticator and regenerate recovery codes in Account Security. Otherwise use an existing valid method or contact an administrator.');
+  if(mounted.current&&!controller.signal.aborted){setFeedback('Recovery is unavailable or expired. If replacement completed, log in with your new authenticator and regenerate recovery codes in Account Security. Otherwise use an existing valid method or contact an administrator.');}
  });return()=>{mounted.current=false;controller.abort();};},[]);
- useEffect(()=>{if(!status)return;const timer=setTimeout(()=>{setStatus(null);setUncertain(false);clearSecrets();
+ useEffect(()=>{if(!status){return;}const timer=setTimeout(()=>{setStatus(null);setUncertain(false);clearSecrets();
   setFeedback('This fixed recovery window expired. If replacement completed, log in with your new authenticator and regenerate recovery codes in Account Security. No spent code becomes reusable.');},Math.max(0,status.expiresAt*1000-Date.now()));return()=>clearTimeout(timer);},[status]);
- useEffect(()=>{if(busy)return;requestAnimationFrame(()=>{
+ useEffect(()=>{if(busy){return;}requestAnimationFrame(()=>{
   const id=status?.primaryRequired?'recovery-password':codes.length?'recovery-saved':setup?'replacement-totp':'';
-  if(id)document.getElementById(id)?.focus();else panel.current?.focus();
+  if(id){document.getElementById(id)?.focus();}else {panel.current?.focus();}
  });},[busy,status?.phase,status?.primaryRequired,setup,codes.length,uncertain]);
  async function post(action:string,input:object,current:Status){
   return fetch('/api/auth/mfa/recovery/'+action,{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000),
@@ -38,29 +38,29 @@ export default function MfaRecovery(){
  async function showSetup(current:Status){
   // A confirmed primary response may continue to this read-only setup request;
   // replacement/reveal/acknowledgment are always separate explicit user actions.
-  const response=await post('setup',{},current);if(!response.ok)throw Error();const body=await response.json(),uri=new URL(body.uri);
+  const response=await post('setup',{},current);if(!response.ok){throw Error();}const body=await response.json(),uri=new URL(body.uri);
   if(typeof body.secret!=='string'||!/^[A-Z2-7]{32}$/.test(body.secret)||uri.protocol!=='otpauth:'||uri.hostname!=='totp'||uri.username||uri.password||uri.port||uri.hash
    ||uri.searchParams.get('secret')!==body.secret||uri.searchParams.get('issuer')!=='LAN Party'||uri.searchParams.get('algorithm')!=='SHA1'
    ||uri.searchParams.get('digits')!=='6'||uri.searchParams.get('period')!=='30'||[...uri.searchParams.keys()].sort().join(',')!=='algorithm,digits,issuer,period,secret'
-   ||body.expiresAt!==current.expiresAt)throw Error();
+   ||body.expiresAt!==current.expiresAt){throw Error();}
   const image=await QRCode.toDataURL(body.uri,{margin:2,width:240});if(mounted.current){setSetup({secret:body.secret,uri:body.uri});setQr(image);}
  }
  async function checkStatus(){
-  if(lock.current)return;lock.current=true;setBusy(true);clearSecrets();
+  if(lock.current){return;}lock.current=true;setBusy(true);clearSecrets();
   try{await refresh();if(mounted.current){setUncertain(false);setFeedback('Server state checked. Continue with the indicated step; no operation was retried.');}}
   catch{if(mounted.current){setStatus(null);setUncertain(false);setFeedback('Recovery is unavailable or expired. If replacement completed, log in with your new authenticator and regenerate recovery codes in Account Security.');}}
-  finally{lock.current=false;if(mounted.current)setBusy(false);}
+  finally{lock.current=false;if(mounted.current){setBusy(false);}}
  }
  function validCodes(value:unknown):value is string[]{return Array.isArray(value)&&value.length===10
   &&value.every(c=>typeof c==='string'&&/^[A-Z2-7]{26}$/.test(c.replaceAll('-','')))
   &&new Set(value.map(c=>c.replaceAll('-',''))).size===10;}
  async function run(action:string,input:object={}){
-  if(lock.current||!status||uncertain)return;lock.current=true;setBusy(true);setFeedback('');
+  if(lock.current||!status||uncertain){return;}lock.current=true;setBusy(true);setFeedback('');
   try{
    if(action==='setup'){await showSetup(status);return;}
-   const r=await post(action,input,status),body=await r.json();if(!mounted.current)return;
+   const r=await post(action,input,status),body=await r.json();if(!mounted.current){return;}
    if(!r.ok){
-    if(r.status===403&&body.siteKey)setSiteKey(body.siteKey);
+    if(r.status===403&&body.siteKey){setSiteKey(body.siteKey);}
     if(r.status===428&&body.code==='reauth_required'){setStatus({...status,primaryRequired:true});setFeedback('Confirm your password to continue this same recovery. The fixed deadline does not change.');return;}
     if(body.code==='recovery_unavailable'){setStatus(null);clearSecrets();setFeedback('Recovery is unavailable or expired. If your new authenticator is active, log in with it and regenerate codes in Account Security.');return;}
     if(r.status>=500){setUncertain(true);clearSecrets();setFeedback('The result could not be confirmed. Check server status before continuing; no automatic retry was made.');return;}
@@ -68,30 +68,30 @@ export default function MfaRecovery(){
      body.error??'Recovery unavailable.');return;
    }
    if(action==='reveal'){
-    if(!validCodes(body.codes)||body.expiresAt!==status.expiresAt)throw Error();
+    if(!validCodes(body.codes)||body.expiresAt!==status.expiresAt){throw Error();}
     setCodes(body.codes);setCopied(false);setFeedback('Save all ten codes privately, then finish.');
     // Do not discard a successful secret-bearing response because an unrelated
     // follow-up status read fails. Existing fixed-deadline cleanup still applies.
     return;
    }
    if(action==='commit'){
-    if(!Number.isSafeInteger(body.displayExpiresAt)||body.displayExpiresAt<=Date.now()/1000||body.displayExpiresAt>Date.now()/1000+301)throw Error();
-    if(!validCodes(body.codes))throw Error();
+    if(!Number.isSafeInteger(body.displayExpiresAt)||body.displayExpiresAt<=Date.now()/1000||body.displayExpiresAt>Date.now()/1000+301){throw Error();}
+    if(!validCodes(body.codes)){throw Error();}
     clearSecrets();setStatus({...status,phase:'committed',expiresAt:body.displayExpiresAt,primaryRequired:false});setCodes(body.codes);
     setFeedback('Your replacement authenticator is active. Save these ten recovery codes privately, then finish.');return;
    }
    if(action==='ack'||action==='cancel'){clearSecrets();setStatus(null);setOutcome(action==='ack'?'complete':'closed');setFeedback(body.message);return;}
    const latest=await refresh();
-   if((action==='primary'||action==='start')&&latest.phase==='pending'&&!latest.primaryRequired)await showSetup(latest);
-   if(action==='primary')setFeedback(latest.phase==='pending'?'Identity confirmed. Scan your replacement authenticator below.':'Identity confirmed. Continue to display the same recovery codes.');
+   if((action==='primary'||action==='start')&&latest.phase==='pending'&&!latest.primaryRequired){await showSetup(latest);}
+   if(action==='primary'){setFeedback(latest.phase==='pending'?'Identity confirmed. Scan your replacement authenticator below.':'Identity confirmed. Continue to display the same recovery codes.');}
   }catch{if(mounted.current){clearSecrets();setUncertain(true);setFeedback('The result is uncertain. Check recovery status before continuing. No automatic replacement or reveal retry was made.');}}
   finally{lock.current=false;if(mounted.current){setBusy(false);setProof(null);setAttempt(n=>n+1);}}
  }
  function submit(event:FormEvent<HTMLFormElement>,action:string,field='code'){
-  event.preventDefault();if(lock.current)return;const form=event.currentTarget,data=new FormData(form);
+  event.preventDefault();if(lock.current){return;}const form=event.currentTarget,data=new FormData(form);
   const value=String(data.get(field)??''),confirmed=data.get('confirmed')==='on';form.reset();void run(action,{[field]:value,confirmed});
  }
- async function copy(){try{await navigator.clipboard.writeText(codes.join('\n'));if(mounted.current)setCopied(true);}catch{if(mounted.current)setFeedback('Clipboard unavailable. Select and copy the codes manually.');}}
+ async function copy(){try{await navigator.clipboard.writeText(codes.join('\n'));if(mounted.current){setCopied(true);}}catch{if(mounted.current){setFeedback('Clipboard unavailable. Select and copy the codes manually.');}}}
  const active=status&&['pending','committed'].includes(status.phase);
  const stage=outcome==='complete'||status?.phase==='acknowledged'?'Recovery complete':outcome==='closed'?'Recovery closed':uncertain?'Check server state':!status?(feedback?'Recovery unavailable':'Loading recovery…'):status.phase==='initial'?'Confirm recovery code':status.primaryRequired?'Confirm identity':status.phase==='pending'?'Set up replacement':codes.length?'Save recovery codes':'Show recovery codes';
  return <section className="mfa-recovery" aria-labelledby="mfa-recovery-heading"><h1 id="mfa-recovery-heading">Replace a lost authenticator</h1>

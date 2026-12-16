@@ -156,8 +156,8 @@ test('all documented statuses and visibility values are accepted; others are rej
   for (const publication_status of ['draft', 'published', 'archived', 'cancelled']) {
     await insert('events', event({ publication_status, location_id: venue.id }));
   }
-  for (const registration_status of ['closed', 'open']) await insert('events', event({ registration_status }));
-  for (const location_visibility of ['public', 'authenticated']) await insert('events', event({ location_visibility }));
+  for (const registration_status of ['closed', 'open']) {await insert('events', event({ registration_status }));}
+  for (const location_visibility of ['public', 'authenticated']) {await insert('events', event({ location_visibility }));}
   for (const column of ['publication_status', 'registration_status', 'location_visibility']) {
     await rejects('events', event({ [column]: 'invalid' }), /CHECK constraint failed/);
   }

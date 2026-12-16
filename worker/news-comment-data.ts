@@ -40,9 +40,9 @@ export async function readCommentPage(db: D1Database, articleId: string, viewer:
     ORDER BY c.created_at DESC,c.id DESC LIMIT ?`).bind(userId, userId, digest, userId, digest, userId, digest,
       ...(cursor ? [cursor.time,cursor.id] : []), articleId, PAGE_SIZE + 1).all<ThreadRow>();
   const first = results[0];
-  if (!first) return null;
+  if (!first) {return null;}
   const comments = results.slice(0, PAGE_SIZE).flatMap(row => {
-    if (!row.id) return [];
+    if (!row.id) {return [];}
     const parts: StoredCommentPart[] = row.body ? JSON.parse(row.body) : [];
     return [{ id: row.id, author: row.author, own: !!row.own, state: row.state,
       parts: parts.map(part => 'text' in part ? { text: part.text } : { note: part.note }),
@@ -61,7 +61,7 @@ export function commentAudit(db: D1Database, articleId: string, commentId: strin
 }
 
 export async function purgeNewsComments(db: D1Database) {
-  if (!await commentsReady(db)) return;
+  if (!await commentsReady(db)) {return;}
   for (let batch = 0; batch < 10; batch++) {
     const result = await db.batch([
       db.prepare(`UPDATE news_comments SET body=NULL,recovery_until=NULL WHERE id IN (
@@ -69,6 +69,6 @@ export async function purgeNewsComments(db: D1Database) {
       db.prepare(`DELETE FROM news_comment_moderation WHERE id IN (
         SELECT id FROM news_comment_moderation WHERE occurred_at<=unixepoch()-${AUDIT_SECONDS} ORDER BY occurred_at LIMIT 500)`),
     ]);
-    if (result.every(item => item.meta.changes < 500)) return;
+    if (result.every(item => item.meta.changes < 500)) {return;}
   }
 }

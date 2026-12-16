@@ -25,11 +25,11 @@ export default function EventEditor({row,duplicate,templates,pending,message,onS
  function changeStart(value:EventDateInput){
   setStart(value);
   if(creating&&!endDateEdited.current&&value.date!==start.date){
-   const date=suggestedEventEndDate(value.date);if(date)setEnd(current=>({...current,date}));
+   const date=suggestedEventEndDate(value.date);if(date){setEnd(current=>({...current,date}));}
   }
  }
  function changeEnd(value:EventDateInput){
-  if(value.date!==end.date)endDateEdited.current=!!value.date;
+  if(value.date!==end.date){endDateEdited.current=!!value.date;}
   setEnd(value);
  }
  const [locationId,setLocationId]=useState(''),[maxGuests,setMaxGuests]=useState(String(row?.maxGuests||1)),[minimum,setMinimum]=useState(String(row?.minimumParticipants||1)),[validation,setValidation]=useState('');
@@ -39,23 +39,23 @@ export default function EventEditor({row,duplicate,templates,pending,message,onS
  let rental=copiedRental??0;try{rental=eventRentalCents(rentalText);}catch{/* Explain invalid amounts before advancing. */}
  function times(){let starts:number,ends:number;try{starts=resolveEventInput(start,originalStart);}catch(e){throw Error('Start: '+(e as Error).message);}try{ends=resolveEventInput(end,originalEnd);}catch(e){throw Error('End: '+(e as Error).message);}return {starts,ends};}
  let starts:number|null=null,ends:number|null=null;try{({starts,ends}=times());}catch{/* Show field errors before advancing. */}
- let dates:string[]=[];try{if(starts!==null&&ends!==null)dates=eventDates(starts,ends);}catch{/* Explain invalid ranges before advancing. */}
- useEffect(()=>{const trigger=document.activeElement;dialog.current?.showModal();return()=>{if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus();};},[]);
+ let dates:string[]=[];try{if(starts!==null&&ends!==null){dates=eventDates(starts,ends);}}catch{/* Explain invalid ranges before advancing. */}
+ useEffect(()=>{const trigger=document.activeElement;dialog.current?.showModal();return()=>{if(trigger instanceof HTMLElement&&trigger.isConnected){trigger.focus();}};},[]);
  useEffect(()=>{stepHeading.current?.focus();},[step]);
  function payload(){
-  if(!title.trim())throw Error('Enter an event name.');
+  if(!title.trim()){throw Error('Enter an event name.');}
   const {starts,ends}=times();
   const selected=eventDates(starts,ends);
-  if(row&&!duplicate&&row.registrationHistory&&JSON.stringify(selected)!==JSON.stringify(row.days.map(d=>d.date)))throw Error('Attendance dates are locked because this event has registration history.');
-  if(!row&&(!template||!locationComplete(template)))throw Error('Choose a completed Location with an address and positive capacity.');
-  const limit=Number(maxGuests),minimumParticipants=Number(minimum);if(!Number.isInteger(limit)||limit<1||limit>20)throw Error('Use a guest limit between 1 and 20.');
-  if(!Number.isInteger(minimumParticipants)||minimumParticipants<1||minimumParticipants>100000)throw Error('Use a minimum participant headcount between 1 and 100,000.');
+  if(row&&!duplicate&&row.registrationHistory&&JSON.stringify(selected)!==JSON.stringify(row.days.map(d=>d.date))){throw Error('Attendance dates are locked because this event has registration history.');}
+  if(!row&&(!template||!locationComplete(template))){throw Error('Choose a completed Location with an address and positive capacity.');}
+  const limit=Number(maxGuests),minimumParticipants=Number(minimum);if(!Number.isInteger(limit)||limit<1||limit>20){throw Error('Use a guest limit between 1 and 20.');}
+  if(!Number.isInteger(minimumParticipants)||minimumParticipants<1||minimumParticipants>100000){throw Error('Use a minimum participant headcount between 1 and 100,000.');}
   return {action:duplicate?'duplicate':row?'update':'create',...(row?duplicate?{sourceId:row.id,sourceRevision:row.revision}:{id:row.id,revision:row.revision}:{locationId,locationRevision:template!.revision}),title,rentalCents:eventRentalCents(rentalText),description:validateEventDocument(description),startsAt:starts,endsAt:ends,minimumParticipants,maxGuests:limit,...achievementsAvailable?{achievementsEnabled}:{}};
  }
- async function submit(e:React.SubmitEvent){e.preventDefault();if(!form.current?.reportValidity())return;try{const body=payload();setValidation('');if(step<3){setStep(n=>n+1);return;}await onSave(body);}catch(error){setValidation((error as Error).message);}}
+ async function submit(e:React.SubmitEvent){e.preventDefault();if(!form.current?.reportValidity()){return;}try{const body=payload();setValidation('');if(step<3){setStep(n=>n+1);return;}await onSave(body);}catch(error){setValidation((error as Error).message);}}
  const venuePreview=snapshot&&<section className="event-snapshot" aria-label="Copied venue preview"><h4>{snapshot.name}</h4><p>{[snapshot.addressLine,snapshot.postalCode,snapshot.city,snapshot.countryCode].filter(Boolean).join(', ')}</p><p>{capacity??'Not set'} places each day · Venue rental {euro(rental??0)}</p>{snapshot.instructions&&<p className="event-instructions">{snapshot.instructions}</p>}<p>{snapshot.directionsUrl||'Directions use the copied venue address.'}</p></section>;
  const steps=['Event details','Attendance & guests','Pricing','Review & '+(creating?'Create':'Save')];
- return <dialog ref={dialog} className="event-dialog role-wizard" aria-labelledby={heading} onCancel={e=>{if(pending)e.preventDefault();}} onClose={onCancel}>
+ return <dialog ref={dialog} className="event-dialog role-wizard" aria-labelledby={heading} onCancel={e=>{if(pending){e.preventDefault();}}} onClose={onCancel}>
   <div className="wizard-heading"><h2 id={heading}>{duplicate?'Duplicate event':creating?'Create Draft':row?.status==='published'?'Edit event':'Edit Draft'}</h2><button type="button" disabled={pending} className="text-action" aria-label="Close event editor" onClick={onCancel}>✕</button></div>
   <ol className="wizard-steps" aria-label="Event progress">{steps.map((label,i)=><li key={label} aria-current={step===i?'step':undefined}><span>{i+1}</span>{label}</li>)}</ol>
   <form ref={form} onSubmit={e=>void submit(e)}><fieldset disabled={pending}><legend className="visually-hidden">Event details</legend><div className="event-editor-content"><h3 ref={stepHeading} tabIndex={-1}>{steps[step]}</h3>

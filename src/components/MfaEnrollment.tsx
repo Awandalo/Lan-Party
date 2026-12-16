@@ -25,55 +25,55 @@ export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=f
   const [unfinished,setUnfinished]=useState(false);
   async function status(){
     const response=await fetch('/api/auth/mfa/status',{headers:{'X-LAN-Request':'1'},credentials:'same-origin',redirect:'error'});
-    if(!response.ok)throw Error();const value=await response.json();if(typeof value.enabled!=='boolean'||typeof value.enrollmentAvailable!=='boolean'||(value.pendingEnrollment&&(!Number.isSafeInteger(value.pendingEnrollment.expiresAt)||value.pendingEnrollment.expiresAt<=Date.now()/1000)))throw Error();if(!mounted.current)return;
+    if(!response.ok){throw Error();}const value=await response.json();if(typeof value.enabled!=='boolean'||typeof value.enrollmentAvailable!=='boolean'||(value.pendingEnrollment&&(!Number.isSafeInteger(value.pendingEnrollment.expiresAt)||value.pendingEnrollment.expiresAt<=Date.now()/1000))){throw Error();}if(!mounted.current){return;}
     setStatusReady(true);setEnabled(value.enabled===true);setUnfinished(!!value.pendingEnrollment);setUncertainStart(false);
   }
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
-  useEffect(()=>{if(fixture)return;setStatusReady(false);void status().catch(()=>{if(mounted.current)setFeedback('');});},[csrf,fixture]);
+  useEffect(()=>{if(fixture){return;}setStatusReady(false);void status().catch(()=>{if(mounted.current){setFeedback('');}});},[csrf,fixture]);
   useEffect(()=>{
-    if(open||pending.current)return;
-    if(enrollment)void request('cancel',{token:enrollment.token}).catch(()=>{});
+    if(open||pending.current){return;}
+    if(enrollment){void request('cancel',{token:enrollment.token}).catch(()=>{});}
     setEnrollment(null);setCodes(null);setSaved(false);setCopied(false);setFeedback('');
     // Switching actions clears unsaved secrets and cancels this setup only.
   },[open]);
   useEffect(()=>{
-    if(!enrollment)return;
+    if(!enrollment){return;}
     const timer=setTimeout(()=>{setEnrollment(null);setCodes(null);setSaved(false);setFeedback(pending.current?'Setup expired during a request. The result is uncertain; sign in again and check your settings.':'Setup expired. MFA was not enabled. Start again.');},Math.max(0,enrollment.expiresAt*1000-Date.now()));
     return()=>clearTimeout(timer);
   },[enrollment]);
   useEffect(()=>{
-    if(!enrollment||codes||!canvas.current)return;
+    if(!enrollment||codes||!canvas.current){return;}
     void QRCode.toCanvas(canvas.current,enrollment.uri,{width:220,margin:4,errorCorrectionLevel:'M'})
       .catch(()=>setFeedback('QR rendering unavailable. Use the manual setup key instead.'));
   },[enrollment,codes]);
-  useEffect(()=>{if(noticeOpen&&!enrollment)requestAnimationFrame(()=>panel.current?.focus());},[noticeOpen,reauth,needsLogin]);
+  useEffect(()=>{if(noticeOpen&&!enrollment){requestAnimationFrame(()=>panel.current?.focus());}},[noticeOpen,reauth,needsLogin]);
   async function request(action:string,input:object){
-    if(fixture)return fixture(action,input);
+    if(fixture){return fixture(action,input);}
     const response=await fetch('/api/auth/mfa/enroll/'+action,{method:'POST',credentials:'same-origin',redirect:'error',
       headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-CSRF-Token':csrf},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
     if(!response.ok){const body=await response.json().catch(()=>null);throw new EnrollmentResponseError(response.status,body?.code);}return response.json();
   }
   async function run(action:'start'|'verify'|'cancel'|'activate',code?:string,restart=false){
-    if(pending.current||(action==='start'&&(disabled||!statusReady||(uncertainStart&&!restart))))return;pending.current=true;setBusy(true);onBusy?.(true);setFeedback('');
+    if(pending.current||(action==='start'&&(disabled||!statusReady||(uncertainStart&&!restart)))){return;}pending.current=true;setBusy(true);onBusy?.(true);setFeedback('');
     const token=enrollment?.token;
     if(action==='start'){restartIntent.current=restart;setNoticeOpen(true);setReauth(false);setNeedsLogin(false);}
     if(action==='cancel'){setEnrollment(null);setCodes(null);setSaved(false);}
     try{
       const result=await request(action,action==='start'?(restart?{restart:true,confirmed:true}:{}):{token,...(code?{code}:{}),...(action==='activate'?{acknowledgment:codes?.acknowledgment}:{})});
-      if(!mounted.current)return;
+      if(!mounted.current){return;}
       if(action==='start'){
         const value=result as Enrollment,uri=new URL(value.uri);
         if(!/^[a-f0-9]{64}$/.test(value.token)||!/^[A-Z2-7]{32}$/.test(value.secret)||uri.protocol!=='otpauth:'||uri.hostname!=='totp'
           ||uri.searchParams.get('secret')!==value.secret||uri.searchParams.get('issuer')!=='LAN Party'
           ||uri.username||uri.password||uri.port||uri.hash||uri.searchParams.get('algorithm')!=='SHA1'||uri.searchParams.get('digits')!=='6'||uri.searchParams.get('period')!=='30'
           ||[...uri.searchParams.keys()].sort().join(',')!=='algorithm,digits,issuer,period,secret'
-          ||!Number.isSafeInteger(value.expiresAt)||value.expiresAt<=Date.now()/1000||value.expiresAt>Date.now()/1000+600)throw Error();
+          ||!Number.isSafeInteger(value.expiresAt)||value.expiresAt<=Date.now()/1000||value.expiresAt>Date.now()/1000+600){throw Error();}
         setNoticeOpen(false);setUnfinished(false);setUncertainStart(false);setEnrollment(value);requestAnimationFrame(()=>panel.current?.focus());
       }else if(action==='verify'){
         const value=result as Codes;
         if(!enrollment||enrollment.expiresAt<=Date.now()/1000||!Array.isArray(value.codes)||value.codes.length!==10
           ||value.codes.some(c=>typeof c!=='string'||c.length>40||!/^[A-Z2-7]{26}$/.test(c.replaceAll('-','')))
-          ||new Set(value.codes.map(c=>c.replaceAll('-',''))).size!==10||!/^[a-f0-9]{64}$/.test(value.acknowledgment))throw Error();
+          ||new Set(value.codes.map(c=>c.replaceAll('-',''))).size!==10||!/^[a-f0-9]{64}$/.test(value.acknowledgment)){throw Error();}
         setCopied(false);setCodes(value);setEnrollment(current=>current?{...current,secret:'',uri:''}:null);setSaved(false);requestAnimationFrame(()=>panel.current?.focus());
       }else if(action==='activate'){
         setEnrollment(null);setCodes(null);setSaved(false);setEnabled(true);
@@ -91,31 +91,31 @@ export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=f
       }else if(action==='start'){
         setUncertainStart(true);setFeedback('Setup result is unconfirmed. No automatic retry was made. Check status or explicitly restart unfinished setup after confirming your identity.');
       }else if(action==='cancel'){setUncertainStart(true);setNoticeOpen(false);setFeedback('Cancellation could not be confirmed. Check status or explicitly restart unfinished setup.');}
-      else setFeedback(action==='activate'?'Activation could not be confirmed. Do not repeat it automatically. Sign in again using your authenticator or saved recovery codes if activation succeeded.':'Setup could not be confirmed. No automatic retry was made. Cancel and restart if needed.');
+      else {setFeedback(action==='activate'?'Activation could not be confirmed. Do not repeat it automatically. Sign in again using your authenticator or saved recovery codes if activation succeeded.':'Setup could not be confirmed. No automatic retry was made. Cancel and restart if needed.');}
     }}
 
-    finally{pending.current=false;onBusy?.(false);if(mounted.current)setBusy(false);}
+    finally{pending.current=false;onBusy?.(false);if(mounted.current){setBusy(false);}}
   }
   async function confirmPrimary(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();if(pending.current)return;const form=event.currentTarget,password=String(new FormData(form).get('password')??'');form.reset();pending.current=true;setBusy(true);onBusy?.(true);let confirmed=false;
+    event.preventDefault();if(pending.current){return;}const form=event.currentTarget,password=String(new FormData(form).get('password')??'');form.reset();pending.current=true;setBusy(true);onBusy?.(true);let confirmed=false;
     try{const response=await securityRequest('reauth-password',{password,...(proof?{turnstileToken:proof}:{})},csrf),body=await response.json();
-      if(!mounted.current)return;
+      if(!mounted.current){return;}
       if(response.ok){confirmed=true;setReauth(false);}
       else if(response.status===403&&body.siteKey){setSiteKey(body.siteKey);setFeedback('Complete the security check, then confirm your password again.');}
-      else setFeedback(body.error??'Identity confirmation failed. No setup was started.');
-    }catch{if(mounted.current)setFeedback('Identity confirmation could not be confirmed. No setup was retried.');}
+      else {setFeedback(body.error??'Identity confirmation failed. No setup was started.');}
+    }catch{if(mounted.current){setFeedback('Identity confirmation could not be confirmed. No setup was retried.');}}
     finally{pending.current=false;onBusy?.(false);if(mounted.current){setBusy(false);setProof(null);setAttempt(n=>n+1);}}
-    if(confirmed&&mounted.current)await run('start',undefined,restartIntent.current);
+    if(confirmed&&mounted.current){await run('start',undefined,restartIntent.current);}
   }
   function restart(){onOpen?.();restartIntent.current=true;setNoticeOpen(true);setReauth(true);setNeedsLogin(false);setFeedback('Restart cancels unfinished QR codes and staged codes only. Confirm your sign-in method to create a new setup. Active MFA is never removed.');}
-  function begin(){if(pending.current||disabled)return;onOpen?.();setFeedback('');if(unfinished||uncertainStart||!statusReady){setNoticeOpen(true);return;}void run('start');}
-  async function copyCodes(){if(!codes||pending.current)return;try{await navigator.clipboard.writeText(codes.codes.join('\n'));if(mounted.current)setCopied(true);}catch{if(mounted.current)setFeedback('Clipboard unavailable. Select and copy the codes manually.');}}
-  async function checkStatus(){if(pending.current)return;pending.current=true;setBusy(true);try{await status();setNoticeOpen(false);setFeedback('');}catch{setFeedback('Status unavailable. No setup was retried.');}finally{pending.current=false;if(mounted.current)setBusy(false);}}
+  function begin(){if(pending.current||disabled){return;}onOpen?.();setFeedback('');if(unfinished||uncertainStart||!statusReady){setNoticeOpen(true);return;}void run('start');}
+  async function copyCodes(){if(!codes||pending.current){return;}try{await navigator.clipboard.writeText(codes.codes.join('\n'));if(mounted.current){setCopied(true);}}catch{if(mounted.current){setFeedback('Clipboard unavailable. Select and copy the codes manually.');}}}
+  async function checkStatus(){if(pending.current){return;}pending.current=true;setBusy(true);try{await status();setNoticeOpen(false);setFeedback('');}catch{setFeedback('Status unavailable. No setup was retried.');}finally{pending.current=false;if(mounted.current){setBusy(false);}}}
   function dismiss(){setNoticeOpen(false);setReauth(false);setNeedsLogin(false);setFeedback('');requestAnimationFrame(()=>trigger.current?.focus());}
   function verify(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget,code=String(new FormData(form).get('code')??'');form.reset();void run('verify',code);}
   return <section className="mfa-enrollment" aria-labelledby="mfa-enrollment-heading"><h2 id="mfa-enrollment-heading">Two-factor authentication</h2>
     <dl className="connected-methods"><div><dt>Authenticator app</dt><dd className="security-method-status">{enabled?'Enabled':'Not enabled'}
-      {!enabled&&<button type="button" className="security-icon-action" ref={trigger} aria-label="Set up MFA" title="Set up MFA" aria-controls="mfa-enrollment-options" aria-expanded={open&&!!(enrollment||noticeOpen)} disabled={busy||disabled} onClick={()=>{if(onToggle&&open&&(enrollment||noticeOpen))onToggle();else begin();}}><SecurityActionIcon action="shield"/></button>}</dd></div></dl>
+      {!enabled&&<button type="button" className="security-icon-action" ref={trigger} aria-label="Set up MFA" title="Set up MFA" aria-controls="mfa-enrollment-options" aria-expanded={open&&!!(enrollment||noticeOpen)} disabled={busy||disabled} onClick={()=>{if(onToggle&&open&&(enrollment||noticeOpen)){onToggle();}else {begin();}}}><SecurityActionIcon action="shield"/></button>}</dd></div></dl>
     <SecurityDetails open={open&&!!(enrollment||noticeOpen)} title="Set up two-factor authentication" controlsId="mfa-enrollment-options" disabled={busy||disabled} onClose={onToggle} className="mfa-enrollment">{open&&(enrollment||noticeOpen)&&<div id="mfa-enrollment-options" ref={panel} className="account-confirmation mfa-enrollment-flow" tabIndex={-1} aria-busy={busy}>
     {!enabled&&<p>An authenticator adds a second sign-in check to protect your LAN Party account.</p>}
     {open&&noticeOpen&&!enrollment&&<div>

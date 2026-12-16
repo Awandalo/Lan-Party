@@ -7,7 +7,7 @@ export default function LocationEditor({row,creating,pending,message,onSave,onCa
  const [step,setStep]=useState(0),steps=['Location details','Additional information','Review & Create'];
  const [draft,setDraft]=useState({...row,capacity:row.capacity===null?'':String(row.capacity),rental:euroAmount(row.rentalCents)});
  useEffect(()=>{dialog.current?.showModal();},[]);
- useEffect(()=>{if(creating)stepHeading.current?.focus();},[creating,step]);
+ useEffect(()=>{if(creating){stepHeading.current?.focus();}},[creating,step]);
  const [validation,setValidation]=useState('');
  const stringField=(key:'name'|'addressLine'|'postalCode'|'city'|'countryCode'|'directionsUrl',label:string,max:number,required=false)=><label>{label}<input required={required} maxLength={max} value={draft[key]??''} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>;
  const directions=locationDirections(draft);
@@ -16,20 +16,20 @@ export default function LocationEditor({row,creating,pending,message,onSave,onCa
   try{return euroCents(draft.rental.trim()||'0');}catch(error){setValidation((error as Error).message);return null;}
  }
  function next(){
-  if(!form.current?.reportValidity())return;
+  if(!form.current?.reportValidity()){return;}
   if(!draft.name.trim()){setValidation('Enter a location name.');return;}
-  if(step===1&&rentalAmount()===null)return;
+  if(step===1&&rentalAmount()===null){return;}
   setValidation('');setStep(step+1);
  }
  async function submit(e:React.SubmitEvent){
   e.preventDefault();
   if(creating&&step<2){next();return;}
   if(!draft.name.trim()){setValidation('Enter a location name.');return;}
-  const rentalCents=rentalAmount();if(rentalCents===null)return;
+  const rentalCents=rentalAmount();if(rentalCents===null){return;}
   setValidation('');
   await onSave({action:creating?'create':'update',...(creating?{}:{id:row.id,revision:row.revision}),name:draft.name,addressLine:draft.addressLine??'',postalCode:draft.postalCode??'',city:draft.city??'',countryCode:(draft.countryCode??'').toUpperCase(),instructions:draft.instructions??'',directionsUrl:draft.directionsUrl??'',capacity:draft.capacity===''?null:Number(draft.capacity),rentalCents});
  }
- return <dialog className="location-dialog role-wizard" ref={dialog} aria-labelledby={heading} onCancel={e=>{if(pending)e.preventDefault();}} onClose={onCancel}>
+ return <dialog className="location-dialog role-wizard" ref={dialog} aria-labelledby={heading} onCancel={e=>{if(pending){e.preventDefault();}}} onClose={onCancel}>
  <div className="wizard-heading"><div><p className="eyebrow">A place for your next LAN</p><h2 id={heading}>{creating?'Add location':'Edit location'}</h2></div><button type="button" className="text-action" aria-label="Close location editor" disabled={pending} onClick={onCancel}>✕</button></div>
  {creating&&<ol className="wizard-steps" aria-label="Create location progress">{steps.map((label,index)=><li key={label} aria-current={step===index?'step':undefined}><span>{index+1}</span>{label}</li>)}</ol>}
  <form ref={form} onSubmit={e=>void submit(e)}><fieldset disabled={pending}><legend className="visually-hidden">Location details</legend>

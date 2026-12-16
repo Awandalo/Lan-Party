@@ -13,13 +13,13 @@ window.fetch=async(input)=>{
  const search=url.searchParams.get('search')??'';
  await new Promise(resolve=>setTimeout(resolve,search.toLowerCase()==='slow'?1200:200));
  pending--;
- if(url.pathname==='/api/auth/session' && signedOut)return Response.json({},{status:401});
- if(url.pathname==='/api/auth/session')return Response.json({account:{userId:'fictional-'+who,nickname:'Viewer '+who,memberNumber:'1'},csrfToken:(who==='A'?'a':'b').repeat(64),emailVerified:true});
- if(url.pathname==='/api/manage/capabilities')return Response.json({sections:denied?[]:['users']},{status:denied?403:200});
+ if(url.pathname==='/api/auth/session' && signedOut){return Response.json({},{status:401});}
+ if(url.pathname==='/api/auth/session'){return Response.json({account:{userId:'fictional-'+who,nickname:'Viewer '+who,memberNumber:'1'},csrfToken:(who==='A'?'a':'b').repeat(64),emailVerified:true});}
+ if(url.pathname==='/api/manage/capabilities'){return Response.json({sections:denied?[]:['users']},{status:denied?403:200});}
  if(url.pathname.startsWith('/api/manage/users')){
   memberRequests++;
-  if(denied||readDenied||mode==='manage-only')return Response.json({},{status:403});
-  if(fail)return Response.json({},{status:503});
+  if(denied||readDenied||mode==='manage-only'){return Response.json({},{status:403});}
+  if(fail){return Response.json({},{status:503});}
   const id=url.pathname.split('/')[4];
   if(id){const row=rows.find(r=>r.userId===id);return row?Response.json({member:{...row,nickname:row.nickname+' '+who,email:'fictional-'+who.toLowerCase()+'@example.test',firstName:'Fictional '+who,lastName:'Tester',prefix:null,createdAt:1790000000,verified:true,achievementTitle:{available:true,code:null},attendance:{available:true,events:[],hasMore:false}}}):Response.json({},{status:404});}
  const state=url.searchParams.get('status')??'active';
@@ -40,6 +40,6 @@ document.querySelector('#member-revoke')!.addEventListener('click',()=>{denied=t
 document.querySelector('#member-switch')!.addEventListener('click',()=>{identity=identity==='A'?'B':'A';invalidate();});
 document.querySelector('#member-expire')!.addEventListener('click',()=>{signedOut=true;invalidate();});
 document.querySelector('#member-outage')!.addEventListener('click',()=>{fail=true;invalidate();});
-setInterval(()=>{if(tracking)minRows=Math.min(minRows,document.querySelectorAll('tbody tr').length);document.querySelector('#member-counters')!.textContent=JSON.stringify({requests,memberRequests,pending,identity,denied,fail,minRows,overflow:document.documentElement.scrollWidth>innerWidth});},20);
-if(location.pathname.endsWith('.html'))history.replaceState(null,'',params.get('route')??'/manage/users');
+setInterval(()=>{if(tracking){minRows=Math.min(minRows,document.querySelectorAll('tbody tr').length);}document.querySelector('#member-counters')!.textContent=JSON.stringify({requests,memberRequests,pending,identity,denied,fail,minRows,overflow:document.documentElement.scrollWidth>innerWidth});},20);
+if(location.pathname.endsWith('.html')){history.replaceState(null,'',params.get('route')??'/manage/users');}
 createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>);

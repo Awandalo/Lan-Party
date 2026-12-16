@@ -8,7 +8,7 @@ import { hashPassword as hashWithPepper, isValidPassword, verifyPassword as veri
 import { actionTokenExpiresAt, digestToken, generateToken, isTokenUsable, isValidToken, matchesToken } from '../auth/tokens';
 
 function check(condition: boolean, message: string): asserts condition {
-  if (!condition) throw new Error(message);
+  if (!condition) {throw new Error(message);}
 }
 
 function throws(action: () => unknown): void {
@@ -176,7 +176,7 @@ declare const VECTOR_TOKEN_DIGEST: string;
 export default {
   async fetch(request: Request): Promise<Response> {
     const run = cases[new URL(request.url).pathname.slice(1)];
-    if (!run) return new Response('Unknown local test', { status: 404 });
+    if (!run) {return new Response('Unknown local test', { status: 404 });}
     try {
       await run();
       return Response.json({ passed: true });

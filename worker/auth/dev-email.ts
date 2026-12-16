@@ -14,7 +14,7 @@ export class DevEmailBudgetExceeded extends Error {
 }
 
 function providerLimit(value: string | undefined, maximum: number): number {
-  if (!value || !/^[1-9][0-9]*$/.test(value) || Number(value) > maximum) throw new DevEmailPolicyError();
+  if (!value || !/^[1-9][0-9]*$/.test(value) || Number(value) > maximum) {throw new DevEmailPolicyError();}
   return Number(value);
 }
 
@@ -24,11 +24,11 @@ export function assertDevEmailRecipient(env: EmailEnvironment, email: string): v
   try {
     if (env.AUTH_ENVIRONMENT !== 'dev' || env.AUTH_EMAIL_TRANSPORT !== 'resend'
       || env.AUTH_PUBLIC_ORIGIN !== origin || !env.AUTH_DEV_RECIPIENT_ALLOWLIST
-      || env.AUTH_DEV_RECIPIENT_ALLOWLIST.length > 8192) throw new DevEmailPolicyError();
+      || env.AUTH_DEV_RECIPIENT_ALLOWLIST.length > 8192) {throw new DevEmailPolicyError();}
     const entries: unknown = JSON.parse(env.AUTH_DEV_RECIPIENT_ALLOWLIST);
-    if (!Array.isArray(entries) || entries.length === 0 || entries.length > 100) throw new DevEmailPolicyError();
+    if (!Array.isArray(entries) || entries.length === 0 || entries.length > 100) {throw new DevEmailPolicyError();}
     const allowed = entries.map(entry => emailAddress(entry).toLowerCase());
-    if (!allowed.includes(emailAddress(email).toLowerCase())) throw new DevEmailPolicyError();
+    if (!allowed.includes(emailAddress(email).toLowerCase())) {throw new DevEmailPolicyError();}
   } catch { throw new DevEmailPolicyError(); }
 }
 
@@ -42,7 +42,7 @@ export async function reserveDevEmailAttempt(db: D1Database, now: number,
   const day = Math.floor(now / 86400) * 86400;
   const date = new Date(now * 1000);
   const month = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000;
-  if (!Number.isSafeInteger(month)) throw new DevEmailPolicyError();
+  if (!Number.isSafeInteger(month)) {throw new DevEmailPolicyError();}
   // One SQLite statement serializes admission across isolates/actions. The
   // monthly sum examines at most 31 day rows; no raw recipient is persisted.
   // There is no refund/reset/delete API. Failed or uncertain sends retain their slot.
@@ -54,7 +54,7 @@ export async function reserveDevEmailAttempt(db: D1Database, now: number,
     RETURNING attempts`)
     .bind(day, month, day, monthlyProviderLimit, defaultDailyAttempts, day, dailyProviderLimit,
       month, day, monthlyProviderLimit).first();
-  if (!reserved) throw new DevEmailBudgetExceeded();
+  if (!reserved) {throw new DevEmailBudgetExceeded();}
 }
 
 // Hosted routes select only this wrapper, after the DEV hostname/mode guards.
@@ -65,7 +65,7 @@ export class DevResendEmailTransport implements EmailTransport {
   constructor(private readonly db: D1Database, private readonly env: EmailEnvironment,
     sendRequest: typeof fetch = fetch, private readonly now = () => Math.floor(Date.now() / 1000)) {
     if (env.AUTH_ENVIRONMENT !== 'dev' || env.AUTH_EMAIL_TRANSPORT !== 'resend'
-      || env.AUTH_PUBLIC_ORIGIN !== origin || !env.RESEND_API_KEY) throw new DevEmailPolicyError();
+      || env.AUTH_PUBLIC_ORIGIN !== origin || !env.RESEND_API_KEY) {throw new DevEmailPolicyError();}
     // Explicit operator-verified allocations; no assumption that advertised
     // limits equal available quota on a shared provider account.
     this.dailyProviderLimit = providerLimit(env.AUTH_EMAIL_PROVIDER_DAILY_LIMIT, 100);
