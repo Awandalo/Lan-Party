@@ -35,7 +35,6 @@ export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=f
     if(enrollment)void request('cancel',{token:enrollment.token}).catch(()=>{});
     setEnrollment(null);setCodes(null);setSaved(false);setCopied(false);setFeedback('');
     // Switching actions clears unsaved secrets and cancels this setup only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   },[open]);
   useEffect(()=>{
     if(!enrollment)return;

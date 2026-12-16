@@ -47,6 +47,7 @@ these commands; no system-wide execution-policy change is needed.
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Run Vite with live updates |
+| `npm run lint` | Run the [Cloudflare Oxlint baseline](docs/oxlint-baseline.md) with Node.js 22.18+ on the 22.x line, or Node.js 24+ |
 | `npm run typecheck` | Validate frontend, Vite configuration, and Worker with strict TypeScript |
 | `npm run build` | Run type checking, then create the production frontend in `dist/` |
 | `npm run preview` | Serve the built frontend locally for verification |

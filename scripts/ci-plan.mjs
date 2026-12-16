@@ -91,12 +91,12 @@ export function checkDocuments(paths, root = process.cwd()) {
 
 const expected = {
   docs: ['policy', 'docs'],
-  frontend: ['policy', 'install', 'ui', 'types', 'build'],
-  full: ['policy', 'install', 'regression', 'types', 'build'],
+  frontend: ['policy', 'install', 'lint', 'ui', 'types', 'build'],
+  full: ['policy', 'install', 'lint', 'regression', 'types', 'build'],
 };
 export function verifyCompletion(plan, outcomes) {
   if (!expected[plan.mode]) throw new Error('Missing or invalid CI plan');
-  for (const name of ['policy', 'docs', 'install', 'ui', 'regression', 'types', 'build']) {
+  for (const name of ['policy', 'docs', 'install', 'lint', 'ui', 'regression', 'types', 'build']) {
     const want = expected[plan.mode].includes(name) ? 'success' : 'skipped';
     if (outcomes[name] !== want) throw new Error('CI check did not complete as planned: ' + name);
   }
@@ -128,7 +128,7 @@ function cli(command, planPath) {
     if (!tests.length) throw new Error('No regression tests discovered');
     execFileSync(process.execPath, ['--test', ...tests], { stdio: 'inherit' });
   } else if (command === 'verify') {
-    const outcomes = Object.fromEntries(['policy', 'docs', 'install', 'ui', 'regression', 'types', 'build'].map(name => [name, process.env['RESULT_' + name.toUpperCase()]]));
+    const outcomes = Object.fromEntries(['policy', 'docs', 'install', 'lint', 'ui', 'regression', 'types', 'build'].map(name => [name, process.env['RESULT_' + name.toUpperCase()]]));
     const message = verifyCompletion(plan, outcomes);
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n### Completion\n\n' + message + '\n');
     console.log(message);

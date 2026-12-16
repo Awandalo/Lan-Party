@@ -39,7 +39,6 @@ export default function MfaRegeneration(props:Props){
   window.addEventListener('pagehide',leave);window.addEventListener('pageshow',restored);document.addEventListener('visibilitychange',resume);
   return()=>{mounted.current=false;window.removeEventListener('pagehide',leave);window.removeEventListener('pageshow',restored);document.removeEventListener('visibilitychange',resume);abandon();};
   // Receipt and codes never survive navigation, bfcache restoration, or a session change.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[props.csrf]);
  useEffect(()=>{if(!props.open&&engaged&&!pending.current)abandon();},[props.open,engaged]);
  async function run(action:string,input:object={}){
