@@ -42,7 +42,7 @@ test('feedback ownership, genuine Administrator authority, session correlation a
 test('two-way replies, independent triage, closed/reopen, immutable messages and fixed closure deadline',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),id=await create(f,u);
  const triage=async(decision,progress)=>{const d=await detail(f,a,id,true);return call(f,a,'manage/feedback/'+id+'/triage',{operationId:randomUUID(),revision:d.request.revision,decision,progress});};
- assert.equal((await triage('yes','new')).status,200);let d=await detail(f,u,id);assert.equal(d.request.decision,'yes');assert.equal(d.request.progress,'new');
+ assert.equal((await triage('yes','new')).status,200);const d=await detail(f,u,id);assert.equal(d.request.decision,'yes');assert.equal(d.request.progress,'new');
  assert.equal((await triage('no','completed')).status,200);const closed=(await detail(f,u,id)).request.closedAt;
  assert.equal((await call(f,u,'feedback/requests/'+id+'/replies',{operationId:randomUUID(),body:'No'})).status,409);
  assert.equal((await triage('maybe','closed')).status,200);assert.equal((await detail(f,u,id)).request.closedAt,closed);
@@ -68,7 +68,7 @@ test('idempotent writes, conflicting replay, bounded text, manual GitHub links, 
  for(const description of ['', 'x'.repeat(5001),'nul\0text']){assert.equal((await call(f,u,'feedback/requests',{operationId:randomUUID(),kind:'bug',title:'Fictional',description})).status,400);}
  const reply={operationId:randomUUID(),body:'Same reply'};assert.equal((await call(f,u,'feedback/requests/'+id+'/replies',reply)).status,200);assert.equal((await call(f,u,'feedback/requests/'+id+'/replies',reply)).status,200);
  assert.equal(await f.sql("SELECT count(*) n FROM feedback_events WHERE kind='reply'").first('n'),1);
- let d=await detail(f,a,id,true);assert.equal((await call(f,a,'manage/feedback/'+id+'/github-link',{operationId:randomUUID(),revision:d.request.revision,url:'https://evil.test/issues/1'})).status,400);
+ const d=await detail(f,a,id,true);assert.equal((await call(f,a,'manage/feedback/'+id+'/github-link',{operationId:randomUUID(),revision:d.request.revision,url:'https://evil.test/issues/1'})).status,400);
  assert.equal((await call(f,a,'manage/feedback/'+id+'/github-link',{operationId:randomUUID(),revision:d.request.revision,url:'https://github.com/Awandalo/Lan-Party/issues/44'})).status,200);
  assert.equal((await detail(f,u,id)).request.githubNumber,44);
  for(let i=0;i<4;i++){await create(f,u);}assert.equal((await call(f,u,'feedback/requests',{operationId:randomUUID(),kind:'feature',title:'Sixth',description:'No'})).status,429);

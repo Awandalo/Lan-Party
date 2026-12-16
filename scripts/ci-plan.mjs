@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 // Exact allowlists: a new path needs review, otherwise it receives full regression.
 const documents = new Set(['README.md', 'PROJECT.md', 'TODO.md']);
@@ -134,4 +133,4 @@ function cli(command, planPath) {
     console.log(message);
   } else {throw new Error('Unknown CI command');}
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {cli(process.argv[2], process.argv[3]);}
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {cli(process.argv[2], process.argv[3]);}

@@ -3,9 +3,11 @@ import type { AuthenticationEnvironment } from './auth/http';
 import { readInput } from './auth/registration';
 import { memberActor } from './event-registration-data';
 import { commentAudit, commentsReady, editorActor, moderatorActor, readCommentPage, RECOVERY_SECONDS } from './news-comment-data';
-import { editParts, moderationReason, newComment, redactParts, type StoredCommentPart } from './news-comment-text';
+import { editParts, moderationReason, newComment, redactParts } from './news-comment-text';
+import type { StoredCommentPart } from './news-comment-text';
 import { NewsError } from './news-data';
-import { verifiedNewsMember, type NewsMember } from './news-member';
+import { verifiedNewsMember } from './news-member';
+import type { NewsMember } from './news-member';
 import { UUID } from './role-administration';
 
 const THREAD = "SELECT 1 FROM news_articles WHERE id=? AND publication_status='published'";

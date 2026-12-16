@@ -205,7 +205,7 @@ export async function researchAction(action, number, revision, commentId = null,
   return result.value;
 }
 
-if (typeof process !== 'undefined' && process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (typeof process !== 'undefined' && process.argv[1] && import.meta.filename === resolve(process.argv[1])) {
   console.error('Use the GitHub connector and checkNow(connectorReader(snapshots)); CLI GitHub reads are disabled.');
   process.exitCode = 1;
 }

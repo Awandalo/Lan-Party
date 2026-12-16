@@ -26,7 +26,10 @@ export default function MemberRoleEditor({userId,eligible,fallback,memberLabel='
  if(!read.data){return children(<>{fallback}<small>{read.message||'Checking role membership…'}</small></>,null);}
  const data=read.data,self=userId===auth.session?.account.userId,assigned=data.assignments?.map(a=>a.roleId)??[],locked=pending||blocked;
  const restricted=(role:Role)=>!data.administrator&&(!!role.isProtected||role.id===administratorRole||data.mappings.some(m=>m.roleId===role.id&&data.permissions.some(p=>p.id===m.permissionId&&p.protected)));
- const effective=new Set(assigned);for(const c of changes){c.action==='assign'?effective.add(c.roleId):effective.delete(c.roleId);}
+ const effective=new Set(assigned);
+ for(const change of changes){
+  if(change.action==='assign'){effective.add(change.roleId);}else{effective.delete(change.roleId);}
+ }
  const visible=data.roles.filter(role=>assigned.includes(role.id)||changes.some(c=>c.roleId===role.id)),matches=query.trim()?data.roles.filter(role=>!effective.has(role.id)&&role.isActive&&!restricted(role)&&(role.name.toLowerCase().includes(query.trim().toLowerCase())||role.code.includes(query.trim().toLowerCase()))):[];
  function stage(role:Role){setChanges(old=>toggleRoleChange(old,role.id,assigned.includes(role.id)));setReview(false);setQuery('');setActive(-1);setMessage('');setFeedback('');auth.setRoleFeedback('');}
  function choose(role:Role){if(!self&&eligible&&!locked&&!restricted(role)){stage(role);}}

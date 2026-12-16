@@ -45,7 +45,8 @@ before(async()=>{
  }};`},bundle:true,write:false,format:'esm',platform:'browser'})).outputFiles[0].text;
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
- let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
+ let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();
+ const parts=[];
  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL '+name);}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}
  migrations.push(parts);
  }
@@ -284,7 +285,8 @@ test('0017 alone enables lifecycle but not deletion without the required 0018 sc
 },17));
 test('cancelled context and expired verification lease cannot consume proof or reactivate',()=>local(async({user,value,call,sql,request})=>{
  const admin=await user({admin:true}),u=await user({mfa:true});await value('deactivateAccount',u.id,0,u.digest);
- let invite=await value('initiateReactivation',admin.id,0,admin.digest,u.id),context=await value('claimReactivation',invite.token);
+ let invite=await value('initiateReactivation',admin.id,0,admin.digest,u.id);
+ const context=await value('claimReactivation',invite.token);
  const input={firstName:'Fictional',lastName:'Participant',code:u.codes.codes[0],method:'recovery'};
  assert.equal((await call('finish',context.context,password,input,'expireLease')).status,409);
  assert.equal(await sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'disabled');

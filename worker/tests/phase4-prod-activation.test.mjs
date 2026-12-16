@@ -38,7 +38,9 @@ async function local(run,trusted=true){
   };
   const request=(path,u,body,overrides={},base=origin)=>{
    const headers=new Headers({'X-Fixture-Host':new URL(base).host,'X-LAN-Request':'1','CF-Connecting-IP':'203.0.113.1',Origin:origin,...(u?{Cookie:'__Host-lan_session='+u.token,'X-LAN-Session-Proof':u.csrf,'X-CSRF-Token':u.csrf}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})});
-   for(const [key,value] of Object.entries(overrides)){value===null?headers.delete(key):headers.set(key,value);}
+   for(const [key,value] of Object.entries(overrides)){
+    if(value===null){headers.delete(key);}else{headers.set(key,value);}
+   }
    return instance.dispatchFetch(base+'/api/'+path,{method:body===undefined?'GET':'POST',headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
   };
   await run({sql,user,request});

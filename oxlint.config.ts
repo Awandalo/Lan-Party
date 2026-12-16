@@ -49,13 +49,9 @@ export default defineConfig({
       'src/lib/feedback.tsx',
       'src/lib/use-member-lifecycle.ts',
     ], ['react-hooks/exhaustive-deps']),
-    defer(['src/components/NewsComments.tsx', 'src/components/NewsEditor.tsx', 'src/components/NewsReactions.tsx'], [
-      'import/consistent-type-specifier-style',
-    ]),
     defer(['src/lib/event-document.ts', 'src/lib/role-presentation.ts'], [
       'no-control-regex',
     ]),
-    defer(['src/components/MemberRoleEditor.tsx'], ['no-unused-expressions']),
     defer(['src/components/EventEditor.tsx'], ['preserve-caught-error']),
     defer(['src/lib/registration-allocation.ts'], ['quality/no-array-filter-map', 'unicorn/no-useless-spread']),
     defer(['src/components/FeedbackDisplay.tsx'], ['react/error-boundaries']),
@@ -92,9 +88,6 @@ export default defineConfig({
       'unicorn/prefer-set-has',
       'unicorn/prefer-string-replace-all',
     ], ['worker/tests/**']),
-    defer(['worker/news-comments.ts', 'worker/news-reactions.ts'], [
-      'import/consistent-type-specifier-style',
-    ]),
     defer(['worker/auth/password-notification.ts', 'worker/auth/recovery.ts'], [
       'no-console',
     ]),
@@ -137,7 +130,6 @@ export default defineConfig({
     defer(['worker/tests/**'], [
       'no-promise-executor-return',
       'no-unused-vars',
-      'prefer-const',
       'quality/no-conditional-empty-object-spread',
       'typescript/array-type',
       'typescript/no-floating-promises',
@@ -151,9 +143,6 @@ export default defineConfig({
       'unicorn/prefer-string-replace-all',
     ]),
     defer(['worker/tests/login-limits.test.mjs'], ['no-console']),
-    defer(['worker/tests/phase4-prod-activation.test.mjs', 'worker/tests/phase5-prod-activation.test.mjs'], [
-      'no-unused-expressions',
-    ]),
     defer(['worker/tests/mfa-environment.test.mjs', 'worker/tests/news.test.mjs'], [
       'no-useless-assignment',
     ]),
@@ -196,7 +185,7 @@ export default defineConfig({
     ]),
     defer(['scripts/ci-plan.mjs'], ['no-control-regex']),
     defer(['scripts/finish-wizard-browser.test.mjs'], ['no-promise-executor-return']),
-    defer(['scripts/ci-plan.test.mjs'], ['no-regex-spaces', 'unicorn/prefer-string-raw']),
+    defer(['scripts/ci-plan.test.mjs'], ['unicorn/prefer-string-raw']),
     defer(['scripts/github-issue-monitor.mjs'], ['no-unused-vars', 'typescript/use-unknown-in-catch-callback-variable']),
     defer(['.github/scripts/resend-dns.mjs', 'scripts/github-issue-monitor.mjs'], [
       'quality/no-conditional-empty-object-spread',
@@ -212,9 +201,6 @@ export default defineConfig({
     ]),
     defer(['.github/scripts/resend-dns.mjs', '.github/tests/resend-dns.test.mjs', 'scripts/finish-wizard-browser.test.mjs'], [
       'unicorn/numeric-separators-style',
-    ]),
-    defer(['scripts/ci-plan.mjs', 'scripts/github-issue-monitor.mjs'], [
-      'unicorn/prefer-import-meta-properties',
     ]),
     defer(['.github/scripts/resend-dns.mjs', 'scripts/ci-plan.test.mjs'], [
       'unicorn/prefer-string-replace-all',

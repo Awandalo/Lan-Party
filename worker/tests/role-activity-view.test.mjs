@@ -10,7 +10,7 @@ test('activity filters are bounded and current labels do not change append-only 
  await insert(1,'role.create',1793232000);await insert(2,'role.update',1793318400);
  const original=(await f.sql('SELECT * FROM role_activity ORDER BY sequence').all()).results;
  await f.sql('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,?,0,0)',admin.id,'Fictional Actor').run();
- let response=await call(admin,'?date=2026-10-30&operation=role.update&search=Current');assert.equal(response.status,200);let page=await response.json();assert.equal(page.entries.length,1);assert.equal(page.entries[0].sequence,'2');assert.equal(page.entries[0].roleName,'Current fictional role');assert.equal(page.entries[0].actorName,'Fictional Actor');
+ const response=await call(admin,'?date=2026-10-30&operation=role.update&search=Current');assert.equal(response.status,200);let page=await response.json();assert.equal(page.entries.length,1);assert.equal(page.entries[0].sequence,'2');assert.equal(page.entries[0].roleName,'Current fictional role');assert.equal(page.entries[0].actorName,'Fictional Actor');
  assert.equal((await (await call(admin,'?search=Fictional%20Actor')).json()).entries.length,2);
  assert.equal((await call(ordinary)).status,403);assert.equal((await call(delegate)).status,403);
  for(const query of ['?date=2026-02-30','?date=garbage','?operation=delete','?before=0','?search='+('a'.repeat(81)),'?operation=role.update&operation=role.create','?unknown=1']){assert.equal((await call(admin,query)).status,400,query);}

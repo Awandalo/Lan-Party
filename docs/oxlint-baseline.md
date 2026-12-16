@@ -83,5 +83,10 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 
 - `curly` is enabled without an exception. The first follow-up adds the missing braces for all 2,429 diagnostics in the initial inventory. The counts above record the initial scan.
 - `eqeqeq` is enabled without an exception. Three rich-text attribute checks now compare explicitly to `null` and `undefined`, preserving both forms and rejecting unsupported values.
+- `import/consistent-type-specifier-style` is enabled without an exception. Five News files now use top-level `import type` declarations alongside their existing runtime imports.
+- `no-regex-spaces` uses explicit indentation counts in CI policy tests.
+- `no-unused-expressions` replaces three side-effect-only ternaries with explicit branches.
+- `prefer-const` uses constant bindings for test data and fixtures whose variables are never reassigned.
+- `unicorn/prefer-import-meta-properties` uses Node's `import.meta.filename` in the CI planner and issue monitor entry points.
 
 Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.
