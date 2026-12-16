@@ -154,17 +154,17 @@ test('real Git multi-commit, rename/deletion, unavailable history and CLI comple
 test('workflow preserves required context, trigger coverage and mandatory completion gate', () => {
   const yaml = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.match(yaml, /^name: CI$/m);
-  assert.match(yaml, /  frontend:\n(?:    #.*\n)*    name: TypeScript and build/);
-  assert.match(yaml, /pull_request:\n    branches: \[main\]/);
-  assert.match(yaml, /push:\n    branches: \[dev\]/);
-  assert.match(yaml, /  workflow_dispatch:/);
+  assert.match(yaml, / {2}frontend:\n(?: {4}#.*\n)* {4}name: TypeScript and build/);
+  assert.match(yaml, /pull_request:\n {4}branches: \[main\]/);
+  assert.match(yaml, /push:\n {4}branches: \[dev\]/);
+  assert.match(yaml, / {2}workflow_dispatch:/);
   assert.doesNotMatch(yaml, /paths-ignore:|paths:|continue-on-error:|pull_request_target:/);
   assert.match(yaml, /fetch-depth: 0/);
-  assert.match(yaml, /Enforce selected coverage completion\n        if: always\(\)/);
+  assert.match(yaml, /Enforce selected coverage completion\n {8}if: always\(\)/);
   for (const id of ['policy','plan','docs','install','lint','ui','regression','types','build'])
     {assert.equal((yaml.match(new RegExp('        id: '+id+'\\r?\\n', 'g')) ?? []).length, 1, id);}
   assert.match(yaml, /node scripts\/ci-plan.mjs verify/);
-  assert.match(yaml, /id: lint\n        if: steps\.plan\.outputs\.mode == 'frontend' \|\| steps\.plan\.outputs\.mode == 'full'\n        run: npm run lint/);
+  assert.match(yaml, /id: lint\n {8}if: steps\.plan\.outputs\.mode == 'frontend' \|\| steps\.plan\.outputs\.mode == 'full'\n {8}run: npm run lint/);
   assert.ok(yaml.includes('RESULT_LINT: ${{ steps.lint.outcome }}'));
   assert.match(yaml, /contents: read/);
   assert.doesNotMatch(yaml, /wrangler deploy|secrets\./);

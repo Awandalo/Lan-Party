@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../lib/auth';
-import { COMMENT_LIMIT, MODERATION_REASON_LIMIT, type NewsComment, type NewsCommentAction, type NewsCommentPage } from '../lib/news-comments';
+import { COMMENT_LIMIT, MODERATION_REASON_LIMIT } from '../lib/news-comments';
+import type { NewsComment, NewsCommentAction, NewsCommentPage } from '../lib/news-comments';
 import type { NewsLanguage } from '../lib/news-language';
 import { newsRequest } from '../lib/news';
 import SwitchInput from './SwitchInput';

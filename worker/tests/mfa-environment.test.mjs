@@ -11,7 +11,8 @@ const origin='https://dev.lan-party.club',target='lan-party-dev:a3c4cea6-ceb7-43
 const keys={MFA_ENCRYPTION_KEYS:JSON.stringify({fixture:'44'.repeat(32)}),MFA_ACTIVE_KEY_ID:'fixture'};
 const config={AUTH_ENVIRONMENT:'dev',AUTH_SESSION_MODE:'hosted-dev',AUTH_PUBLIC_ORIGIN:origin,AUTH_EMAIL_TRANSPORT:'resend',...keys};
 const secret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',password='fictional R3 password',recovery='AAAAA-AAAAA-AAAAA-AAAAA-AAAAAA';
-let scripts={},gates={},migrations,ui;
+const scripts={},gates={};
+let migrations,ui;
 before(async()=>{
  const code=`import app from './worker/index';import * as crypto from './worker/auth/mfa-crypto';import {hashPassword} from './worker/auth/passwords';
  import {generate} from '@otplib/totp';import {crypto as otpCrypto} from '@otplib/plugin-crypto-web';import {base32} from '@otplib/plugin-base32-scure';
@@ -48,7 +49,8 @@ before(async()=>{
  ui=await import('data:text/javascript;base64,'+Buffer.from(mode).toString('base64'));
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
-  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
+  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();
+  const parts=[];
   while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
@@ -172,7 +174,7 @@ async function restricted(f,login){
 const recoveryJourney = async f=>{
  const {db,request,call,id,environment}=f,time=Math.floor(Date.now()/1000),before=await db.prepare('SELECT * FROM auth_totp_factors').first();
  const ledger=await db.prepare('SELECT * FROM member_numbers ORDER BY member_number').all(),credentials=await db.prepare('SELECT * FROM user_password_credentials').first();
- let h=await restricted(f,await request('login',{email:'r3@example.test',password}));
+ const h=await restricted(f,await request('login',{email:'r3@example.test',password}));
  assert.equal((await request('mfa/recovery/start',{code:recovery,confirmed:true},{...h,'X-CSRF-Token':'a'.repeat(64)})).status,403);
  assert.equal(await db.prepare('SELECT count(*) n FROM auth_mfa_recovery_operations').first('n'),0);
  const start=await request('mfa/recovery/start',{code:recovery,confirmed:true},h);assert.equal(start.status,200);

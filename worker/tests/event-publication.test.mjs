@@ -18,8 +18,8 @@ test('publication exposes only approved public fields; unpublish and cancellatio
  assert.equal((await call(f,u,action('publish',0,{confirmation:'wrong'}))).status,400);
  const publish=action('publish',0);assert.equal((await call(f,u,publish)).status,200);
  assert.equal((await call(f,u,publish)).status,409);
- let response=await f.request('events/'+id);assert.equal(response.status,200,await response.clone().text());assert.equal(response.headers.get('Cache-Control'),'no-store');
- let {event}=await response.json();assert.deepEqual(Object.keys(event).sort(),['id','title','description','startsAt','endsAt','registrationStatus','venue','days'].sort());assert.equal(event.registrationStatus,'open');assert.equal(event.days.length,3);assert.equal(event.days[0].remaining,10);
+ const response=await f.request('events/'+id);assert.equal(response.status,200,await response.clone().text());assert.equal(response.headers.get('Cache-Control'),'no-store');
+ const {event}=await response.json();assert.deepEqual(Object.keys(event).sort(),['id','title','description','startsAt','endsAt','registrationStatus','venue','days'].sort());assert.equal(event.registrationStatus,'open');assert.equal(event.days.length,3);assert.equal(event.days[0].remaining,10);
  const {locationId,locationRevision,...edit}=body;
  assert.equal((await call(f,u,{...edit,action:'update',id,revision:1,title:'Updated public title',operationId:randomUUID()})).status,200);
  assert.equal((await(await f.request('events/'+id)).json()).event.title,'Updated public title');

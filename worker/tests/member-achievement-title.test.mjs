@@ -8,7 +8,7 @@ async function detail(f,s,owner=s.member){const r=await f.request('manage/users/
 test('member details use the resolved saved title independently of badge and expose only the public title code',()=>local(async f=>{
  const s=await completed(f);assert.deepEqual((await detail(f,s)).achievementTitle,{available:true,code:'full-weekend'});
  const save=(revision,selectedTitleCode)=>f.request('auth/display-case',s.member,{revision,selectedCode:'full-weekend',selectedTitleCode},proof(s.member));
- assert.equal((await save(0,'first-lan')).status,200);let row=await detail(f,s);assert.deepEqual(row.achievementTitle,{available:true,code:'first-lan'});assert.equal(row.nickname,'Pixel Alice');
+ assert.equal((await save(0,'first-lan')).status,200);const row=await detail(f,s);assert.deepEqual(row.achievementTitle,{available:true,code:'first-lan'});assert.equal(row.nickname,'Pixel Alice');
  assert.equal((await save(1,null)).status,200);assert.deepEqual((await detail(f,s)).achievementTitle,{available:true,code:null});
  assert.equal((await save(2,'automatic')).status,200);assert.deepEqual((await detail(f,s)).achievementTitle,{available:true,code:'full-weekend'});
  await f.sql("UPDATE member_achievement_showcase SET selected_title_code='legendary' WHERE user_id=?",s.member.id).run();

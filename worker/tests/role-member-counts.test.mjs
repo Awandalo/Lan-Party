@@ -11,7 +11,7 @@ test('role counts include only active verified current memberships and reveal no
  for(const user of targets){await f.sql('INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES (?,?,0)',user.id,role).run();}
  await f.sql("UPDATE users SET status='disabled' WHERE id=?",disabled.id).run();await f.sql('UPDATE users SET email_verified_at=NULL WHERE id=?',unverified.id).run();await f.sql('UPDATE user_roles SET assigned_at=unixepoch()+3600 WHERE user_id=?',future.id).run();
  for(const [user,state] of [[deactivated,'deactivated'],[deleting,'deleting']]){await f.sql('INSERT INTO account_lifecycle(user_id,state,deactivated_at) VALUES (?,?,0)',user.id,state).run();}
- let response=await get(f,admin);assert.equal(response.status,200);let data=await response.json();assert.equal(data.roles.find(r=>r.id===role).assignedMemberCount,1);
+ const response=await get(f,admin);assert.equal(response.status,200);let data=await response.json();assert.equal(data.roles.find(r=>r.id===role).assignedMemberCount,1);
  for(const user of targets){assert.ok(!JSON.stringify(data).includes(user.id));}
  assert.ok(!JSON.stringify(data).includes('@example.test'));
  await f.sql('UPDATE roles SET is_active=0 WHERE id=?',role).run();data=await (await get(f,admin)).json();assert.equal(data.roles.find(r=>r.id===role).assignedMemberCount,0);

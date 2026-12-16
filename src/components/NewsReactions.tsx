@@ -4,7 +4,8 @@ import { Link } from 'react-router';
 import { useAuth } from '../lib/auth';
 import { newsRequest } from '../lib/news';
 import type { NewsLanguage } from '../lib/news-language';
-import { reactionChoices, type NewsReaction, type NewsReactionState } from '../lib/news-reactions';
+import { reactionChoices } from '../lib/news-reactions';
+import type { NewsReaction, NewsReactionState } from '../lib/news-reactions';
 import './NewsReactions.css';
 
 const labels = {

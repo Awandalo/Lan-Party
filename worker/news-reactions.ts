@@ -1,9 +1,11 @@
-import { isNewsReaction, reactionChoices, type NewsReaction, type NewsReactionState } from '../src/lib/news-reactions';
+import { isNewsReaction, reactionChoices } from '../src/lib/news-reactions';
+import type { NewsReaction, NewsReactionState } from '../src/lib/news-reactions';
 import { authOrigin, authRouteEnabled, validAuthMutation } from './auth/environment';
 import type { AuthenticationEnvironment } from './auth/http';
 import { readInput } from './auth/registration';
 import { memberActor } from './event-registration-data';
-import { verifiedNewsMember, type NewsMember } from './news-member';
+import { verifiedNewsMember } from './news-member';
+import type { NewsMember } from './news-member';
 import { UUID } from './role-administration';
 
 const publishedArticle = "SELECT 1 FROM news_articles WHERE id=? AND publication_status='published'";
