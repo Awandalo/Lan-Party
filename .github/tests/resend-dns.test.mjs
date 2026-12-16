@@ -22,12 +22,12 @@ function fixture(initial = [], intercept = () => null) {
     assert.equal(options.headers.Authorization, `Bearer ${token}`);
     assert.equal(options.redirect, 'error');
     const overridden = intercept(calls.at(-1), records, calls);
-    if (overridden) return overridden;
+    if (overridden) {return overridden;}
     if (method === 'GET' && u.pathname.endsWith('/dns_records')) {
       const found = records.filter(r => r.name === u.searchParams.get('name'));
       return Response.json({ success: true, result: found, result_info: { total_pages: 1, total_count: found.length } });
     }
-    if (method === 'GET' && u.pathname === `/client/v4/zones/${zone.id}`) return Response.json({ success: true, result: zone });
+    if (method === 'GET' && u.pathname === `/client/v4/zones/${zone.id}`) {return Response.json({ success: true, result: zone });}
     if (method === 'POST' && u.pathname === `/client/v4/zones/${zone.id}/dns_records` && !u.search) {
       const body = JSON.parse(options.body);
       assert.ok(RECORDS.some(r => matches(body, r)));
@@ -147,7 +147,7 @@ test('zero pages with an empty result is a complete empty inventory', async () =
 test('uncertain creation is never retried and preserves partial completion evidence', async () => {
   let posts = 0;
   const f = fixture([], call => {
-    if (call.method === 'POST' && ++posts === 2) throw new Error(`request headers containing ${token}`);
+    if (call.method === 'POST' && ++posts === 2) {throw new Error(`request headers containing ${token}`);}
   });
   await assert.rejects(f.run(), e => /outcome uncertain/.test(e.message) && !e.message.includes(token));
   assert.equal(posts, 2); assert.equal(f.records.length, 1);

@@ -11,7 +11,7 @@ export class RecentMfaRequired extends Error {}
 // Use the database clock INSIDE the write, including after password hashing or
 // primary confirmation. An earlier application-clock check is only a UX precheck.
 export async function mfaMutationGuard(db:D1Database,account:AccountIdentity,digest:string){
-  if(!await mfaSchemaReady(db))return {sql:'1',values:[] as (string|number)[]};
+  if(!await mfaSchemaReady(db)){return {sql:'1',values:[] as (string|number)[]};}
   return {sql:`(NOT EXISTS(SELECT 1 FROM auth_totp_factors WHERE user_id=?) OR EXISTS(
     SELECT 1 FROM auth_session_mfa m JOIN auth_sessions s ON s.token_digest=m.session_digest
     JOIN users u ON u.id=s.user_id JOIN auth_totp_factors f ON f.user_id=u.id
@@ -23,7 +23,7 @@ export async function mfaMutationGuard(db:D1Database,account:AccountIdentity,dig
 }
 export async function requireRecentMfa(db:D1Database,account:AccountIdentity,digest:string){
   const guard=await mfaMutationGuard(db,account,digest);
-  if(!await db.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.values).first())throw new RecentMfaRequired();
+  if(!await db.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.values).first()){throw new RecentMfaRequired();}
   return guard;
 }
 
@@ -42,13 +42,13 @@ export async function stepUp(db:D1Database,account:AccountIdentity,source:string
       AND s.revoked_at IS NULL AND s.expires_at>unixepoch() AND m.verified_at<=s.created_at`)
     .bind(account.userId,account.authVersion,source).first<{factor_id:string;secret_ciphertext:string;secret_nonce:string;key_id:string;
       last_step:number;recovery_set_id:string;primary_method:string;primary_authenticated_at:number;recent_method:string|null;recent_at:number|null}>();
-  if(!row)return null;
+  if(!row){return null;}
   const secret=await decryptTotpSecret({ciphertext:row.secret_ciphertext,nonce:row.secret_nonce,keyId:row.key_id},keys,
     {environment,userId:account.userId,id:row.factor_id,purpose:'active'});
   let step:number|null=null,verifier:string|null=null;
   if(method==='totp'){
-    step=await verifyTotp(secret,code,now,row.last_step);if(step===null)return null;
-  }else{verifier=await recoveryVerifier(account.userId,row.recovery_set_id,code);if(!verifier)return null;}
+    step=await verifyTotp(secret,code,now,row.last_step);if(step===null){return null;}
+  }else{verifier=await recoveryVerifier(account.userId,row.recovery_set_id,code);if(!verifier){return null;}}
   const lease=reservation.activeCondition();
   const live=`${lease.sql} AND EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id
     JOIN auth_session_mfa m ON m.session_digest=s.token_digest WHERE u.id=? AND u.auth_version=?

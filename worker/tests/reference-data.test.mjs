@@ -44,7 +44,7 @@ async function createLocalDatabase() {
   try {
     const database = await instance.getD1Database('DB');
     assert.equal(await database.prepare('PRAGMA foreign_keys').first('foreign_keys'), 1);
-    for (const migration of schemaMigrations) await applyMigration(database, migration);
+    for (const migration of schemaMigrations) {await applyMigration(database, migration);}
     return { instance, database };
   } catch (error) {
     await instance.dispose();
@@ -111,7 +111,7 @@ test('all entity UUIDs are valid version four literals and globally unique', asy
   const ids = [...(await db.prepare('SELECT id FROM roles').all()).results,
     ...(await db.prepare('SELECT id FROM permissions').all()).results].map((row) => row.id);
   assert.equal(new Set(ids).size,15);
-  for (const id of ids) assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  for (const id of ids) {assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);}
 });
 
 test('seed timestamps are deterministic nonnegative integer UTC seconds', async () => {
@@ -184,7 +184,7 @@ test('fictional local users resolve permissions through active roles with defaul
       `).bind(userId).all()).results.map((row) => row.code);
     }
     assert.deepEqual(await resolve(fixtures.admin),Object.keys(permissionIds).sort());
-    for (const kind of ['user','unassigned','disabled']) assert.deepEqual(await resolve(fixtures[kind]),[]);
+    for (const kind of ['user','unassigned','disabled']) {assert.deepEqual(await resolve(fixtures[kind]),[]);}
     assert.deepEqual(await resolve(randomUUID()),[]);
     await db.prepare('UPDATE roles SET is_active = 0 WHERE id = ?').bind(roleIds.admin).run();
     assert.deepEqual(await resolve(fixtures.admin),[]);

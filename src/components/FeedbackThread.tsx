@@ -15,25 +15,25 @@ export default function FeedbackThread({id,admin,prefix,onUpdated,onBusyChange}:
  useEffect(()=>{onBusyChange?.(busy);return()=>{onBusyChange?.(false);};},[busy,onBusyChange]);
  const data=read.data;
  useEffect(()=>{
-  if(!data||seen.current===data.through)return;
+  if(!data||seen.current===data.through){return;}
   let current=true;seen.current=data.through;
   // A mounted, rendered selection only; fetching the list never acknowledges it.
   void request(api+'/read',{through:data.through}).then(()=>{if(current){refresh();onUpdated?.();}}).catch(()=>{if(current){seen.current='';setMessage('Read acknowledgement failed. Reload to try again.');}});
   return()=>{current=false;};
  },[data,api,request,refresh,onUpdated]);
  async function save(path:string,body:object){
-  if(sending.current)return false;sending.current=true;setBusy(true);setMessage('');
+  if(sending.current){return false;}sending.current=true;setBusy(true);setMessage('');
   try{
-   await request(path,body);if(!active.current)return false;
+   await request(path,body);if(!active.current){return false;}
    refresh();setOlder([]);setBefore(null);read.reload();setUncertain(false);onUpdated?.();return true;
   }catch(e){if(active.current){setMessage((e as Error).message);setUncertain(e instanceof FeedbackFailure&&e.uncertain);}return false;}
-  finally{sending.current=false;if(active.current)setBusy(false);}
+  finally{sending.current=false;if(active.current){setBusy(false);}}
  }
  async function olderMessages(){
-  if(sending.current||!data)return;sending.current=true;setBusy(true);
+  if(sending.current||!data){return;}sending.current=true;setBusy(true);
   try{const page=await request<FeedbackDetail>(api+'?before='+encodeURIComponent(before??data.nextBefore!));if(active.current){setOlder(old=>[...page.events,...old]);setBefore(page.nextBefore??'');}}
-  catch(e){if(active.current)setMessage((e as Error).message);}
-  finally{sending.current=false;if(active.current)setBusy(false);}
+  catch(e){if(active.current){setMessage((e as Error).message);}}
+  finally{sending.current=false;if(active.current){setBusy(false);}}
  }
  return <>
   <section className={admin?'feedback-center-column':'feedback-member-thread'} aria-label="Selected request">

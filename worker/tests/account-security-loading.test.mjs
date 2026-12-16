@@ -34,4 +34,4 @@ try{
  test('authenticator management starts collapsed with accessible controls and does not unmount its operation views',()=>{
   const html=ui.management();assert.match(html,/aria-expanded="false"/);assert.match(html,/aria-controls="mfa-options"/);assert.match(html,/<div id="mfa-options" hidden="">/);assert.match(html,/Regenerate recovery codes/);assert.match(html,/Replace authenticator/);
  });
-}finally{after(()=>{if(prior===undefined)delete globalThis.window;else globalThis.window=prior;});}
+}finally{after(()=>{if(prior===undefined){delete globalThis.window;}else {globalThis.window=prior;}});}

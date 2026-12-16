@@ -11,7 +11,7 @@ export interface AchievementFact {eventId:string;completedAt:number;startsAt?:nu
 export interface AchievementAward {code:AchievementCode;unlocked:boolean;progress:number;target:number;earnedAt:number|null}
 export function highestAchievement(awards:AchievementAward[]){return [...ACHIEVEMENTS].reverse().find(def=>awards.some(a=>a.code===def.code&&a.unlocked))??null;}
 export function effectiveAchievementTitle(awards:AchievementAward[],choice:AchievementTitleChoice='automatic'){
- if(choice===null)return null;
+ if(choice===null){return null;}
  return ACHIEVEMENTS.find(def=>def.code===choice&&awards.some(a=>a.code===def.code&&a.unlocked))??highestAchievement(awards);
 }
 export function effectiveTitleChoice(awards:AchievementAward[],choice:AchievementTitleChoice):AchievementTitleChoice{
@@ -22,7 +22,7 @@ export function achievementAwards(facts:AchievementFact[]):AchievementAward[]{
  const attended=events.filter(f=>f.days.length>0),isFull=(f:AchievementFact)=>f.eventDays.length>=2&&f.eventDays.every(day=>f.days.includes(day)),full=events.filter(isFull);
  // Every completed qualifying event is present, including missed events. A
  // partial visit or a one-day event cannot continue a full-weekend streak.
- let streak=0;for(const event of events)streak=isFull(event)?streak+1:0;
+ let streak=0;for(const event of events){streak=isFull(event)?streak+1:0;}
  return ACHIEVEMENTS.map(def=>{const matches=def.code==='first-lan'?attended:full,progress=def.code==='legendary'?streak:matches.length,unlocked=progress>=def.target,earned=def.code==='legendary'?events[events.length-streak+def.target-1]:matches[def.target-1];return {code:def.code,unlocked,progress:Math.min(progress,def.target),target:def.target,earnedAt:unlocked?earned.completedAt:null};});
 }
 export interface DisplayCaseData {awards:AchievementAward[];selectedCode:AchievementCode|null;revision:number;titleSelectionAvailable?:boolean;selectedTitleCode?:AchievementTitleChoice}

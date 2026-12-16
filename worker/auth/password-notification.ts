@@ -9,7 +9,7 @@ export async function passwordNotice(request: Request, env: AuthenticationEnviro
   try {
     const row=await env.DB.prepare(`SELECT email FROM users WHERE id=? AND auth_version=? AND status='active'`)
       .bind(account.userId,account.authVersion+1).first<{email:string}>();
-    if(!row)throw new Error('Notification unavailable');
+    if(!row){throw new Error('Notification unavailable');}
     await emailTransport(request,env).send({to:row.email,url:authOrigin(request,env).origin+'/account/security',
       expiresAt:Math.floor(Date.now()/1000)+86400,purpose,idempotencyKey:`security-${purpose}-${account.userId}-${account.authVersion+1}`});
     return 'attempted';

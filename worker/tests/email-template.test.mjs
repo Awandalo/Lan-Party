@@ -51,7 +51,7 @@ test('verification and recovery share branded HTML and explicit plain text witho
     }
     assert.ok(result.text.includes(url)); assert.doesNotMatch(result.text, /<[^>]+>/);
     assert.match(result.html, /href="https:\/\/dev\.lan-party\.club\/[^" ]+&amp;token=fictional"/);
-    for (const color of ['#101317', '#171c22', '#8de2bd']) assert.ok(result.html.includes(color));
+    for (const color of ['#101317', '#171c22', '#8de2bd']) {assert.ok(result.html.includes(color));}
     assert.doesNotMatch(result.html, /<img|<script|<link|<iframe|@import|url\(/i);
     assert.equal((result.html.match(/href=/g) ?? []).length, 2);
     assert.ok(result.html.includes(`${action} securely</a>`));
@@ -59,7 +59,7 @@ test('verification and recovery share branded HTML and explicit plain text witho
     // removal as an HTML sanitizer. Production output uses escapeHTML instead.
     const visibleText=[...result.html.matchAll(/>([^<]*)</g)].map(match=>match[1]).join('');
     assert.doesNotMatch(visibleText, /https:\/\//);
-    for (const body of [result.text, result.html]) assert.ok(body.includes('Contact the LAN Party organizers'));
+    for (const body of [result.text, result.html]) {assert.ok(body.includes('Contact the LAN Party organizers'));}
   }
 });
 
@@ -106,12 +106,12 @@ test('reactivation invitation requires password and optional MFA, expires once i
  assert.equal(mail.subject,'Reactivate your LAN Party account');
  for(const body of[mail.text,mail.html]){assert.match(body,/30 minutes/);assert.match(body,/works once/);assert.match(body,/existing password/);assert.match(body,/two-factor authentication/);}
  for(const unsafe of['https://lan-party.club/reactivate#fake','https://dev.lan-party.club/reactivate?token=fake','https://dev.lan-party.club/reset-password#fake'])
- assert.throws(()=>authenticationEmail(unsafe,'account-reactivation'));
+ {assert.throws(()=>authenticationEmail(unsafe,'account-reactivation'));}
 });
 
 test('PROD templates accept only the canonical HTTPS origin and preserve safe purpose-specific links',()=>{
  for(const [purpose,path,hash]of [['email-verification','verify-email','#fictional'],['password-reset','reset-password','#fictional'],['account-reactivation','reactivate','#fictional'],['mfa-enabled','account/security','']]){
  const url='https://www.lan-party.club/'+path+hash;const mail=authenticationEmail(url,purpose);assert.ok(mail.text.includes(url));
- for(const origin of ['https://lan-party.club','http://www.lan-party.club','https://www.lan-party.club.evil.test','https://lan-party.servok.workers.dev'])assert.throws(()=>authenticationEmail(origin+'/'+path+hash,purpose));
+ for(const origin of ['https://lan-party.club','http://www.lan-party.club','https://www.lan-party.club.evil.test','https://lan-party.servok.workers.dev']){assert.throws(()=>authenticationEmail(origin+'/'+path+hash,purpose));}
  }
 });

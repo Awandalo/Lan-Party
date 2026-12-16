@@ -27,6 +27,6 @@ test('review joins use owner and person ID together; recorded attendance replace
 test('before event end no review request is needed; stale reads and real review failures never silently show original dates',async()=>{
  const {registration,review}=example();registration.ended=false;assert.equal(await loadParticipantAttendance(async()=>registration,async()=>{throw Error('Unexpected review read');}),registration);
  registration.ended=true;review.revision++;await assert.rejects(loadParticipantAttendance(async()=>registration,async()=>review),/Attendance changed/);
- for(const error of [new EventReviewRequestError(403,'Restricted'),new EventReviewRequestError(503,'Review unavailable'),Error('Network failed')])await assert.rejects(loadParticipantAttendance(async()=>registration,async()=>{throw error;}),error);
+ for(const error of [new EventReviewRequestError(403,'Restricted'),new EventReviewRequestError(503,'Review unavailable'),Error('Network failed')]){await assert.rejects(loadParticipantAttendance(async()=>registration,async()=>{throw error;}),error);}
  const missing=new EventReviewRequestError(503,'Attendance review is awaiting its database migration');assert.equal(await loadParticipantAttendance(async()=>registration,async()=>{throw missing;}),registration);
 });

@@ -25,7 +25,7 @@ export class D1SessionStore implements SessionStore {
         ${mfaReady?'AND NOT EXISTS(SELECT 1 FROM auth_totp_factors f WHERE f.user_id=users.id)':''} RETURNING id`)
       .bind(crypto.randomUUID(), record.tokenDigest, record.createdAt, record.expiresAt,
         record.userId, record.authVersion, record.createdAt).first<{ id: string }>();
-    if (!created) throw new Error('Authentication account changed or is unavailable');
+    if (!created) {throw new Error('Authentication account changed or is unavailable');}
   }
 
   async findByDigest(digest: string): Promise<SessionRecord | null> {
@@ -62,7 +62,7 @@ export async function issueSession(store: SessionStore, verifiedAccount: Account
 
 export async function resolveSession(db: D1Database, token: string, now: number): Promise<AccountIdentity | null> {
   serverTime(now);
-  if (!isValidToken(token)) return null;
+  if (!isValidToken(token)) {return null;}
   const mfaReady=await mfaSchemaReady(db);
   return db.prepare(`SELECT u.id AS userId,u.status,u.auth_version AS authVersion,u.email_verified_at AS emailVerifiedAt
     FROM auth_sessions s JOIN users u ON u.id=s.user_id
@@ -74,5 +74,5 @@ export async function resolveSession(db: D1Database, token: string, now: number)
 
 export async function revokeSession(store: SessionStore, token: string, now: number): Promise<void> {
   serverTime(now);
-  if (isValidToken(token)) await store.revokeByDigest(await digestToken(token, 'session'), now);
+  if (isValidToken(token)) {await store.revokeByDigest(await digestToken(token, 'session'), now);}
 }

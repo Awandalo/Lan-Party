@@ -6,7 +6,7 @@ import type { TokenPurpose } from './tokens';
 
 type ActionPurpose = Exclude<TokenPurpose, 'session'>;
 function purposeCheck(purpose: ActionPurpose): void {
-  if (purpose !== 'email-verification' && purpose !== 'password-reset') throw new Error('Invalid action token purpose');
+  if (purpose !== 'email-verification' && purpose !== 'password-reset') {throw new Error('Invalid action token purpose');}
 }
 
 export class D1ActionTokenStore implements ActionTokenStore {
@@ -37,8 +37,8 @@ export class D1ActionTokenStore implements ActionTokenStore {
         insert,
       ]);
       created = result[1].results.length === 1;
-    } else created = (await insert.first<{ id: string }>()) !== null;
-    if (!created) throw new Error('Authentication account changed or is unavailable');
+    } else {created = (await insert.first<{ id: string }>()) !== null;}
+    if (!created) {throw new Error('Authentication account changed or is unavailable');}
     return { token, expiresAt: expiry }; // Raw token is for the trusted delivery adapter only.
   }
 
@@ -64,7 +64,7 @@ export class D1ActionTokenStore implements ActionTokenStore {
 
   async completeEmailVerification(token: string, userId: string, now: number): Promise<boolean> {
     accountId(userId); serverTime(now);
-    if (!isValidToken(token)) return false;
+    if (!isValidToken(token)) {return false;}
     const result = await this.db.batch([
       this.consumption(await digestToken(token, 'email-verification'), userId, 'email-verification', now),
       this.db.prepare(`UPDATE users SET email_verified_at=?,updated_at=? WHERE id=? AND changes()=1 RETURNING id`).bind(now, now, userId),
@@ -75,8 +75,8 @@ export class D1ActionTokenStore implements ActionTokenStore {
   async completePasswordReset(token: string, userId: string, passwordHash: string, now: number): Promise<boolean> {
     accountId(userId); serverTime(now);
     // Accept only a trusted hasher's current versioned record, never plaintext/unversioned data.
-    if (!isCurrentPasswordRecord(passwordHash)) throw new Error('Invalid replacement password record');
-    if (!isValidToken(token)) return false;
+    if (!isCurrentPasswordRecord(passwordHash)) {throw new Error('Invalid replacement password record');}
+    if (!isValidToken(token)) {return false;}
     const result = await this.db.batch([
       this.consumption(await digestToken(token, 'password-reset'), userId, 'password-reset', now),
       this.db.prepare(`UPDATE user_password_credentials SET password_hash=?,password_changed_at=?,updated_at=?

@@ -19,10 +19,10 @@ export async function registrationSnapshot(db:D1Database,id:string):Promise<Regi
   db.prepare(`SELECT r.user_id,d.attendance_date AS day,p.person_id,p.state,p.queue_sequence FROM event_registration_places p JOIN registrations r ON r.id=p.registration_id JOIN event_days d ON d.id=p.event_day_id WHERE p.event_id=? AND r.status='registered' ORDER BY p.queue_sequence,p.person_id`).bind(id),
   db.prepare('SELECT d.attendance_date AS day,coalesce(a.total,0) AS anonymous FROM event_days d LEFT JOIN anonymous_day_registrations a ON a.event_day_id=d.id WHERE d.event_id=? ORDER BY d.attendance_date').bind(id)
  ]);
- const meta=result[0].results[0];if(!meta)throw new EventError(404,'Event not found');
+ const meta=result[0].results[0];if(!meta){throw new EventError(404,'Event not found');}
  meta.configurableCapacity=configurableCapacity;
  meta.anonymousDays=Object.fromEntries(result[3].results.map(d=>[String(d.day),Number(d.anonymous)]));
- if(result[1].results.some(p=>p.draft===null))throw new EventError(503,'Registration history needs review before activation');
+ if(result[1].results.some(p=>p.draft===null)){throw new EventError(503,'Registration history needs review before activation');}
  const parties:Party[]=result[1].results.map(p=>({...JSON.parse(String(p.draft)),owner:String(p.user_id),active:p.status==='registered'}));
  const confirmed:Group[]=[],waiting:Group[]=[];
  for(const row of result[2].results){const list=row.state==='confirmed'?confirmed:waiting;let group=list.find(g=>g.owner===row.user_id&&g.day===row.day&&g.sequence===row.queue_sequence);if(!group){group={owner:String(row.user_id),day:String(row.day),sequence:Number(row.queue_sequence),people:[]};list.push(group);}group.people.push(String(row.person_id));}
@@ -38,26 +38,26 @@ export function registrationProjection(snapshot:RegistrationSnapshot,userId:stri
 }
 export const memberActor=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id WHERE u.id=? AND s.token_digest=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND u.updated_at<=unixepoch() AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.created_at<=unixepoch() AND s.expires_at>unixepoch() AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) AND ${mfaSessionCondition})`;
 function draftInput(raw:unknown):RegistrationDraft{
- if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new EventError(400,'Check registration fields');
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Check registration fields');}
  const value=raw as Record<string,unknown>;
- if(Object.keys(value).some(k=>!['days','guests'].includes(k))||!Array.isArray(value.days)||!Array.isArray(value.guests)||value.guests.length>20||value.days.length>31||!value.days.every(d=>typeof d==='string'))throw new EventError(400,'Check registration fields');
- for(const g of value.guests){if(!g||typeof g!=='object'||Array.isArray(g)||Object.keys(g).some(k=>!['id','name','email','days'].includes(k))||typeof g.id!=='string'||!UUID.test(g.id)||typeof g.name!=='string'||typeof g.email!=='string'||/[\u0000-\u001f\u007f]/.test(g.name+g.email)||!Array.isArray(g.days)||g.days.length>31||!g.days.every((d:unknown)=>typeof d==='string'))throw new EventError(400,'Check guest details');}
- try{for(const g of value.guests)emailAddress(g.email.trim());}catch{throw new EventError(400,'Check guest email');}
+ if(Object.keys(value).some(k=>!['days','guests'].includes(k))||!Array.isArray(value.days)||!Array.isArray(value.guests)||value.guests.length>20||value.days.length>31||!value.days.every(d=>typeof d==='string')){throw new EventError(400,'Check registration fields');}
+ for(const g of value.guests){if(!g||typeof g!=='object'||Array.isArray(g)||Object.keys(g).some(k=>!['id','name','email','days'].includes(k))||typeof g.id!=='string'||!UUID.test(g.id)||typeof g.name!=='string'||typeof g.email!=='string'||/[\u0000-\u001f\u007f]/.test(g.name+g.email)||!Array.isArray(g.days)||g.days.length>31||!g.days.every((d:unknown)=>typeof d==='string')){throw new EventError(400,'Check guest details');}}
+ try{for(const g of value.guests){emailAddress(g.email.trim());}}catch{throw new EventError(400,'Check guest email');}
  return value as unknown as RegistrationDraft;
 }
 export async function mutateRegistration(db:D1Database,id:string,userId:string,digest:string,raw:Record<string,unknown>,manager:boolean){
  const action=String(raw.action),allowed=manager?['open','close','capacity','cancel-event']:['save','cancel'];
- if(Object.keys(raw).some(k=>!['action','revision','operationId',...(action==='save'?['draft']:action==='capacity'?['capacity']:[])].includes(k))||!allowed.includes(action)||!Number.isSafeInteger(raw.revision)||!UUID.test(String(raw.operationId)))throw new EventError(400,'Invalid registration request');
- if(await finalizedEvent(db,id))throw new EventError(409,'This event is permanently finalized');
+ if(Object.keys(raw).some(k=>!['action','revision','operationId',...(action==='save'?['draft']:action==='capacity'?['capacity']:[])].includes(k))||!allowed.includes(action)||!Number.isSafeInteger(raw.revision)||!UUID.test(String(raw.operationId))){throw new EventError(400,'Invalid registration request');}
+ if(await finalizedEvent(db,id)){throw new EventError(409,'This event is permanently finalized');}
  const snapshot=await registrationSnapshot(db,id),{state,meta}=snapshot;
- if(meta.publication_status!=='published'||!manager&&meta.is_listed!==1)throw new EventError(409,'This event is not accepting changes');
- if(action==='open'&&state.ended)throw new EventError(409,'An ended event cannot reopen registration');
- if(action==='capacity'&&state.ended)throw new EventError(409,'An ended event cannot change capacity');
- if(state.parties.length>=1000&&!state.parties.some(p=>p.owner===userId)&&action==='save')throw new EventError(409,'Contact the organizer to register');
- if(action==='capacity'&&!Number.isSafeInteger(raw.capacity))throw new EventError(400,'Use a whole-number capacity');
+ if(meta.publication_status!=='published'||!manager&&meta.is_listed!==1){throw new EventError(409,'This event is not accepting changes');}
+ if(action==='open'&&state.ended){throw new EventError(409,'An ended event cannot reopen registration');}
+ if(action==='capacity'&&state.ended){throw new EventError(409,'An ended event cannot change capacity');}
+ if(state.parties.length>=1000&&!state.parties.some(p=>p.owner===userId)&&action==='save'){throw new EventError(409,'Contact the organizer to register');}
+ if(action==='capacity'&&!Number.isSafeInteger(raw.capacity)){throw new EventError(400,'Use a whole-number capacity');}
  const command:PreviewCommand=action==='save'?{action,owner:userId,draft:draftInput(raw.draft)}:action==='cancel'?{action,owner:userId}:action==='capacity'?{action,capacity:Number(raw.capacity)}:{action:action as 'open'|'close'|'cancel-event'};
  let next:PreviewRegistrationState;try{next=changeRegistration(state,Number(raw.revision),command);}catch(e){throw new EventError(state.revision!==raw.revision?409:400,(e as Error).message);}
- if(action==='capacity'&&!meta.configurableCapacity)throw new EventError(503,'Capacity changes are awaiting their database migration');
+ if(action==='capacity'&&!meta.configurableCapacity){throw new EventError(503,'Capacity changes are awaiting their database migration');}
  const payload=JSON.stringify(next.parties.map(p=>({...p,id:crypto.randomUUID()}))),groups=JSON.stringify([...next.confirmed.map(g=>({...g,status:'confirmed'})),...next.waiting.map(g=>({...g,status:'waitlisted'}))]);
  const sessionGuard=manager?eventActor(action==='cancel-event'?'events.cancel':'events.manage_registrations'):memberActor;
  const statements=[
@@ -73,9 +73,9 @@ export async function mutateRegistration(db:D1Database,id:string,userId:string,d
   db.prepare("DELETE FROM registration_days WHERE event_id=? AND registration_id IN (SELECT id FROM registrations WHERE event_id=? AND status='registered')").bind(id,id),
   db.prepare(`INSERT OR IGNORE INTO registration_days SELECT p.registration_id,p.event_id,p.event_day_id,unixepoch() FROM event_registration_places p JOIN registrations r ON r.id=p.registration_id WHERE p.event_id=? AND p.state='confirmed' AND p.person_id=r.user_id`).bind(id)
  ];
- for(const owner of new Set(next.notices.map(n=>n.owner)))statements.push(db.prepare('INSERT INTO event_registration_notifications(id,operation_id,user_id,event_id,created_at) VALUES (?,?,?,?,unixepoch())').bind(crypto.randomUUID(),raw.operationId,owner,id));
- if(manager)statements.push(db.prepare('INSERT INTO event_activity(operation_id,occurred_at,actor_id,event_id,event_reference,event_title,operation,fields) VALUES (?,unixepoch(),?,?,?,?,?,?)').bind(raw.operationId,userId,id,id,String(meta.title),action==='cancel-event'?'event.cancel':'event.update',JSON.stringify([action==='capacity'?'capacity':'registration.'+action])));
- try{await db.batch(statements);}catch(e){if(/malformed JSON|Registration conflict|UNIQUE constraint/i.test(String(e)))throw new EventError(409,'Event, session or registration changed, request already processed, or change limit reached. Reload before trying again; allow ten minutes after repeated changes.');throw e;}
+ for(const owner of new Set(next.notices.map(n=>n.owner))){statements.push(db.prepare('INSERT INTO event_registration_notifications(id,operation_id,user_id,event_id,created_at) VALUES (?,?,?,?,unixepoch())').bind(crypto.randomUUID(),raw.operationId,owner,id));}
+ if(manager){statements.push(db.prepare('INSERT INTO event_activity(operation_id,occurred_at,actor_id,event_id,event_reference,event_title,operation,fields) VALUES (?,unixepoch(),?,?,?,?,?,?)').bind(raw.operationId,userId,id,id,String(meta.title),action==='cancel-event'?'event.cancel':'event.update',JSON.stringify([action==='capacity'?'capacity':'registration.'+action])));}
+ try{await db.batch(statements);}catch(e){if(/malformed JSON|Registration conflict|UNIQUE constraint/i.test(String(e))){throw new EventError(409,'Event, session or registration changed, request already processed, or change limit reached. Reload before trying again; allow ten minutes after repeated changes.');}throw e;}
  return {revision:next.revision};
 }
 

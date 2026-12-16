@@ -10,7 +10,7 @@ import './EventFinance.css';
 function FinalizeConfirmation({revision,pending,message,early,empty,previewEmail,canSkipPaymentEmails,onConfirm,onReload}:{revision?:number;pending:boolean;message:string;early:boolean;empty:boolean;previewEmail:boolean;canSkipPaymentEmails:boolean;onConfirm:(skipPaymentEmails:boolean)=>void;onReload:()=>void}){
  const [acknowledgedRevision,setAcknowledgedRevision]=useState<number|null>(null),[skipPaymentEmails,setSkipPaymentEmails]=useState(false);
  const acknowledged=revision!==undefined&&acknowledgedRevision===revision;
- return <form className="finance-final-confirm" onSubmit={e=>{e.preventDefault();if(acknowledged)onConfirm(skipPaymentEmails);}}><fieldset disabled={pending}>
+ return <form className="finance-final-confirm" onSubmit={e=>{e.preventDefault();if(acknowledged){onConfirm(skipPaymentEmails);}}}><fieldset disabled={pending}>
   <h3>Finish event</h3>
   {early&&<p role="alert" className="review-note">This event has not ended yet. Finishing early closes registration now and permanently locks the current days and bills. No more registrations or attendance corrections will be possible.</p>}
   {empty&&<p role="status">No attendance is recorded. This will finish the event without bills or payment emails. The venue rental remains recorded as an organizational cost.</p>}
@@ -30,12 +30,12 @@ export default function EventFinance({id,title,onChange,mode='browse',onClosureC
  const [paymentFilter,setPaymentFilter]=useState<BillPaymentFilter>('all'),[confirmedEvent,setConfirmedEvent]=useState<string|null>(null);
  const data=state?.context===context?state.data:null,pending=saving||refreshing,closureConfirmed=confirmedEvent===id;
  useEffect(()=>{onBusyChange?.(pending);return()=>onBusyChange?.(false);},[pending,onBusyChange]);
- useEffect(()=>{if(closureConfirmed&&!pending)recoveryHeading.current?.focus();},[closureConfirmed,pending]);
- useEffect(()=>{if(!proof)return;const controller=new AbortController();setRefreshing(true);(reader.current?reader.current(controller.signal,retry>0):financeRequest<FinanceData>(id,proof,true,undefined,controller.signal)).then(data=>{if(!controller.signal.aborted){setRefreshing(false);setState({context,data});setMessage('');}}).catch(e=>{if(!controller.signal.aborted){setRefreshing(false);setState(null);setMessage(e.message);}});return()=>controller.abort();},[context,id,proof,retry]);
+ useEffect(()=>{if(closureConfirmed&&!pending){recoveryHeading.current?.focus();}},[closureConfirmed,pending]);
+ useEffect(()=>{if(!proof){return;}const controller=new AbortController();setRefreshing(true);(reader.current?reader.current(controller.signal,retry>0):financeRequest<FinanceData>(id,proof,true,undefined,controller.signal)).then(data=>{if(!controller.signal.aborted){setRefreshing(false);setState({context,data});setMessage('');}}).catch(e=>{if(!controller.signal.aborted){setRefreshing(false);setState(null);setMessage(e.message);}});return()=>controller.abort();},[context,id,proof,retry]);
  async function refreshBills(sessionProof:string,captured:string,finished:boolean){
   const latest=await financeRequest<FinanceData>(id,sessionProof,true);
-  if(current.current!==captured)return;
-  if(finished&&!latest.finalized)throw new Error('Final bills are still unavailable. Try loading them again.');
+  if(current.current!==captured){return;}
+  if(finished&&!latest.finalized){throw new Error('Final bills are still unavailable. Try loading them again.');}
   setState({context:captured,data:latest});
   onChange();
   if(finished){
@@ -44,32 +44,32 @@ export default function EventFinance({id,title,onChange,mode='browse',onClosureC
   }
  }
  async function mutate(body:object,finished=false){
-  if(!proof||!data||pending||closureConfirmed)return;
+  if(!proof||!data||pending||closureConfirmed){return;}
   const captured=context;
   onInvalidate?.();setPending(true);setMessage('');
   try{
    await financeRequest(id,proof,true,{...body,revision:data.revision});
-   if(finished)setConfirmedEvent(id);
-   if(current.current!==captured)return;
-   if(finished)onClosureConfirmed?.();
+   if(finished){setConfirmedEvent(id);}
+   if(current.current!==captured){return;}
+   if(finished){onClosureConfirmed?.();}
    await refreshBills(proof,captured,finished);
-  }catch(e){if(current.current===captured)setMessage((e as Error).message);}
+  }catch(e){if(current.current===captured){setMessage((e as Error).message);}}
   finally{setPending(false);}
  }
  async function retryFinalBills(){
-  if(!proof||pending)return;
+  if(!proof||pending){return;}
   const captured=context;
   setPending(true);setMessage('');
   try{await refreshBills(proof,captured,true);}
-  catch(e){if(current.current===captured)setMessage((e as Error).message);}
+  catch(e){if(current.current===captured){setMessage((e as Error).message);}}
   finally{setPending(false);}
  }
- if(closureConfirmed)return <section aria-busy={pending}><h3 ref={recoveryHeading} tabIndex={-1}>Event finished</h3>
+ if(closureConfirmed){return <section aria-busy={pending}><h3 ref={recoveryHeading} tabIndex={-1}>Event finished</h3>
   <p role="status">Registration is closed and attendance is locked. {pending?'Loading final bills…':'Load the final bills to continue.'}</p>
   {message&&<p role="alert">{message}</p>}
   <button type="button" className="button button-secondary" disabled={!proof||pending} onClick={()=>void retryFinalBills()}>Retry loading final bills</button>
- </section>;
- if(!data)return <section><h3>Finance</h3><p role="status">{message||'Loading bills…'}</p>{message&&<button className="button button-secondary" onClick={()=>setRetry(n=>n+1)}>Check again</button>}</section>;
+ </section>;}
+ if(!data){return <section><h3>Finance</h3><p role="status">{message||'Loading bills…'}</p>{message&&<button className="button button-secondary" onClick={()=>setRetry(n=>n+1)}>Check again</button>}</section>;}
  const activeFilter=data.finalized?paymentFilter:'all',bills=filterBillsByPayment(data.bills,activeFilter);
  return <section className="event-finance" aria-busy={refreshing}>{refreshing&&<p className="event-panel-refresh" role="status">Updating bills…</p>}<div className="finance-heading context-help-heading"><h3>{data.finalized?'Final bills & payments':'Bill preview'}</h3><BillCalculationHelp/></div>{data.finalized?<p>Finalized {new Date(data.closedAt!*1000).toLocaleString('en-GB',{timeZone:'Europe/Amsterdam'})}. Attendance and amounts are locked. Payment is recorded manually.</p>:<p>These are draft amounts. Finish the event to lock the calculation and publish members’ bills.</p>}
  {data.finalized&&data.skipPaymentEmails&&<p role="status">Payment emails were skipped for this event. Sending is permanently disabled.</p>}

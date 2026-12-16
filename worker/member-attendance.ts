@@ -3,7 +3,7 @@ import type {MemberAttendanceHistory} from '../src/lib/members';
 // Read finalized member days only. Registration intentions and guests are not attendance.
 export async function memberAttendance(db:D1Database,userId:string):Promise<MemberAttendanceHistory>{
  const ready=await db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table' AND name IN ('event_finalizations','event_bills','event_management')").first<number>('n');
- if(ready!==3)return {available:false,events:[],hasMore:false};
+ if(ready!==3){return {available:false,events:[],hasMore:false};}
  const qualifications=!!await db.prepare("SELECT 1 FROM pragma_table_info('event_management') WHERE name='achievements_enabled'").first();
  const rows=(await db.prepare(`SELECT e.id,e.title,json_extract(m.venue,'$.name') AS venue,
  ${qualifications?'m.achievements_enabled':'0'} AS achievementsEnabled,json_group_array(DISTINCT day.value) AS days

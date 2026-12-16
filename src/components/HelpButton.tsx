@@ -13,6 +13,6 @@ function HelpDialog({title,children,onClose}:{title:string;children:ReactNode;on
 
 export default function HelpButton({label,title,children}:{label:string;title:string;children:ReactNode}){
  const [open,setOpen]=useState(false),trigger=useRef<HTMLButtonElement>(null),wasOpen=useRef(false);
- useEffect(()=>{if(open)wasOpen.current=true;else if(wasOpen.current){trigger.current?.focus({preventScroll:true});wasOpen.current=false;}},[open]);
+ useEffect(()=>{if(open){wasOpen.current=true;}else if(wasOpen.current){trigger.current?.focus({preventScroll:true});wasOpen.current=false;}},[open]);
  return <><button ref={trigger} type="button" className="context-help-button" aria-label={label} aria-haspopup="dialog" onClick={()=>setOpen(true)}>?</button>{open&&<HelpDialog title={title} onClose={()=>setOpen(false)}>{children}</HelpDialog>}</>;
 }

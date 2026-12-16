@@ -29,9 +29,9 @@ test('article reactions are public counts with exactly one private selection per
   const alice = await f.user(), bob = await f.user();
   await state(await read(f, id), { counts: counts(), reaction: null });
   const duplicate = await Promise.all([write(f, id, alice, 'heart'), write(f, id, alice, 'heart')]);
-  for (const response of duplicate) await state(response, { counts: counts({ heart: 1 }), reaction: 'heart' });
+  for (const response of duplicate) {await state(response, { counts: counts({ heart: 1 }), reaction: 'heart' });}
   const distinct = await Promise.all([write(f, id, alice, 'cry'), write(f, id, alice, 'angry')]);
-  for (const response of distinct) assert.equal(response.status, 200);
+  for (const response of distinct) {assert.equal(response.status, 200);}
   assert.equal(await f.sql('SELECT count(*) AS total FROM news_article_reactions WHERE article_id=?', id).first('total'), 1);
   await state(await write(f, id, alice, 'smile'), { counts: counts({ smile: 1 }), reaction: 'smile' });
   await state(await write(f, id, bob, 'laugh'), { counts: counts({ smile: 1, laugh: 1 }), reaction: 'laugh' });

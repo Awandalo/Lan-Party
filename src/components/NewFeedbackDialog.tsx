@@ -8,20 +8,20 @@ export default function NewFeedbackDialog({onClose,onCreated}:{onClose:(attempte
  const [kind,setKind]=useState('bug'),[title,setTitle]=useState(''),[description,setDescription]=useState('');
  const [pending,setPending]=useState(false),[error,setError]=useState(''),[uncertain,setUncertain]=useState(false);
  const operation=useRef(crypto.randomUUID()),sending=useRef(false),active=useRef(false),attempted=useRef(false);
- useEffect(()=>{active.current=true;const node=dialog.current;node?.showModal();heading.current?.focus();return()=>{active.current=false;if(node?.open)node.close();};},[]);
+ useEffect(()=>{active.current=true;const node=dialog.current;node?.showModal();heading.current?.focus();return()=>{active.current=false;if(node?.open){node.close();}};},[]);
  function changed(){operation.current=crypto.randomUUID();}
  async function submit(){
-  if(sending.current||!title.trim()||!description.trim())return;
+  if(sending.current||!title.trim()||!description.trim()){return;}
   attempted.current=true;sending.current=true;setPending(true);setError('');
   try{
    const result=await request<{requestId:string}>('/api/feedback/requests',{operationId:operation.current,kind,title,description});
-   if(!active.current)return;
+   if(!active.current){return;}
    refresh();onCreated(result.requestId);
   }catch(e){if(active.current){setError((e as Error).message);setUncertain(e instanceof FeedbackFailure&&e.uncertain);}}
-  finally{sending.current=false;if(active.current)setPending(false);}
+  finally{sending.current=false;if(active.current){setPending(false);}}
  }
  return <dialog ref={dialog} className="role-wizard feedback-dialog" aria-labelledby="feedback-create-heading"
-  onCancel={e=>{if(sending.current)e.preventDefault();}} onClose={()=>onClose(attempted.current)}>
+  onCancel={e=>{if(sending.current){e.preventDefault();}}} onClose={()=>onClose(attempted.current)}>
   <form className="feedback-form" onSubmit={e=>{e.preventDefault();void submit();}}>
    <div className="wizard-heading"><div><p className="eyebrow">Help improve our next LAN</p><h2 id="feedback-create-heading" ref={heading} tabIndex={-1}>New request</h2></div><button type="button" className="text-action" aria-label="Close new request" disabled={pending} onClick={()=>dialog.current?.close()}>✕</button></div>
    <p>{feedbackPrivacy}</p>

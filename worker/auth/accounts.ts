@@ -24,7 +24,7 @@ export function emailAddress(value: unknown): string {
     throw new Error('Invalid email address');
   }
   const parts = value.split('@');
-  if (parts.length !== 2) throw new Error('Invalid email address');
+  if (parts.length !== 2) {throw new Error('Invalid email address');}
   const [local, domain] = parts;
   if (!local || local.length > 64 || !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local)
     || local.startsWith('.') || local.endsWith('.') || local.includes('..')
@@ -59,6 +59,6 @@ export function newAccountId(): string {
 
 // Explicit allowlist prevents private profile fields from leaking through object spreads.
 export function publicAccount(account: { userId: string; nickname: string; memberNumber: string }) {
-  if (!isMemberNumber(account.memberNumber)) throw new Error('Account member number unavailable');
+  if (!isMemberNumber(account.memberNumber)) {throw new Error('Account member number unavailable');}
   return { userId: account.userId, nickname: validateNickname(account.nickname).display, memberNumber: account.memberNumber };
 }

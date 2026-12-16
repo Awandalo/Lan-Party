@@ -15,14 +15,14 @@ export interface MfaChallenge {
 // Password authentication enters here. The ordinary session store
 // independently rejects enabled factors; forgetting this boundary cannot bypass MFA.
 export async function completePrimary(db:D1Database,account:AccountIdentity,method:'password',now:number,primaryAt=now){
-  if(method!=='password'||!Number.isSafeInteger(primaryAt)||primaryAt<0||primaryAt>now)throw Error('Primary authentication unavailable');
+  if(method!=='password'||!Number.isSafeInteger(primaryAt)||primaryAt<0||primaryAt>now){throw Error('Primary authentication unavailable');}
   const factor=await mfaSchemaReady(db)?await db.prepare('SELECT factor_id FROM auth_totp_factors WHERE user_id=?')
     .bind(account.userId).first<{factor_id:string}>():null;
   if(!factor){
     const session=await issueSession(new D1SessionStore(db),account,now);
-    if(await mfaSchemaReady(db))await db.prepare(`INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at)
+    if(await mfaSchemaReady(db)){await db.prepare(`INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at)
       SELECT ?,id,auth_version,?,?,? FROM users WHERE id=? AND auth_version=? AND status='active'`)
-      .bind(await digestToken(session.token,'session'),method,primaryAt,primaryAt+300,account.userId,account.authVersion).run();
+      .bind(await digestToken(session.token,'session'),method,primaryAt,primaryAt+300,account.userId,account.authVersion).run();}
     return {kind:'session' as const,...session};
   }
   const token=randomMfaToken(),browser=randomMfaToken(),digest=await mfaDigest('transaction',token);
@@ -35,11 +35,11 @@ export async function completePrimary(db:D1Database,account:AccountIdentity,meth
       AND EXISTS(SELECT 1 FROM auth_totp_factors WHERE user_id=users.id AND factor_id=?) RETURNING token_digest`)
     .bind(digest,crypto.randomUUID(),await mfaDigest('browser',browser),factor.factor_id,method,primaryAt,now,now+300,
       account.userId,account.authVersion,now,factor.factor_id).first();
-  if(!created)throw Error('Authentication changed');
+  if(!created){throw Error('Authentication changed');}
   return {kind:'pending' as const,token,browser,expiresAt:now+300};
 }
 export async function pendingLogin(db:D1Database,token:string,browser:string,now:number){
-  if(!/^[a-f0-9]{64}$/.test(token)||!/^[a-f0-9]{64}$/.test(browser))return null;
+  if(!/^[a-f0-9]{64}$/.test(token)||!/^[a-f0-9]{64}$/.test(browser)){return null;}
   return db.prepare(`SELECT t.*,f.secret_ciphertext,f.secret_nonce,f.key_id,f.last_step,f.recovery_set_id
     FROM auth_mfa_transactions t JOIN users u ON u.id=t.user_id JOIN auth_totp_factors f ON f.user_id=u.id
     WHERE t.token_digest=? AND t.browser_digest=? AND t.purpose='login' AND t.phase='pending'
@@ -52,7 +52,7 @@ export async function pendingLogin(db:D1Database,token:string,browser:string,now
 // may hand out the raw token before the final consumption succeeds.
 export function sessionCompletion(db:D1Database,row:{user_id:string;auth_version:number;factor_id:string;primary_method:string;primary_authenticated_at:number},
   digest:string,now:number,method:'totp'|'recovery',verifiedAt=now){
-  if(row.primary_method!=='password')throw Error('Primary authentication unavailable');
+  if(row.primary_method!=='password'){throw Error('Primary authentication unavailable');}
   return [
     db.prepare(`INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at)
       SELECT ?,id,?,auth_version,?,? FROM users WHERE id=? AND auth_version=? AND status='active' AND changes()=1 RETURNING id`)
@@ -71,10 +71,10 @@ export async function completeMfa(db:D1Database,row:MfaChallenge,code:string,met
     {environment,userId:row.user_id,id:row.factor_id,purpose:'active'});
   if(method==='totp'){
     step=await verifyTotp(secret,code,now,row.last_step);
-    if(step===null)return null;
+    if(step===null){return null;}
   }else{
     verifier=await recoveryVerifier(row.user_id,row.recovery_set_id,code);
-    if(!verifier)return null;
+    if(!verifier){return null;}
   }
   const lease=reservation.activeCondition();
   const live=`${lease.sql} AND EXISTS(SELECT 1 FROM auth_mfa_transactions t JOIN users u ON u.id=t.user_id

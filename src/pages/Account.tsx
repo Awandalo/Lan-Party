@@ -8,11 +8,11 @@ import { formatMemberNumber } from '../lib/member-number';
 export default function Account() {
   const { session, status } = useAuth();
   const [busy, setBusy] = useState(false), [feedback, setFeedback] = useState('');
-  if (status === 'loading') return <p role="status">Checking your session…</p>;
-  if (status === 'error') return <section className="page-section"><h1>Account unavailable</h1><p>We could not check your session. Reload after trying again later.</p></section>;
-  if (!session) return <Navigate to="/login" replace />;
+  if (status === 'loading') {return <p role="status">Checking your session…</p>;}
+  if (status === 'error') {return <section className="page-section"><h1>Account unavailable</h1><p>We could not check your session. Reload after trying again later.</p></section>;}
+  if (!session) {return <Navigate to="/login" replace />;}
   async function resendVerification() {
-    if (busy || !session) return;
+    if (busy || !session) {return;}
     setBusy(true); setFeedback('');
     try {
       const response = await fetch('/api/auth/resend-verification', { method: 'POST', credentials: 'same-origin', redirect: 'error',

@@ -23,10 +23,10 @@ before(async () => {
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-      if (end <= 0 || end === 4) throw Error('Incomplete migration');
+      if (end <= 0 || end === 4) {throw Error('Incomplete migration');}
       statements.push(rest.slice(0, end)); rest = rest.slice(end).trim();
     }
-    if (name === '0011_create_member_numbers.sql') memberMigrationIndex = migrations.length;
+    if (name === '0011_create_member_numbers.sql') {memberMigrationIndex = migrations.length;}
     migrations.push(statements);
   }
 });
@@ -36,11 +36,11 @@ async function local(run, legacy = false) {
   try {
     const db = await mf.getD1Database('DB');
     assert.ok(Number.isInteger(memberMigrationIndex), 'Reviewed member-number migration must exist');
-    for (const sql of migrations.slice(0, memberMigrationIndex)) await db.batch(sql.map(s => db.prepare(s)));
+    for (const sql of migrations.slice(0, memberMigrationIndex)) {await db.batch(sql.map(s => db.prepare(s)));}
     const apply = async () => {
-      for (const sql of migrations.slice(memberMigrationIndex)) await db.batch(sql.map(s => db.prepare(s)));
+      for (const sql of migrations.slice(memberMigrationIndex)) {await db.batch(sql.map(s => db.prepare(s)));}
     };
-    if (!legacy) await apply();
+    if (!legacy) {await apply();}
     await run({ db, apply });
   } finally { await mf.dispose(); }
 }
@@ -132,6 +132,6 @@ test('64-bit INTEGER allocation and public formatting expand without JavaScript 
   const last = await user(db); assert.equal(await number(db, last), '9223372036854775807');
   assert.equal(formatMemberNumber(await number(db, last)), '#9223372036854775807');
   await assert.rejects(user(db));
-  for (const [value, display] of [['1','#0001'], ['11','#0011'], ['9999','#9999'], ['10000','#10000']]) assert.equal(formatMemberNumber(value), display);
-  for (const value of [11, '0','01','-1','1.5','9223372036854775808']) assert.equal(isMemberNumber(value), false);
+  for (const [value, display] of [['1','#0001'], ['11','#0011'], ['9999','#9999'], ['10000','#10000']]) {assert.equal(formatMemberNumber(value), display);}
+  for (const value of [11, '0','01','-1','1.5','9223372036854775808']) {assert.equal(isMemberNumber(value), false);}
 }));

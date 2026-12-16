@@ -30,13 +30,13 @@ test('anonymous initial HTML carries escaped event metadata, canonical/image URL
 }));
 test('Draft, unpublished, cancelled and unknown pages share a generic no-store fallback even with an owner session',()=>local(async f=>{
  const owner=await f.user({genuine:true}),ids=[];
- for(const state of [{status:'draft',listed:0},{status:'published',listed:0},{status:'cancelled',listed:0},{status:'archived',listed:1}])ids.push(await event(f,{...state,title:'Private fictional event',text:'Private fictional description'}));
+ for(const state of [{status:'draft',listed:0},{status:'published',listed:0},{status:'cancelled',listed:0},{status:'archived',listed:1}]){ids.push(await event(f,{...state,title:'Private fictional event',text:'Private fictional description'}));}
  ids.push(randomUUID(),'invalid','invalid/extra');
  let reference;
  for(const id of ids){
   const response=await get(f,id,{headers:{Cookie:'__Host-lan_session='+owner.token,'X-LAN-Session-Proof':owner.csrf}}),html=await response.text();
   assert.equal(response.status,404);assert.equal(response.headers.get('Cache-Control'),'no-store');assert.equal(meta(html,'og:url'),origin+'/events');assert.equal(meta(html,'robots'),'noindex');assert.equal(html.includes('Private fictional'),false);
-  const tags=html.slice(html.indexOf('<head>'),html.indexOf('</head>'));if(reference)assert.equal(tags,reference);else reference=tags;
+  const tags=html.slice(html.indexOf('<head>'),html.indexOf('</head>'));if(reference){assert.equal(tags,reference);}else {reference=tags;}
  }
  const id=await event(f);assert.equal((await get(f,id)).status,200);await f.sql('UPDATE event_management SET is_listed=0 WHERE event_id=?',id).run();assert.equal((await get(f,id,{headers:{'If-None-Match':'"fixture-shell"'}})).status,404);
  assert.equal((await get(f,id+'/registration')).status,404);

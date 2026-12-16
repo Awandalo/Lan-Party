@@ -18,7 +18,7 @@ test('title selection persists independently of badge, including no title and le
 }));
 
 test('title saves reject locked choices, extra fields, missing CSRF, stale revisions and revoked sessions',()=>local(async f=>{
- const s=await completed(f);for(const code of ['silver','lan-recruit','legendary','unknown',42,{}])assert.equal((await view(f,s,{revision:0,selectedCode:null,selectedTitleCode:code})).status,400);
+ const s=await completed(f);for(const code of ['silver','lan-recruit','legendary','unknown',42,{}]){assert.equal((await view(f,s,{revision:0,selectedCode:null,selectedTitleCode:code})).status,400);}
  const body={revision:0,selectedCode:null,selectedTitleCode:'first-lan'};
  assert.equal((await view(f,s,body,{'X-CSRF-Token':''})).status,403);assert.equal((await view(f,s,{...body,userId:s.outsider.id})).status,400);
  assert.equal(await f.sql('SELECT count(*) n FROM member_achievement_showcase').first('n'),0);

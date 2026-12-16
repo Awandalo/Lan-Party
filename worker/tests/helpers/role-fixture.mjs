@@ -99,7 +99,7 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
  let rest=(await readFile(new URL('../../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
- while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete SQL '+name);parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+ while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL '+name);}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
 async function local(run,count){
@@ -107,12 +107,12 @@ async function local(run,count){
  try{
  const db=await simulator.getD1Database('DB'),sql=(q,...args)=>db.prepare(q).bind(...args);
  const migrate=(index,after=[])=>db.batch([...migrations[index-1],...after].map(p=>db.prepare(p)));
- for(const parts of migrations.slice(0,count))await db.batch(parts.map(p=>db.prepare(p)));
+ for(const parts of migrations.slice(0,count)){await db.batch(parts.map(p=>db.prepare(p)));}
  const value=async()=> (await simulator.dispatchFetch(origin+'/fixture')).json();
  const user=async({admin=false,genuine=false}={})=>{
  const id=randomUUID(),time=await sql('SELECT unixepoch() n').first('n'),session=await value();
  await sql("INSERT INTO users(id,first_name,last_name,email,email_normalized,email_verified_at,created_at,updated_at) VALUES (?,'Fictional','Person',?,?,?,?,?)",id,id+'@example.test',id+'@example.test',time-10,time-10,time-10).run();
-  if(genuine)await sql("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,0 FROM roles WHERE code='admin'",id).run();
+  if(genuine){await sql("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,0 FROM roles WHERE code='admin'",id).run();}
  if(admin){
  await sql("INSERT OR IGNORE INTO roles(id,code,name,is_active,created_at,updated_at) VALUES ('30000000-0000-4000-8000-000000000001','fixture_admin','Fictional delegated staff',1,0,0)").run();
  await sql("INSERT OR IGNORE INTO role_permissions(role_id,permission_id,granted_at) SELECT '30000000-0000-4000-8000-000000000001',permission_id,0 FROM role_permissions WHERE role_id='1ff3ba6a-1567-4b90-bd5f-74d4d35a7ca7'").run();

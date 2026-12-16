@@ -49,7 +49,7 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
   let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
-  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete SQL');parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
 test('Wrangler DEV build identity matches its exact Worker and D1; default configuration cannot opt in',async()=>{
@@ -61,18 +61,18 @@ test('Wrangler DEV build identity matches its exact Worker and D1; default confi
 test('server eligibility needs a trusted DEV bundle plus every independent canonical configuration check',()=>{
  const gate=(url=origin,overrides={},headers={})=>gates.dev.mfaManagementEnvironment(new Request(url+'/api/auth/mfa/status',{headers}),{...config,...overrides});
  assert.equal(gate(),'dev');assert.equal(gate(origin,{}, {'Host':'dev.lan-party.club','X-Forwarded-Proto':'https'}),'dev');
- for(const url of ['https://lan-party.club','https://preview.example.test','https://lan-party-dev.servok.workers.dev','http://dev.lan-party.club','http://127.0.0.1:5173','https://dev.lan-party.club:8443'])assert.equal(gate(url),null,url);
+ for(const url of ['https://lan-party.club','https://preview.example.test','https://lan-party-dev.servok.workers.dev','http://dev.lan-party.club','http://127.0.0.1:5173','https://dev.lan-party.club:8443']){assert.equal(gate(url),null,url);}
  for(const overrides of [{AUTH_ENVIRONMENT:undefined},{AUTH_ENVIRONMENT:'prod'},{AUTH_PUBLIC_ORIGIN:'https://lan-party.club'},{AUTH_SESSION_MODE:'local-only'},
-  {AUTH_EMAIL_TRANSPORT:'local'},{MFA_ENCRYPTION_KEYS:undefined},{MFA_ACTIVE_KEY_ID:'missing'},{MFA_ENCRYPTION_KEYS:'invalid'}])assert.equal(gate(origin,overrides),null);
+  {AUTH_EMAIL_TRANSPORT:'local'},{MFA_ENCRYPTION_KEYS:undefined},{MFA_ACTIVE_KEY_ID:'missing'},{MFA_ENCRYPTION_KEYS:'invalid'}]){assert.equal(gate(origin,overrides),null);}
  for(const headers of [{Host:'lan-party.club'},{Origin:'https://lan-party.club'},{'X-Forwarded-Host':'dev.lan-party.club'},
-  {Forwarded:'host=dev.lan-party.club;proto=https'},{'X-Forwarded-Proto':'http'},{'Sec-Fetch-Site':'cross-site'}])assert.equal(gate(origin,{},headers),null);
- for(const name of ['default','wrong'])assert.equal(gates[name].mfaManagementEnvironment(new Request(origin),config),null,name);
- for(const host of ['localhost','127.0.0.1','[::1]'])assert.equal(gate('http://'+host+':5173',{AUTH_SESSION_MODE:'local-only',AUTH_EMAIL_TRANSPORT:'local'}),'local');
+  {Forwarded:'host=dev.lan-party.club;proto=https'},{'X-Forwarded-Proto':'http'},{'Sec-Fetch-Site':'cross-site'}]){assert.equal(gate(origin,{},headers),null);}
+ for(const name of ['default','wrong']){assert.equal(gates[name].mfaManagementEnvironment(new Request(origin),config),null,name);}
+ for(const host of ['localhost','127.0.0.1','[::1]']){assert.equal(gate('http://'+host+':5173',{AUTH_SESSION_MODE:'local-only',AUTH_EMAIL_TRANSPORT:'local'}),'local');}
 });
 test('frontend eligibility requires local development or the canonical hosted DEV build; no arbitrary MFA toggle',()=>{
  assert.equal(ui.mfaUiEligible(true,undefined,'http://localhost:5173'),true);
  assert.equal(ui.mfaUiEligible(false,'hosted-dev',origin),true);
- for(const host of ['https://lan-party.club','https://preview.example.test','https://lan-party-dev.servok.workers.dev','http://dev.lan-party.club','http://localhost:5173'])assert.equal(ui.mfaUiEligible(false,'hosted-dev',host),false,host);
+ for(const host of ['https://lan-party.club','https://preview.example.test','https://lan-party-dev.servok.workers.dev','http://dev.lan-party.club','http://localhost:5173']){assert.equal(ui.mfaUiEligible(false,'hosted-dev',host),false,host);}
  assert.equal(ui.mfaUiEligible(false,undefined,origin),false);assert.equal(ui.mfaUiEligible(false,'off',origin),false);
  assert.equal(ui.mfaUiEligible(true,undefined,'https://preview.example.test'),false);
 });
@@ -87,7 +87,7 @@ test('compiled frontend availability is closed on PROD/previews and agrees with 
    const module=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64')+'#'+encodeURIComponent(host));
    assert.equal(module.MFA_ENROLLMENT_AVAILABLE,expected,host);
   }
- }finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
+ }finally{if(previous===undefined){delete globalThis.window;}else {globalThis.window=previous;}}
 });
 test('frontend backend-status parsing fails closed on absent/malformed confirmation and propagates denial',async()=>{
  const code=(await build({entryPoints:['src/lib/mfa-status.ts'],bundle:true,write:false,format:'esm',platform:'node'})).outputFiles[0].text;
@@ -108,7 +108,7 @@ async function local(run,{bundle='dev',overrides={},enabled=false}={}){
   AUTH_TURNSTILE_SITE_KEY:'fixture-site-key',TURNSTILE_SECRET_KEY:'fictional-turnstile-secret',
   AUTH_DEV_RECIPIENT_ALLOWLIST:'["r3@example.test"]',RESEND_API_KEY:'fictional',AUTH_EMAIL_PROVIDER_DAILY_LIMIT:'100',AUTH_EMAIL_PROVIDER_MONTHLY_LIMIT:'3000',...(production?{AUTH_ENVIRONMENT:'prod',AUTH_PUBLIC_ORIGIN:origin,AUTH_SESSION_MODE:'hosted-prod',REGISTRATION_MODE:'hosted-prod',AUTH_PROD_EMAIL_DAILY_LIMIT:'60',AUTH_PROD_EMAIL_MONTHLY_LIMIT:'1000'}:{}),...overrides}}));
  try{
-  const db=await instance.getD1Database('DB');for(const part of migrations)await db.batch(part.map(s=>db.prepare(s)));
+  const db=await instance.getD1Database('DB');for(const part of migrations){await db.batch(part.map(s=>db.prepare(s)));}
   const call=async(action,...args)=>{const r=await instance.dispatchFetch(origin+'/fixture',{method:'POST',body:JSON.stringify({action,args})});assert.equal(r.status,200);return r.json();};
   const id=randomUUID(),time=Math.floor(Date.now()/1000);
   await db.prepare(`INSERT INTO users(id,first_name,last_name,email,email_normalized,email_verified_at,created_at,updated_at) VALUES (?,'Fictional','Tester','r3@example.test','r3@example.test',?,?,?)`).bind(id,time-600,time-600,time-600).run();
@@ -143,24 +143,24 @@ const enrollmentJourney = async({request,session,call,finish,db})=>{
  headers=await session(disabled);assert.deepEqual(await(await request('mfa/status',undefined,headers)).json(),{enabled:false,enrollmentAvailable:true});
  assert.equal(await db.prepare('SELECT count(*) FROM users').first('count(*)'),1);assert.equal(await call('sends'),2);
 };
-for(const bundle of ['dev','prod'])test(`${bundle}: enrollment, MFA login and management`,()=>local(enrollmentJourney,{bundle}));
+for(const bundle of ['dev','prod']){test(`${bundle}: enrollment, MFA login and management`,()=>local(enrollmentJourney,{bundle}));}
 test('default and mismatched bundles deny every management route but preserve password MFA login',async()=>{
- for(const bundle of ['default','wrong'])await local(async({request,session,finish,call})=>{
+ for(const bundle of ['default','wrong']){await local(async({request,session,finish,call})=>{
   const passwordLogin=await request('login',{email:'r3@example.test',password});assert.equal((await passwordLogin.clone().json()).next,'/mfa');
   const headers=await session(await finish(passwordLogin,await call('otp'),'totp'));
   assert.deepEqual(await(await request('mfa/status',undefined,headers)).json(),{enabled:true,enrollmentAvailable:false});
-  for(const path of ['enroll/start','enroll/verify','enroll/cancel','enroll/activate','manage/start','manage/verify','manage/finish','manage/cancel','step-up'])assert.equal((await request('mfa/'+path,{},headers)).status,404,path);
- },{bundle,enabled:true});
+  for(const path of ['enroll/start','enroll/verify','enroll/cancel','enroll/activate','manage/start','manage/verify','manage/finish','manage/cancel','step-up']){assert.equal((await request('mfa/'+path,{},headers)).status,404,path);}
+ },{bundle,enabled:true});}
 });
 test('canonical DEV APIs fail closed for proxy claims, aliases, wrong origin and incompatible configuration',async()=>{
  await local(async({request,session})=>{
   const headers=await session(await request('login',{email:'r3@example.test',password}));
-  for(const extra of [{Host:'lan-party.club'},{Forwarded:'host=dev.lan-party.club'},{'X-Forwarded-Host':'dev.lan-party.club'},{Origin:'https://evil.example.test'}])assert.equal((await request('mfa/enroll/start',{}, {...headers,...extra})).status,404);
-  for(const host of ['https://lan-party-dev.servok.workers.dev','https://preview.example.test','https://lan-party.club','http://127.0.0.1:5173'])assert.equal((await request('mfa/enroll/start',{},headers,host)).status,404);
+  for(const extra of [{Host:'lan-party.club'},{Forwarded:'host=dev.lan-party.club'},{'X-Forwarded-Host':'dev.lan-party.club'},{Origin:'https://evil.example.test'}]){assert.equal((await request('mfa/enroll/start',{}, {...headers,...extra})).status,404);}
+  for(const host of ['https://lan-party-dev.servok.workers.dev','https://preview.example.test','https://lan-party.club','http://127.0.0.1:5173']){assert.equal((await request('mfa/enroll/start',{},headers,host)).status,404);}
  });
- for(const overrides of [{AUTH_ENVIRONMENT:'prod'},{AUTH_ENVIRONMENT:''},{AUTH_EMAIL_TRANSPORT:'local'},{MFA_ACTIVE_KEY_ID:'missing'}])await local(async({request})=>{
+ for(const overrides of [{AUTH_ENVIRONMENT:'prod'},{AUTH_ENVIRONMENT:''},{AUTH_EMAIL_TRANSPORT:'local'},{MFA_ACTIVE_KEY_ID:'missing'}]){await local(async({request})=>{
   assert.equal((await request('mfa/enroll/start',{})).status,404);
- },{overrides});
+ },{overrides});}
 });
 
 async function restricted(f,login){
@@ -182,7 +182,7 @@ const recoveryJourney = async f=>{
  const setup=await request('mfa/recovery/setup',{},h);assert.equal(setup.status,200);const replacement=await setup.json();
  let op=await db.prepare('SELECT * FROM auth_mfa_recovery_operations').first();assert.equal(op.expires_at-op.created_at,300);
  const sealed={ciphertext:op.secret_ciphertext,nonce:op.secret_nonce,keyId:op.key_id},context={environment,userId:id,id:op.new_factor_id,purpose:'pending'};
- assert.equal(await call('decrypt',sealed,keys,context),replacement.secret);for(const other of ['local','dev','prod'].filter(value=>value!==environment))assert.equal(await call('decrypt',sealed,keys,{...context,environment:other}),null);
+ assert.equal(await call('decrypt',sealed,keys,context),replacement.secret);for(const other of ['local','dev','prod'].filter(value=>value!==environment)){assert.equal(await call('decrypt',sealed,keys,{...context,environment:other}),null);}
  // One guarded commit; a duplicate cannot switch twice or emit another notice.
  const code=await call('otp',replacement.secret),commit=await request('mfa/recovery/commit',{code},h);assert.equal(commit.status,200);const firstCodes=(await commit.json()).codes;assert.equal(firstCodes.length,10);
  assert.notEqual((await request('mfa/recovery/commit',{code},h)).status,200);assert.equal(await call('sends'),1);
@@ -209,7 +209,7 @@ const recoveryJourney = async f=>{
  assert.deepEqual((await db.prepare('SELECT * FROM member_numbers ORDER BY member_number').all()).results,ledger.results);assert.deepEqual(await db.prepare('SELECT * FROM user_password_credentials').first(),credentials);
  assert.equal((await db.prepare('PRAGMA foreign_key_check').all()).results.length,0);assert.equal(await db.prepare('PRAGMA quick_check').first('quick_check'),'ok');
 };
-for(const bundle of ['dev','prod'])test(`${bundle}: last-code replacement, bounded redisplay and fresh MFA login`,()=>local(recoveryJourney,{bundle,enabled:true}));
+for(const bundle of ['dev','prod']){test(`${bundle}: last-code replacement, bounded redisplay and fresh MFA login`,()=>local(recoveryJourney,{bundle,enabled:true}));}
 
 test('hosted recovery rejects stale primary proof until refreshed without extending its deadline',()=>local(async f=>{
  const {db,request}=f,h=await restricted(f,await request('login',{email:'r3@example.test',password}));
@@ -224,28 +224,28 @@ test('hosted recovery rejects stale primary proof until refreshed without extend
 
 test('restricted recovery shares fail-closed DEV matrix and never makes aliases or default builds eligible',async()=>{
  const actions=['status','start','setup','primary','commit','reveal','ack','cancel'];
- for(const bundle of ['default','wrong'])await local(async({request})=>{
-  for(const action of actions)assert.equal((await request('mfa/recovery/'+action,action==='status'?undefined:{})).status,404);
+ for(const bundle of ['default','wrong']){await local(async({request})=>{
+  for(const action of actions){assert.equal((await request('mfa/recovery/'+action,action==='status'?undefined:{})).status,404);}
   assert.notEqual((await request('mfa/recovery/primary',{password})).status,200);
- },{bundle});
+ },{bundle});}
  await local(async({request})=>{
   for(const extra of [{Host:'lan-party.club'},{Forwarded:'host=dev.lan-party.club'},{'X-Forwarded-Host':'dev.lan-party.club'},{'Sec-Fetch-Site':'cross-site'},{Origin:'https://evil.example.test'}]){
-   for(const action of actions)assert.equal((await request('mfa/recovery/'+action,action==='status'?undefined:{},extra)).status,404);
+   for(const action of actions){assert.equal((await request('mfa/recovery/'+action,action==='status'?undefined:{},extra)).status,404);}
    assert.notEqual((await request('mfa/recovery/primary',{password},extra)).status,200);
   }
-  for(const host of ['https://lan-party-dev.servok.workers.dev','https://preview.example.test','https://lan-party.club'])for(const action of actions)assert.equal((await request('mfa/recovery/'+action,action==='status'?undefined:{},{},host)).status,404);
+  for(const host of ['https://lan-party-dev.servok.workers.dev','https://preview.example.test','https://lan-party.club']){for(const action of actions){assert.equal((await request('mfa/recovery/'+action,action==='status'?undefined:{},{},host)).status,404);}}
  });
- for(const overrides of [{AUTH_ENVIRONMENT:'prod'},{AUTH_SESSION_MODE:'off'},{AUTH_EMAIL_TRANSPORT:'local'},{MFA_ENCRYPTION_KEYS:''},{MFA_ACTIVE_KEY_ID:'missing'}])await local(async({request})=>{
-  for(const action of actions)assert.equal((await request('mfa/recovery/'+action,action==='status'?undefined:{})).status,404);
- },{overrides});
+ for(const overrides of [{AUTH_ENVIRONMENT:'prod'},{AUTH_SESSION_MODE:'off'},{AUTH_EMAIL_TRANSPORT:'local'},{MFA_ENCRYPTION_KEYS:''},{MFA_ACTIVE_KEY_ID:'missing'}]){await local(async({request})=>{
+  for(const action of actions){assert.equal((await request('mfa/recovery/'+action,action==='status'?undefined:{})).status,404);}
+ },{overrides});}
 });
 
 test('explicit PROD identity cannot authorize DEV and DEV/default identities cannot authorize PROD',()=>{
  const prodOrigin='https://www.lan-party.club',prod={...config,AUTH_ENVIRONMENT:'prod',AUTH_PUBLIC_ORIGIN:prodOrigin,AUTH_SESSION_MODE:'hosted-prod'};
  const request=(origin,headers={})=>new Request(origin+'/api/auth/mfa/status',{headers});
  assert.equal(gates.prod.mfaManagementEnvironment(request(prodOrigin),prod),'prod');
- for(const bundle of ['dev','default','wrong'])assert.equal(gates[bundle].mfaManagementEnvironment(request(prodOrigin),prod),null);
+ for(const bundle of ['dev','default','wrong']){assert.equal(gates[bundle].mfaManagementEnvironment(request(prodOrigin),prod),null);}
  assert.equal(gates.prod.mfaManagementEnvironment(request(origin),config),null);
- for(const h of [{Host:'lan-party.club'},{Origin:origin},{Forwarded:'host=www.lan-party.club'},{'X-Forwarded-Host':'www.lan-party.club'},{'X-Forwarded-Proto':'http'},{'Sec-Fetch-Site':'cross-site'}])assert.equal(gates.prod.mfaManagementEnvironment(request(prodOrigin,h),prod),null);
- for(const overrides of [{AUTH_SESSION_MODE:'disabled'},{MFA_ACTIVE_KEY_ID:'missing'},{AUTH_ENVIRONMENT:'dev'}])assert.equal(gates.prod.mfaManagementEnvironment(request(prodOrigin),{...prod,...overrides}),null);
+ for(const h of [{Host:'lan-party.club'},{Origin:origin},{Forwarded:'host=www.lan-party.club'},{'X-Forwarded-Host':'www.lan-party.club'},{'X-Forwarded-Proto':'http'},{'Sec-Fetch-Site':'cross-site'}]){assert.equal(gates.prod.mfaManagementEnvironment(request(prodOrigin,h),prod),null);}
+ for(const overrides of [{AUTH_SESSION_MODE:'disabled'},{MFA_ACTIVE_KEY_ID:'missing'},{AUTH_ENVIRONMENT:'dev'}]){assert.equal(gates.prod.mfaManagementEnvironment(request(prodOrigin),{...prod,...overrides}),null);}
 });

@@ -21,7 +21,7 @@ async function until(read, label) {
   const end = Date.now() + 8000;
   while (Date.now() < end) {
     const value = await read();
-    if (value) return value;
+    if (value) {return value;}
     await delay(50);
   }
   throw Error('Timed out waiting for ' + label);
@@ -35,7 +35,7 @@ async function cdp(method, params = {}) {
       timeout = setTimeout(() => reject(new Error('Browser did not respond to ' + method)), 5000);
       socket.addEventListener('message', event => {
         const reply = JSON.parse(event.data);
-        if (reply?.id === id) resolve(reply);
+        if (reply?.id === id) {resolve(reply);}
       }, { signal: listener.signal });
       socket.send(JSON.stringify({ id, method, params }));
     });
@@ -100,17 +100,17 @@ before(async () => {
     }
     const json = (status, data) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(data));
     const state = states.get(route?.[2]);
-    if (!state) return json(404, { error: 'Unexpected fixture request' });
+    if (!state) {return json(404, { error: 'Unexpected fixture request' });}
     if (req.method === 'POST') {
       let raw = '';
-      for await (const chunk of req) raw += chunk;
+      for await (const chunk of req) {raw += chunk;}
       const body = JSON.parse(raw);
       if (body.action === 'instructions') {
-        if (++state.instructionPosts === 1) return json(400, { error: 'Fictional save rejected. Check the instructions and retry.' });
+        if (++state.instructionPosts === 1) {return json(400, { error: 'Fictional save rejected. Check the instructions and retry.' });}
         state.instructions = body.instructions;
         return json(200, { revision: ++state.revision });
       }
-      if (body.action !== 'finalize') return json(400, { error: 'Unexpected fixture action' });
+      if (body.action !== 'finalize') {return json(400, { error: 'Unexpected fixture action' });}
       state.finalizeRevisions.push(body.revision);
       if (route[2] === 'changed' && state.finalizeRevisions.length === 1) {
         state.revision++;
@@ -119,11 +119,11 @@ before(async () => {
       state.finalized = true;
       return json(200, { revision: ++state.revision });
     }
-    if (route[1] === 'review') return json(200, {
+    if (route[1] === 'review') {return json(200, {
       revision: state.revision, ended: true, open: false, canFinance: true, rentalCents: 10000,
       days: [], people: [], anonymousDays: [], anonymousPeople: 0, deletedAccounts: 0, activity: [],
       settings: { payment_url: '', instructions: state.instructions },
-    });
+    });}
     if (route[2] === 'refresh' && state.finalized && !state.failedRead) {
       state.failedRead = true;
       return json(503, { error: 'Fictional bills refresh unavailable.' });
@@ -143,12 +143,12 @@ before(async () => {
   let launchError;
   browser.once('error', error => { launchError = error; });
   const portFile = join(profile, 'DevToolsActivePort');
-  await until(() => { if (launchError) throw launchError; return existsSync(portFile); }, 'browser startup');
+  await until(() => { if (launchError) {throw launchError;} return existsSync(portFile); }, 'browser startup');
   const port = (await readFile(portFile, 'utf8')).split(/\r?\n/)[0];
   const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(5000) })).json();
   socket = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
   await until(() => {
-    if (socket.readyState === WebSocket.CLOSED) throw new Error('Browser debugger connection closed');
+    if (socket.readyState === WebSocket.CLOSED) {throw new Error('Browser debugger connection closed');}
     return socket.readyState === WebSocket.OPEN;
   }, 'browser debugger connection');
 }, { timeout: 25000 });

@@ -79,4 +79,8 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 | `unicorn/prefer-string-replace-all` | 6 | 15 | 35 | 3 |
 | **Total** | **2,005** | **1,592** | **2,045** | **182** |
 
-Re-enable one rule at a time in a separate review with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason. A green baseline means the active rules passed. The table is the worklist for rules with existing debt.
+## Rule follow-ups
+
+- `curly` is enabled without an exception. The first follow-up adds the missing braces for all 2,429 diagnostics in the initial inventory. The counts above record the initial scan.
+
+Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.

@@ -18,5 +18,5 @@ test('frontend defaults off and explicit hosted flags isolate DEV/PROD and deny 
         assert.equal(mode.authUIEnabled(), local || flag === 'hosted-dev' && origin === 'https://dev.lan-party.club' || flag === 'hosted-prod' && origin === 'https://www.lan-party.club');
       }
     }
-  } finally { if (previous === undefined) delete globalThis.window; else globalThis.window = previous; }
+  } finally { if (previous === undefined) {delete globalThis.window;} else {globalThis.window = previous;} }
 });

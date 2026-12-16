@@ -14,5 +14,5 @@ test('fictional registration preview is restricted to loopback development and c
    }
    delete globalThis.window;assert.equal(registrationPreviewEnabled(),false);
   }
- }finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
+ }finally{if(previous===undefined){delete globalThis.window;}else {globalThis.window=previous;}}
 });

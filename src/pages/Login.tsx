@@ -3,7 +3,7 @@ import '../CSS/Login_style.css';
 import LocalLogin from '../components/LocalLogin';
 
 export default function Login() {
-  if ((AUTH_UI_AVAILABLE && authUIEnabled())) return <LocalLogin />;
+  if ((AUTH_UI_AVAILABLE && authUIEnabled())) {return <LocalLogin />;}
   return (
     <section className="page-section login-page">
       <div className="panel login-card">

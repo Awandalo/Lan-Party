@@ -63,10 +63,10 @@ test('public periods and next-event selection include ongoing events and publish
  await f.sql('UPDATE event_management SET starts_at=1,ends_at=2 WHERE event_id=?',id).run();
  assert.equal((await(await f.request('events?period=past')).json()).events[0].id,id);
  assert.equal((await f.request('events/'+id)).status,200);
- for(const query of ['period=invalid','limit=2','period=past&period=upcoming','private=1'])assert.equal((await f.request('events?'+query)).status,400);
+ for(const query of ['period=invalid','limit=2','period=past&period=upcoming','private=1']){assert.equal((await f.request('events?'+query)).status,400);}
  assert.equal((await f.request('events/'+id+'?private=1')).status,400);
  assert.equal((await f.request('events',null,{})).status,405);
- for(const origin of ['https://www.lan-party.club','https://lan-party.club','https://preview.example.test','https://lan-party-dev.workers.dev'])assert.equal((await f.fetch(origin+'/api/events')).status,404);
+ for(const origin of ['https://www.lan-party.club','https://lan-party.club','https://preview.example.test','https://lan-party-dev.workers.dev']){assert.equal((await f.fetch(origin+'/api/events')).status,404);}
 }));
 test('0028 retains every audit row and allocated sequence; old schemas stay gated',()=>local(async f=>{
  // An allocated-but-empty sequence must survive, along with deleted-event audit.

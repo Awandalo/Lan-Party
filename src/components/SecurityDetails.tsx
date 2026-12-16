@@ -13,18 +13,18 @@ export function SecurityDetailsLayout({children}:{children:ReactNode}){
 export default function SecurityDetails({children,open,title,className='',onClose,disabled=false,controlsId}:{children:ReactNode;open:boolean;title:string;className?:string;onClose?:()=>void;disabled?:boolean;controlsId?:string}){
  const host=useContext(DetailsHost),panel=useRef<HTMLElement>(null);
  useEffect(()=>{
-  if(!open||!host)return;
+  if(!open||!host){return;}
   const frame=requestAnimationFrame(()=>{
    // Existing action-specific autofocus takes precedence over this region focus.
-   if(panel.current&&!panel.current.contains(document.activeElement))panel.current.focus({preventScroll:true});
+   if(panel.current&&!panel.current.contains(document.activeElement)){panel.current.focus({preventScroll:true});}
   });
   return()=>cancelAnimationFrame(frame);
  },[open,host]);
  // Standalone action screens retain their established layout and lifecycle.
- if(host===undefined)return children;
- if(!host)return null;
+ if(host===undefined){return children;}
+ if(!host){return null;}
  function close(){
-  if(disabled)return;
+  if(disabled){return;}
   onClose?.();
   requestAnimationFrame(()=>{
    const trigger=[...document.querySelectorAll<HTMLButtonElement>('button[aria-controls]')].find(button=>button.getAttribute('aria-controls')===controlsId);

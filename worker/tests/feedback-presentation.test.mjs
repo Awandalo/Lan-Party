@@ -24,13 +24,13 @@ test('feedback entry has an accessible bug link and no duplicate Settings destin
 });
 test('manual GitHub brief is a blank technical scaffold and opens only the fixed repository without private URL parameters',()=>{
  assert.equal(ui.PUBLIC_ISSUE_URL,'https://github.com/Awandalo/Lan-Party/issues/new');assert.ok(!ui.PUBLIC_ISSUE_URL.includes('?'));
- for(const heading of ['Problem / value','Expected behavior','Acceptance criteria','implementation requires owner authorization'])assert.ok(ui.publicFeedbackTemplate.includes(heading));
+ for(const heading of ['Problem / value','Expected behavior','Acceptance criteria','implementation requires owner authorization']){assert.ok(ui.publicFeedbackTemplate.includes(heading));}
  assert.doesNotMatch(ui.publicFeedbackTemplate,/@example|userId|requestId|Fictional|token|email/);
 });
 test('private feedback DTOs reject malformed or oversized pages and events',()=>{
  const row={id:'50000000-0000-4000-8000-000000000001',kind:'bug',title:'Fictional',decision:'pending',progress:'new',revision:1};
  assert.equal(ui.validFeedbackRead({requests:[row],nextCursor:null}),true);
- for(const value of [{requests:Array(21).fill(row),nextCursor:null},{requests:[{...row,progress:'unknown'}],nextCursor:null},{request:{...row,description:'Test'},events:[{sequence:'bad'}],through:'1',nextBefore:null}])assert.equal(ui.validFeedbackRead(value),false);
+ for(const value of [{requests:Array(21).fill(row),nextCursor:null},{requests:[{...row,progress:'unknown'}],nextCursor:null},{request:{...row,description:'Test'},events:[{sequence:'bad'}],through:'1',nextBefore:null}]){assert.equal(ui.validFeedbackRead(value),false);}
 });
 
 test('member compose uses a named native dialog with required bounded fields and explicit cancel/submit controls',()=>{
@@ -68,5 +68,5 @@ test('unchanged, nullable issue links and malformed historical pairs have truthf
  assert.match(ui.delta(JSON.stringify({decision:{before:'pending',after:'pending'}})),/No field changes recorded/);
  assert.match(ui.delta(JSON.stringify({issue:{before:null,after:44}})),/None.*44/);
  assert.match(ui.delta(JSON.stringify({issue:{before:44,after:null}})),/44.*None/);
- for(const value of [null,[],{decision:null},{decision:{before:'pending'}}])assert.match(ui.delta(JSON.stringify(value)),/Change details unavailable/);
+ for(const value of [null,[],{decision:null},{decision:{before:'pending'}}]){assert.match(ui.delta(JSON.stringify(value)),/Change details unavailable/);}
 });

@@ -18,7 +18,7 @@ const titles: Record<string, string> = {
 };
 
 export function administrationDocumentTitle(pathname:string,heading?:string){
-  if(!/^\/manage(?:\/|$)/.test(pathname))return null;
+  if(!/^\/manage(?:\/|$)/.test(pathname)){return null;}
   return /^\/manage\/users\/[^/]+$/.test(pathname)&&heading==='Members'?'Member details':heading??null;
 }
 

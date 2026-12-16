@@ -8,8 +8,8 @@ async function setup(f,status='draft'){
  const body={action:'create',operationId:randomUUID(),locationId:location,locationRevision:0,title:'Fictional deletion LAN',description:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Fictional event description'}]}]},startsAt:Date.parse('2030-03-01T17:00Z')/1000,endsAt:Date.parse('2030-03-03T19:00Z')/1000,minimumParticipants:1,maxGuests:1};
  const response=await call(f,admin,body);assert.equal(response.status,200);const {id}=await response.json();
  const change=(action,revision=0)=>({action,id,revision,operationId:randomUUID(),confirmation:body.title});
- if(status==='published')assert.equal((await call(f,admin,change('publish'))).status,200);
- if(status==='cancelled')assert.equal((await call(f,admin,change('cancel'))).status,200);
+ if(status==='published'){assert.equal((await call(f,admin,change('publish'))).status,200);}
+ if(status==='cancelled'){assert.equal((await call(f,admin,change('cancel'))).status,200);}
  return {admin,location,body,id,change,revision:status==='draft'?0:1};
 }
 test('deleting any never-registered lifecycle state removes public URLs but preserves source location and durable logs',()=>local(async f=>{
@@ -17,7 +17,7 @@ test('deleting any never-registered lifecycle state removes public URLs but pres
   const {admin,id,location,change,revision}=await setup(f,status);
   if(status==='published'){assert.equal((await f.request('events/'+id)).status,200);assert.equal((await f.fetch('http://127.0.0.1:5173/events/'+id)).status,200);}
   assert.equal((await call(f,admin,change('delete',revision))).status,200);
-  for(const table of ['events','event_days','event_management'])assert.equal(await f.sql('SELECT count(*) n FROM '+table+' WHERE '+(table==='events'?'id':'event_id')+'=?',id).first('n'),0);
+  for(const table of ['events','event_days','event_management']){assert.equal(await f.sql('SELECT count(*) n FROM '+table+' WHERE '+(table==='events'?'id':'event_id')+'=?',id).first('n'),0);}
   assert.equal(await f.sql('SELECT count(*) n FROM locations WHERE id=?',location).first('n'),1);
   assert.equal((await f.request('events/'+id)).status,404);const html=await f.fetch('http://127.0.0.1:5173/events/'+id);assert.equal(html.status,404);assert.equal((await html.text()).includes('Fictional deletion LAN'),false);
   const log=(await f.sql('SELECT event_id,event_reference,event_title,operation FROM event_activity WHERE event_reference=? ORDER BY sequence',id).all()).results;
@@ -28,7 +28,7 @@ test('retained anonymous history from either aggregate locks dates and blocks de
  for(const kind of ['event','day']){
   const {admin,id,body,change}=await setup(f),day=await f.sql('SELECT id FROM event_days WHERE event_id=? LIMIT 1',id).first('id');
   // Model a retained pre-0027 aggregate with no remaining identifying rows.
-  if(kind==='event')await f.sql('INSERT INTO anonymous_event_registrations(event_id,total) VALUES (?,1)',id).run();else await f.sql('INSERT INTO anonymous_day_registrations(event_day_id,event_id,total) VALUES (?,?,1)',day,id).run();
+  if(kind==='event'){await f.sql('INSERT INTO anonymous_event_registrations(event_id,total) VALUES (?,1)',id).run();}else {await f.sql('INSERT INTO anonymous_day_registrations(event_day_id,event_id,total) VALUES (?,?,1)',day,id).run();}
   assert.equal(await f.sql('SELECT registration_recorded FROM events WHERE id=?',id).first('registration_recorded'),0);
   const listed=await(await call(f,admin)).json();assert.equal(listed.events.find(e=>e.id===id).registrationHistory,1);
   assert.equal((await call(f,admin,change('delete'))).status,409);assert.equal((await call(f,admin,change('cancel'))).status,409);

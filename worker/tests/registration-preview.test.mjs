@@ -64,5 +64,5 @@ test('capacity cannot drop below confirmed headcount and ended/cancelled events 
  s=act(save(initial(),'alice'),{action:'cancel-event'});assert.equal(s.confirmed.length,0);assert.equal(s.waiting.length,0);assert.equal(s.parties[0].active,false);assert.throws(()=>act(s,{action:'open'}),/ended or cancelled/);
 });
 test('revision fence rejects stale state and invalid input leaves state unchanged',()=>{
- const s=save(initial(),'alice');assert.throws(()=>change(s,0,{action:'cancel',owner:'alice'}),/changed/);const before=structuredClone(s);for(const draft of [{days:[],guests:[]},{days:['not-an-event-day'],guests:[]},{days,guests:[guest(1),guest(2),guest(3)]},{days,guests:[{...guest(1),email:'invalid'}]}])assert.throws(()=>change(s,s.revision,{action:'save',owner:'bob',draft}));assert.deepEqual(s,before);
+ const s=save(initial(),'alice');assert.throws(()=>change(s,0,{action:'cancel',owner:'alice'}),/changed/);const before=structuredClone(s);for(const draft of [{days:[],guests:[]},{days:['not-an-event-day'],guests:[]},{days,guests:[guest(1),guest(2),guest(3)]},{days,guests:[{...guest(1),email:'invalid'}]}]){assert.throws(()=>change(s,s.revision,{action:'save',owner:'bob',draft}));}assert.deepEqual(s,before);
 });

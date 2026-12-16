@@ -26,7 +26,7 @@ test('skip at early finalization persists across reads and blocks member/guest p
 
 test('normal finalization retains explicit preview/send behavior; malformed skip and missing CSRF cannot close an event',()=>local(async f=>{
  const s=await paymentExample(f),base={confirmation:'Fictional payment info LAN',acknowledgeEarly:true};
- for(const skipPaymentEmails of ['true',1,null])assert.equal((await s.command('finalize',{...base,skipPaymentEmails})).status,400);
+ for(const skipPaymentEmails of ['true',1,null]){assert.equal((await s.command('finalize',{...base,skipPaymentEmails})).status,400);}
  assert.equal((await s.command('finalize',{...base,skipPaymentEmails:true},s.admin,{'X-CSRF-Token':''})).status,403);
  assert.equal(await f.sql('SELECT count(*) n FROM event_finalizations').first('n'),0);
  assert.equal((await s.command('finalize',{...base,skipPaymentEmails:false})).status,200);

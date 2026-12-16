@@ -15,7 +15,7 @@ export default function ResetPassword() {
   function discardProof() { clearResetLink(); setProof(null); }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !proof) return;
+    if (busy || !proof) {return;}
     const form = event.currentTarget, data = new FormData(form);
     const input = { ...proof, password: String(data.get('password') ?? '') };
     if (Array.from(input.password).length < 12 || Array.from(input.password).length > 128) {
@@ -32,13 +32,13 @@ export default function ResetPassword() {
         setFeedback('');
         await refresh();
       } else if (response.status === 400) { discardProof(); setFeedback('The link or password was not accepted. Request a new link and use a password of 12–128 characters.'); }
-      else if (response.status === 429) setFeedback('Too many attempts. Please wait up to one hour, then request a fresh link.');
-      else setFeedback('Password recovery is unavailable. No success was confirmed. Please try again later.');
+      else if (response.status === 429) {setFeedback('Too many attempts. Please wait up to one hour, then request a fresh link.');}
+      else {setFeedback('Password recovery is unavailable. No success was confirmed. Please try again later.');}
     } catch { setFeedback('The result is uncertain. Try logging in with your new password before requesting another reset. No automatic retry was made.'); }
     finally {
       input.password = '';
       const field = form.elements.namedItem('password');
-      if (field instanceof HTMLInputElement) field.value = '';
+      if (field instanceof HTMLInputElement) {field.value = '';}
       setBusy(false); requestAnimationFrame(() => (document.getElementById('reset-success') ?? feedbackRef.current)?.focus());
     }
   }

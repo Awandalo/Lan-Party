@@ -16,10 +16,10 @@ export class MemberReadCache {
  private listeners = new Set<()=>void>();
  subscribe = (listener:()=>void) => {this.listeners.add(listener);return ()=>{this.listeners.delete(listener);};};
  get = (href:string) => this.entries.get(href);
- private publish() {for(const listener of this.listeners)listener();}
+ private publish() {for(const listener of this.listeners){listener();}}
  private cancel() {
   this.generation++;
-  for(const abort of this.pending.values())abort.abort();
+  for(const abort of this.pending.values()){abort.abort();}
   this.pending.clear();this.completed.clear();
  }
  private clear() {this.cancel();this.entries.clear();this.completed.clear();}
@@ -36,8 +36,8 @@ export class MemberReadCache {
   this.revision=access.revision??0;
  }
  read(href:string, load:(signal:AbortSignal)=>Promise<Omit<MemberReadResult,'loading'>>,maxAge=0) {
-  if(!this.context || this.pending.has(href))return;
-  if(maxAge>0 && this.entries.get(href)?.data && this.clock()-(this.completed.get(href)??-Infinity)<maxAge)return;
+  if(!this.context || this.pending.has(href)){return;}
+  if(maxAge>0 && this.entries.get(href)?.data && this.clock()-(this.completed.get(href)??-Infinity)<maxAge){return;}
   const generation=this.generation,abort=new AbortController();
   // Evict oldest entries rather than accumulating a private directory in memory.
   if(!this.entries.has(href) && this.entries.size>=8) {
@@ -49,14 +49,14 @@ export class MemberReadCache {
   // A route's auth effect can advance validation in this same React effect pass.
   // Let it cancel the superseded read before any network request starts.
   void Promise.resolve().then(async()=>{
-   if(abort.signal.aborted)return null;
+   if(abort.signal.aborted){return null;}
    try{return await load(abort.signal);}
    catch{return {data:null,message:'Members are temporarily unavailable. Please try again.'};}
   }).then(result=>{
-   if(!result || generation!==this.generation || abort.signal.aborted)return;
+   if(!result || generation!==this.generation || abort.signal.aborted){return;}
    this.pending.delete(href);
-   if(!result.data)this.clear();
-   if(result.data)this.completed.set(href,this.clock());
+   if(!result.data){this.clear();}
+   if(result.data){this.completed.set(href,this.clock());}
    this.entries.set(href,{...result,loading:false});this.publish();
   });
  }

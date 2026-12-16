@@ -13,7 +13,7 @@ export default function Registration() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy) {return;}
     const form = event.currentTarget;
     const data = new FormData(form);
     const fields = ['nickname', 'firstName', 'lastName', 'email', 'password'] as const;
@@ -44,9 +44,9 @@ export default function Registration() {
     } finally {
       input.password = '';
       const passwordInput = form.elements.namedItem('password');
-      if (passwordInput instanceof HTMLInputElement) passwordInput.value = '';
+      if (passwordInput instanceof HTMLInputElement) {passwordInput.value = '';}
       const setupInput = form.elements.namedItem('ownerSetupCode');
-      if (setupInput instanceof HTMLInputElement) setupInput.value = '';
+      if (setupInput instanceof HTMLInputElement) {setupInput.value = '';}
       data.delete('ownerSetupCode');
       setBusy(false);
       requestAnimationFrame(() => feedbackRef.current?.focus());

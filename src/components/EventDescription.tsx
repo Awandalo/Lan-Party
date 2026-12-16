@@ -6,7 +6,7 @@ export default function EventDescription({source}:{source:string}){
  function render(node:EventNode,key:string):ReactNode{
   if(node.type==='text'){
    let text:ReactNode=node.text;
-   for(const mark of [...node.marks??[]].reverse())text=mark.type==='link'?<a href={mark.attrs!.href} target="_blank" rel="noreferrer" key={key+mark.type}>{text}</a>:createElement(({bold:'strong',italic:'em',underline:'u',strike:'s'} as const)[mark.type as 'bold'],{key:key+mark.type},text);
+   for(const mark of [...node.marks??[]].reverse()){text=mark.type==='link'?<a href={mark.attrs!.href} target="_blank" rel="noreferrer" key={key+mark.type}>{text}</a>:createElement(({bold:'strong',italic:'em',underline:'u',strike:'s'} as const)[mark.type as 'bold'],{key:key+mark.type},text);}
    return <Fragment key={key}>{text}</Fragment>;
   }
   const content=node.content?.map((child,i)=>render(child,key+'.'+i));

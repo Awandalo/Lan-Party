@@ -15,7 +15,7 @@ export async function sessionCsrfToken(sessionDigest: string, secret: string): P
 export async function isValidMutationRequest(request: Request, trustedOrigin: string,
   sessionDigest: string, csrfSecret: string): Promise<boolean> {
   const origin = new URL(trustedOrigin);
-  if (origin.protocol !== 'https:' || origin.origin !== trustedOrigin) throw new Error('Invalid trusted origin');
+  if (origin.protocol !== 'https:' || origin.origin !== trustedOrigin) {throw new Error('Invalid trusted origin');}
   return checkMutation(request, trustedOrigin, sessionDigest, csrfSecret);
 }
 
@@ -25,7 +25,7 @@ export async function isValidLocalMutationRequest(request: Request, trustedOrigi
   sessionDigest: string, csrfSecret: string): Promise<boolean> {
   const origin = new URL(trustedOrigin);
   if (origin.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname)
-    || origin.origin !== trustedOrigin) throw new Error('Invalid local trusted origin');
+    || origin.origin !== trustedOrigin) {throw new Error('Invalid local trusted origin');}
   return checkMutation(request, trustedOrigin, sessionDigest, csrfSecret);
 }
 
@@ -34,10 +34,10 @@ async function checkMutation(request: Request, trustedOrigin: string,
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)
     || request.headers.get('Origin') !== trustedOrigin
     || request.headers.get('X-LAN-Request') !== '1'
-    || request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return false;
+    || request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {return false;}
   const submitted = request.headers.get('X-CSRF-Token');
   const bytes = submitted ? fromHex(submitted, 32) : null;
-  if (!bytes) return false;
+  if (!bytes) {return false;}
   const expected = fromHex(await sessionCsrfToken(sessionDigest, csrfSecret), 32)!;
   return crypto.subtle.timingSafeEqual(bytes, expected);
 }

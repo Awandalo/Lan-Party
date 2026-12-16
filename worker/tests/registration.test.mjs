@@ -21,7 +21,7 @@ before(async () => {
     const sql = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-      if (end <= 0 || end === 4) throw Error('Incomplete migration');
+      if (end <= 0 || end === 4) {throw Error('Incomplete migration');}
       sql.push(rest.slice(0, end)); rest = rest.slice(end).trim();
     }
     migrations.push(sql);
@@ -34,7 +34,7 @@ async function local(run, overrides = {}, omitLimits = false) {
       PASSWORD_PEPPER: pepper, AUTH_RATE_LIMIT_SECRET: rateSecret, ...overrides } }));
   try {
     const db = await instance.getD1Database('DB');
-    for (const statements of omitLimits ? migrations.filter((_, index) => index !== 8) : migrations) await db.batch(statements.map(s => db.prepare(s)));
+    for (const statements of omitLimits ? migrations.filter((_, index) => index !== 8) : migrations) {await db.batch(statements.map(s => db.prepare(s)));}
     let ordinal = 0;
     const submit = (input = original, options = {}) => {
       const { headers = {}, ...rest } = options;
@@ -53,7 +53,7 @@ test('registration creates a private unverified account, unique nickname and ind
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const body = await response.json();
   assert.deepEqual(Object.keys(body), ['message']);
-  for (const value of Object.values(original)) assert.equal(JSON.stringify(body).includes(value), false);
+  for (const value of Object.values(original)) {assert.equal(JSON.stringify(body).includes(value), false);}
   const user = await db.prepare('SELECT * FROM users').first();
   assert.match(user.id, /^[a-f0-9-]{36}$/);
   assert.equal(user.first_name, original.firstName); assert.equal(user.last_name, original.lastName);
@@ -100,21 +100,21 @@ test('duplicate normalized email and case-insensitive nickname are indistinguish
     { ...original, email: 'other@example.test', nickname: 'pLaYeR oNe' }]) {
     const response = await submit(input); assert.equal(response.status, 202); assert.equal(await response.text(), expected);
   }
-  for (const table of ['users', 'user_nicknames', 'user_password_credentials']) assert.equal(await count(db, table), 1);
+  for (const table of ['users', 'user_nicknames', 'user_password_credentials']) {assert.equal(await count(db, table), 1);}
   assert.equal(await db.prepare('SELECT password_hash FROM user_password_credentials').first('password_hash'), credential);
 }));
 
 test('concurrent duplicate registrations create exactly one complete account', () => local(async ({ db, submit }) => {
   const responses = await Promise.all([submit(), submit()]);
   assert.deepEqual(responses.map(r => r.status), [202, 202]);
-  for (const table of ['users', 'user_nicknames', 'user_password_credentials']) assert.equal(await count(db, table), 1);
+  for (const table of ['users', 'user_nicknames', 'user_password_credentials']) {assert.equal(await count(db, table), 1);}
 }));
 
 test('credential insert failure atomically rolls back profile and nickname', () => local(async ({ db, submit }) => {
   await db.exec("CREATE TRIGGER test_registration_failure BEFORE INSERT ON user_password_credentials BEGIN SELECT RAISE(ABORT,'Fictional storage failure'); END;");
   const response = await submit(); assert.equal(response.status, 503);
   assert.equal((await response.text()).includes('storage'), false);
-  for (const table of ['users', 'user_nicknames', 'user_password_credentials']) assert.equal(await count(db, table), 0);
+  for (const table of ['users', 'user_nicknames', 'user_password_credentials']) {assert.equal(await count(db, table), 0);}
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM member_numbers WHERE registered=1').first('n'), 0);
 }));
 
@@ -154,12 +154,12 @@ test('per-IP rate limit persists in D1 and concurrent requests cannot bypass it'
   assert.equal(await count(db, 'users'), 0);
 }));
 test('normalized-account limiter applies across different IPs', () => local(async ({ db, submit }) => {
-  for (let i = 0; i < 3; i++) assert.equal((await submit({ ...original, email: i % 2 ? 'PLAYER@example.test' : original.email })).status, 202);
+  for (let i = 0; i < 3; i++) {assert.equal((await submit({ ...original, email: i % 2 ? 'PLAYER@example.test' : original.email })).status, 202);}
   const denied = await submit(); assert.equal(denied.status, 429); assert.equal(denied.headers.get('retry-after'), '3600');
   assert.equal(await count(db, 'users'), 1);
 }));
 test('global admission cap bounds downstream work and limiter-key cardinality', () => local(async ({ db, submit }) => {
-  for (let i = 0; i < 30; i++) assert.equal((await submit({ ...original, password: 'short' })).status, 400);
+  for (let i = 0; i < 30; i++) {assert.equal((await submit({ ...original, password: 'short' })).status, 400);}
   assert.equal((await submit()).status, 429);
   assert.equal(await count(db, 'registration_rate_limits'), 31);
   assert.equal(await count(db, 'users'), 0);

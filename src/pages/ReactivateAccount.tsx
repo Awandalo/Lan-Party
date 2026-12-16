@@ -15,11 +15,11 @@ export default function ReactivateAccount(){
   setPhase('checking');setMessage('');
   try{
    const r=invitation.current?await fetch('/api/auth/lifecycle/reactivation/inspect',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1'},body:JSON.stringify({token:invitation.current}),signal}):await fetch('/api/auth/lifecycle/reactivation/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal});
-   if(signal.aborted||!alive.current)return;
+   if(signal.aborted||!alive.current){return;}
    if(r.status===401||r.status===409){setPhase('unavailable');return;}
-   if(!r.ok)throw Error('Check unavailable');const b=await r.json();if(signal.aborted||!alive.current)return;
+   if(!r.ok){throw Error('Check unavailable');}const b=await r.json();if(signal.aborted||!alive.current){return;}
    if(!b.available){setPhase('unavailable');return;}
-   setOrigin(b.origin??'');if(b.csrfToken){setCsrf(b.csrfToken);setMfa(b.mfa===true);setPhase('claimed');}else setPhase('invited');
+   setOrigin(b.origin??'');if(b.csrfToken){setCsrf(b.csrfToken);setMfa(b.mfa===true);setPhase('claimed');}else {setPhase('invited');}
   }catch{if(alive.current&&(!signal.aborted||signal.reason?.name==='TimeoutError')){setPhase('error');setMessage('The invitation could not be checked. Check again or reopen the link from your email.');}}
  }
  useEffect(()=>{
@@ -28,36 +28,36 @@ export default function ReactivateAccount(){
   return()=>{alive.current=false;abort.abort();};
  },[]);
  async function claim(){
-  if(pending.current)return;pending.current=true;setBusy(true);setMessage('');
-  try{const r=await lifecycleRequest('reactivation/claim',{token:invitation.current},''),b=await r.json();if(!alive.current)return;
+  if(pending.current){return;}pending.current=true;setBusy(true);setMessage('');
+  try{const r=await lifecycleRequest('reactivation/claim',{token:invitation.current},''),b=await r.json();if(!alive.current){return;}
    if(!r.ok){setPhase(r.status===409?'unavailable':'error');setMessage(r.status===409?unavailable:b.error??'Invitation result not confirmed.');return;}
-   invitation.current='';const status=await fetch('/api/auth/lifecycle/reactivation/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.timeout(15000)}),data=await status.json();if(!alive.current)return;
+   invitation.current='';const status=await fetch('/api/auth/lifecycle/reactivation/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.timeout(15000)}),data=await status.json();if(!alive.current){return;}
    if(!status.ok||!data.available){setPhase(status.status===401?'unavailable':'error');setMessage('Could not confirm invitation status. Reload to check.');return;}
    setCsrf(data.csrfToken);setMfa(data.mfa===true);setOrigin(data.origin??'');setPhase('claimed');
   }catch{if(alive.current){setPhase('error');setMessage('Invitation result not confirmed. Reload to check; no automatic retry was made.');}}
-  finally{pending.current=false;if(alive.current)setBusy(false);}
+  finally{pending.current=false;if(alive.current){setBusy(false);}}
  }
  async function cancel(){
-  if(pending.current)return;pending.current=true;setBusy(true);
-  try{const r=await lifecycleRequest('reactivation/cancel',{},csrf),b=await r.json();if(!alive.current)return;if(r.ok){setPhase('cancelled');setMessage(b.message);}else if(r.status===401)setPhase('unavailable');else setMessage(b.error??'Cancellation not confirmed.');}
-  catch{if(alive.current)setMessage('Cancellation not confirmed. The restricted context expires automatically. No automatic retry was made.');}
-  finally{pending.current=false;if(alive.current)setBusy(false);}
+  if(pending.current){return;}pending.current=true;setBusy(true);
+  try{const r=await lifecycleRequest('reactivation/cancel',{},csrf),b=await r.json();if(!alive.current){return;}if(r.ok){setPhase('cancelled');setMessage(b.message);}else if(r.status===401){setPhase('unavailable');}else {setMessage(b.error??'Cancellation not confirmed.');}}
+  catch{if(alive.current){setMessage('Cancellation not confirmed. The restricted context expires automatically. No automatic retry was made.');}}
+  finally{pending.current=false;if(alive.current){setBusy(false);}}
  }
  async function complete(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(pending.current)return;const form=event.currentTarget,data=new FormData(form);
+  event.preventDefault();if(pending.current){return;}const form=event.currentTarget,data=new FormData(form);
   const body={password:String(data.get('password')??''),firstName:String(data.get('firstName')??''),lastName:String(data.get('lastName')??''),code:String(data.get('code')??''),method:recovery?'recovery':'totp',...(token?{turnstileToken:token}:{})};
-  for(const name of ['password','code']){const field=form.elements.namedItem(name);if(field instanceof HTMLInputElement)field.value='';}
+  for(const name of ['password','code']){const field=form.elements.namedItem(name);if(field instanceof HTMLInputElement){field.value='';}}
   pending.current=true;setBusy(true);setMessage('');
   try{const r=await lifecycleRequest('reactivation/complete',body,csrf),b=await r.json();
    if(r.ok){if(alive.current){setPhase('session-error');setMessage('Account reactivated. Initializing your session…');}
-    const ready=await auth.invalidateAdministration().catch(()=>false);if(!alive.current)return;
-    if(ready)navigate('/account',{replace:true});else setMessage('Account reactivated, but the session could not be initialized. Open your account or sign in to continue.');return;
+    const ready=await auth.invalidateAdministration().catch(()=>false);if(!alive.current){return;}
+    if(ready){navigate('/account',{replace:true});}else {setMessage('Account reactivated, but the session could not be initialized. Open your account or sign in to continue.');}return;
    }
-   if(!alive.current)return;
-   if(b.code==='reactivation_unavailable')setPhase('unavailable');
-   if(r.status===403&&b.siteKey)setSiteKey(b.siteKey);setMessage(b.error??'Reactivation could not be confirmed.');
-  }catch{await auth.refresh().catch(()=>false);if(alive.current)setMessage('Result not confirmed. Try normal sign-in to check whether reactivation completed. No automatic retry was made.');}
-  finally{body.password='';body.code='';setToken(null);pending.current=false;if(alive.current)setBusy(false);}
+   if(!alive.current){return;}
+   if(b.code==='reactivation_unavailable'){setPhase('unavailable');}
+   if(r.status===403&&b.siteKey){setSiteKey(b.siteKey);}setMessage(b.error??'Reactivation could not be confirmed.');
+  }catch{await auth.refresh().catch(()=>false);if(alive.current){setMessage('Result not confirmed. Try normal sign-in to check whether reactivation completed. No automatic retry was made.');}}
+  finally{body.password='';body.code='';setToken(null);pending.current=false;if(alive.current){setBusy(false);}}
  }
  const usable=phase==='invited'||phase==='claimed';
  return <section className="page-section reactivate-page"><div className="panel"><p className="eyebrow">Account access</p><h1>{phase==='unavailable'?'Invitation unavailable':'Reactivate your account'}</h1>

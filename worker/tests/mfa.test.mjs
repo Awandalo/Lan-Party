@@ -74,7 +74,7 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
   let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
-  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete migration');parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete migration');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
 
@@ -117,7 +117,7 @@ test('last recovery code spent on login cannot authorize management or be replay
  const remaining=await db.prepare('SELECT verifier FROM auth_mfa_recovery_codes WHERE consumed_at IS NULL').first('verifier');
  const user=await db.prepare('SELECT id FROM users').first('id'),set=await db.prepare('SELECT recovery_set_id FROM auth_totp_factors').first('recovery_set_id');
  let finalCode;
- for(const code of enrolled.codes.codes)if(await fixture.call('recoveryVerifier',user,set,code)===remaining)finalCode=code;
+ for(const code of enrolled.codes.codes){if(await fixture.call('recoveryVerifier',user,set,code)===remaining){finalCode=code;}}
  const pending=await challengeHttp(request),login=await request('mfa/complete',{method:'recovery',code:finalCode},pending);
  assert.equal(login.status,200);
  const Cookie=cookieJar(login),session=await(await request('session',undefined,{Cookie})).json();
@@ -162,7 +162,7 @@ test('MFA disable preserves account identity, credentials, roles and member hist
  await db.prepare('INSERT INTO auth_email_daily_budget(utc_day,attempts) VALUES (?,12)').bind(Math.floor(m.c.now/86400)*86400).run();
  await db.prepare("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,? FROM roles WHERE code='admin'").bind(m.c.userId,m.c.now).run();
  const tables=['user_password_credentials','user_nicknames','member_numbers','user_roles','registration_rate_limits','auth_email_daily_budget'];
- const before={};for(const table of tables.filter(t=>t!=='registration_rate_limits'))before[table]=(await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results;
+ const before={};for(const table of tables.filter(t=>t!=='registration_rate_limits')){before[table]=(await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results;}
  const identity=await db.prepare('SELECT id,email,email_normalized,first_name,last_name,status,email_verified_at FROM users').first();
  const tx=await m.start('disable'),checked=await m.prove(tx);assert.equal(checked.status,200);const proof=await checked.json();
  assert.equal((await request('mfa/manage/finish',{token:tx.token,acknowledgment:proof.acknowledgment,confirmed:false},m.headers)).status,400);
@@ -171,7 +171,7 @@ test('MFA disable preserves account identity, credentials, roles and member hist
  const newCsrf=(await current.json()).csrfToken;
  assert.equal((await request('session',undefined,m.headers)).status,401);
  assert.deepEqual(await db.prepare('SELECT id,email,email_normalized,first_name,last_name,status,email_verified_at FROM users').first(),identity);
- for(const [table,rows] of Object.entries(before))assert.deepEqual((await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results,rows,table);
+ for(const [table,rows] of Object.entries(before)){assert.deepEqual((await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results,rows,table);}
  assert.equal(await db.prepare('SELECT count(*) n FROM auth_totp_factors').first('n'),0);
  assert.equal(await db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes').first('n'),0);
  assert.equal(await db.prepare('SELECT hits FROM registration_rate_limits WHERE key_hash=?').bind('fa'.repeat(32)).first('hits'),7);
@@ -344,7 +344,7 @@ test('recovery redemption and session issuance roll back together, are single-us
 test('five confirmed failures restrict challenge and user/IP across restarts without counting successful or pending checks',()=>local(async fixture=>{
  const {request}=fixture,{activate,codes}=await enrollHttp(fixture);await activate();
  const fixed={'CF-Connecting-IP':'203.0.113.77'},headers={...await challengeHttp(request),...fixed};
- for(let i=0;i<4;i++)assert.equal((await request('mfa/complete',{method:'recovery',code:'A'.repeat(26)},headers)).status,401);
+ for(let i=0;i<4;i++){assert.equal((await request('mfa/complete',{method:'recovery',code:'A'.repeat(26)},headers)).status,401);}
  assert.equal((await request('mfa/complete',{method:'recovery',code:codes.codes[0]},headers)).status,200);
  const next={...await challengeHttp(request),...fixed};
  assert.equal((await request('mfa/complete',{method:'recovery',code:'A'.repeat(26)},next)).status,401);
@@ -412,7 +412,7 @@ async function local(run,{legacy=false,regeneration=true,cleanup=true}={}){
    AUTH_TURNSTILE_SITE_KEY:'synthetic-site-key',TURNSTILE_SECRET_KEY:'synthetic-only-turnstile-secret'}}));
  try{
   const db=await instance.getD1Database('DB');const apply=n=>db.batch(migrations[n-1].map(s=>db.prepare(s)));
-  for(let n=1;n<=12;n++)await apply(n);if(!legacy)for(let n=13;n<=(regeneration?(cleanup?migrations.length:15):14);n++)await apply(n);
+  for(let n=1;n<=12;n++){await apply(n);}if(!legacy){for(let n=13;n<=(regeneration?(cleanup?migrations.length:15):14);n++){await apply(n);}}
   let ordinal=0;
   const request=(path,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+path,{method:input===undefined?'GET':'POST',...(input===undefined?{}:{body:JSON.stringify(input)}),headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json','CF-Connecting-IP':`203.0.113.${++ordinal}`,...headers}});
   const raw=(action,...args)=>instance.dispatchFetch(origin+'/fixture',{method:'POST',body:JSON.stringify({action,args})});
@@ -446,7 +446,7 @@ test('MFA crypto uses RFC SHA1 vectors and enforces six digits, clock window and
  const epoch=1234567890,code='005924',step=Math.floor(epoch/30);
  assert.equal(await call('verifyTotp',secret,code,epoch+30),step);
  assert.equal(await call('verifyTotp',secret,code,epoch-30),step);
- for(const time of [epoch-60,epoch+60])assert.equal(await call('verifyTotp',secret,code,time),null);
+ for(const time of [epoch-60,epoch+60]){assert.equal(await call('verifyTotp',secret,code,time),null);}
  assert.equal(await call('verifyTotp',secret,code,epoch,step),null);
  assert.equal(await call('verifyTotp',secret,'89005924',epoch),null);
 }));
@@ -459,8 +459,8 @@ test('AES-GCM rejects tampering, wrong context and missing/wrong keys; key IDs s
  const ring={MFA_ENCRYPTION_KEYS:JSON.stringify({fixture:'44'.repeat(32),next:'55'.repeat(32)}),MFA_ACTIVE_KEY_ID:'next'};
  assert.equal(await call('decryptTotpSecret',sealed,ring,context),secret);
  assert.equal((await call('encryptTotpSecret',secret,ring,context)).keyId,'next');
- for(const changed of [{...context,userId:randomUUID()},{...context,id:randomUUID()},{...context,purpose:'active'},{...context,environment:'dev'}])assert.equal((await raw('decryptTotpSecret',sealed,keyConfig,changed)).status,409);
- for(const invalid of [{},{...keyConfig,MFA_ACTIVE_KEY_ID:'missing'},{MFA_ENCRYPTION_KEYS:JSON.stringify({fixture:'66'.repeat(32)}),MFA_ACTIVE_KEY_ID:'fixture'}])assert.equal((await raw('decryptTotpSecret',sealed,invalid,context)).status,409);
+ for(const changed of [{...context,userId:randomUUID()},{...context,id:randomUUID()},{...context,purpose:'active'},{...context,environment:'dev'}]){assert.equal((await raw('decryptTotpSecret',sealed,keyConfig,changed)).status,409);}
+ for(const invalid of [{},{...keyConfig,MFA_ACTIVE_KEY_ID:'missing'},{MFA_ENCRYPTION_KEYS:JSON.stringify({fixture:'66'.repeat(32)}),MFA_ACTIVE_KEY_ID:'fixture'}]){assert.equal((await raw('decryptTotpSecret',sealed,invalid,context)).status,409);}
  assert.equal((await raw('decryptTotpSecret',{...sealed,ciphertext:(sealed.ciphertext[0]==='0'?'1':'0')+sealed.ciphertext.slice(1)},keyConfig,context)).status,409);
 }));
 
@@ -499,7 +499,7 @@ test('0013 preserves populated existing accounts, credentials, sessions, roles a
 test('enrollment encrypts pending secrets and stages codes once without activating; lost display is safe',()=>local(async({db,seed,begin,call,raw})=>{
  const {c}=await seed(),setup=await begin(c),row=await db.prepare('SELECT * FROM auth_mfa_transactions').first();
  assert.equal(row.phase,'pending');assert.equal(row.expires_at-row.created_at,600);
- for(const value of [setup.secret,setup.token,setup.uri])assert.equal(JSON.stringify(row).includes(value),false);
+ for(const value of [setup.secret,setup.token,setup.uri]){assert.equal(JSON.stringify(row).includes(value),false);}
  assert.equal(new URL(setup.uri).protocol,'otpauth:');assert.ok(!setup.uri.includes(profile.email));
  const code=await call('generate',{secret:setup.secret,epoch:c.now});
  const recovery=await call('verifyEnrollment',c,setup.token,code,keyConfig,'local','22'.repeat(32));
@@ -508,7 +508,7 @@ test('enrollment encrypts pending secrets and stages codes once without activati
  assert.equal(await db.prepare('SELECT count(*) n FROM auth_totp_factors').first('n'),0);
  assert.equal(await db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes').first('n'),10);
  const stored=JSON.stringify((await db.prepare('SELECT * FROM auth_mfa_recovery_codes').all()).results);
- for(const code of recovery.codes)assert.equal(stored.includes(code),false);
+ for(const code of recovery.codes){assert.equal(stored.includes(code),false);}
  assert.equal((await raw('verifyEnrollment',c,setup.token,code,keyConfig,'local','22'.repeat(32))).status,409);
  assert.equal(await call('requireEnrollmentActivation'),true);
  // Without the one-time acknowledgment (lost response), even the prepared batch cannot activate.
@@ -523,7 +523,7 @@ test('enrollment encrypts pending secrets and stages codes once without activati
 
 test('enrollment binds session/browser/account/generation and requires recent primary proof',()=>local(async({db,seed,begin,raw,call})=>{
  const {c}=await seed();
- for(const wrong of [{...c,userId:randomUUID()},{...c,sessionDigest:'bb'.repeat(32)},{...c,authVersion:1},{...c,now:c.now+120}])assert.equal((await raw('beginEnrollment',wrong,keyConfig,'local','MFA Fixture')).status,409);
+ for(const wrong of [{...c,userId:randomUUID()},{...c,sessionDigest:'bb'.repeat(32)},{...c,authVersion:1},{...c,now:c.now+120}]){assert.equal((await raw('beginEnrollment',wrong,keyConfig,'local','MFA Fixture')).status,409);}
  const setup=await begin(c),code=await call('generate',{secret:setup.secret,epoch:c.now});
  for(const wrong of [{...c,userId:randomUUID()},{...c,sessionDigest:'bb'.repeat(32)},{...c,browserDigest:'bb'.repeat(32)},{...c,authVersion:1},{...c,now:c.now+601}]){
   assert.equal((await raw('verifyEnrollment',wrong,setup.token,code,keyConfig,'local','22'.repeat(32))).status,409);
@@ -568,7 +568,7 @@ test('prepared activation is atomic, rejects duplicates, revokes old sessions an
  assert.equal(await db.prepare('SELECT auth_version FROM users').first('auth_version'),1);
  assert.equal(await db.prepare('SELECT count(*) n FROM auth_totp_factors').first('n'),1);
  const login=await request('login',{email:profile.email,password:profile.password});assert.equal(login.status,200);assert.equal((await login.json()).next,'/mfa');
- for(const route of ['start','verify','activate','cancel'])assert.equal((await request('mfa/enroll/'+route,{})).status,401);
+ for(const route of ['start','verify','activate','cancel']){assert.equal((await request('mfa/enroll/'+route,{})).status,401);}
  assert.equal((await db.prepare('PRAGMA foreign_key_check').all()).results.length,0);
 }));
 
@@ -588,16 +588,16 @@ test('active recovery codes are single-use under concurrency and stale generatio
 }));
 
 test('enrollment confirmed-failure throttling allows a correct fifth attempt and never spends login allowances',async()=>{
- for(const failures of [4,5])await local(async({db,seed,begin,call,raw,request})=>{
+ for(const failures of [4,5]){await local(async({db,seed,begin,call,raw,request})=>{
   const {c}=await seed(),setup=await begin(c),valid=await call('generate',{secret:setup.secret,epoch:c.now});
   const window=new Set(await Promise.all([-30,0,30].map(offset=>call('generate',{secret:setup.secret,epoch:c.now+offset}))));
   const wrong=['000000','111111','222222','333333'].find(code=>!window.has(code));
-  for(let i=0;i<failures;i++)assert.equal((await raw('verifyEnrollment',c,setup.token,wrong,keyConfig,'local','22'.repeat(32))).status,409);
+  for(let i=0;i<failures;i++){assert.equal((await raw('verifyEnrollment',c,setup.token,wrong,keyConfig,'local','22'.repeat(32))).status,409);}
   const result=await raw('verifyEnrollment',c,setup.token,valid,keyConfig,'local','22'.repeat(32));
   assert.equal(result.status,failures===4?200:409);
   assert.equal(await db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes').first('n'),failures===4?10:0);
   assert.equal((await request('login',{email:profile.email,password:profile.password})).status,200);
- });
+ });}
 });
 
 test('TOTP replay state advances atomically and cannot move backward',()=>local(async({db,seed,stage,call})=>{
@@ -712,9 +712,9 @@ test('additive 0015 preserves populated auth state; missing regeneration schema 
  assert.equal((await request('mfa/manage/start',{purpose:'regenerate'},m.headers)).status,503);
  assert.equal((await request('session',undefined,m.headers)).status,200);
  const tables=['users','user_password_credentials','user_auth_providers','member_numbers','auth_totp_factors','auth_mfa_recovery_codes'];
- const before={};for(const table of tables)before[table]=(await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results;
+ const before={};for(const table of tables){before[table]=(await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results;}
  await apply(15);
- for(const table of tables)assert.deepEqual((await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results,before[table]);
+ for(const table of tables){assert.deepEqual((await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results,before[table]);}
  assert.equal(await db.prepare('SELECT count(*) n FROM auth_mfa_regeneration_operations').first('n'),0);
  assert.deepEqual(await db.prepare('SELECT factor_id,recovery_set_id FROM auth_totp_factors').first(),original);
  const columns=(await db.prepare('PRAGMA table_info(auth_mfa_regeneration_operations)').all()).results;
@@ -848,7 +848,7 @@ test('concurrent explicitly confirmed enrollment restarts leave one usable pendi
  const {cookie,c}=await seed();await call('clock',c.now);const session=await(await request('session',undefined,{Cookie:cookie})).json(),headers={Cookie:cookie,'X-CSRF-Token':session.csrfToken};
  assert.equal((await request('mfa/enroll/start',{},headers)).status,200);
  const results=await Promise.all([request('mfa/enroll/start',{restart:true,confirmed:true},headers),request('mfa/enroll/start',{restart:true,confirmed:true},headers)]);
- for(const result of results)assert.equal(result.status,200);
+ for(const result of results){assert.equal(result.status,200);}
  assert.equal(await db.prepare("SELECT count(*) n FROM auth_mfa_transactions WHERE phase='pending'").first('n'),1);assert.equal(await db.prepare("SELECT count(*) n FROM auth_mfa_transactions WHERE phase='cancelled'").first('n'),2);
  assert.equal(await db.prepare('SELECT count(*) n FROM auth_totp_factors').first('n'),0);
 }));
@@ -881,12 +881,12 @@ test('0016 removes retired schema, preserves active credentials and MFA, and inv
  const {db,apply,request}=fixture,m=await managementFixture(fixture);
  await db.prepare("INSERT INTO user_auth_providers(id,user_id,provider,identity_namespace,provider_subject,linked_at) VALUES (?,?,'google','https://accounts.google.com','synthetic-retired-subject',?)").bind(randomUUID(),m.c.userId,m.c.now).run();
  const tables=['users','user_password_credentials','auth_totp_factors','auth_mfa_recovery_codes','member_numbers','user_nicknames'];
- const before={};for(const t of tables)before[t]=(await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results;
+ const before={};for(const t of tables){before[t]=(await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results;}
  await apply(16);
- for(const t of tables)assert.deepEqual((await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results,before[t],t);
+ for(const t of tables){assert.deepEqual((await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results,before[t],t);}
  const schema=(await db.prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL").all()).results;
  assert.equal(schema.some(o=>/google|oidc|user_auth_providers|auth_password_setup/i.test(o.sql)),false);
- for(const t of ['auth_recent_authentication','auth_mfa_transactions','auth_session_mfa','auth_mfa_recovery_operations','auth_mfa_regeneration_operations'])assert.equal(await db.prepare('SELECT count(*) n FROM '+t).first('n'),0,t);
+ for(const t of ['auth_recent_authentication','auth_mfa_transactions','auth_session_mfa','auth_mfa_recovery_operations','auth_mfa_regeneration_operations']){assert.equal(await db.prepare('SELECT count(*) n FROM '+t).first('n'),0,t);}
  assert.equal((await request('session',undefined,m.headers)).status,401);
  const pending=await challengeHttp(request);
  assert.equal((await request('security/methods',undefined,pending)).status,401);
@@ -916,7 +916,7 @@ test('DEV reset removes disposable accounts but retains migration history, ledge
  await db.prepare("INSERT INTO d1_migrations VALUES(1,'synthetic-history')").run();await db.prepare("INSERT INTO unrelated_fixture VALUES('keep')").run();
  await db.prepare('INSERT INTO auth_email_daily_budget VALUES(?,12)').bind(Math.floor(m.c.now/86400)*86400).run();
  const retained=['d1_migrations','unrelated_fixture','member_numbers','sqlite_sequence','roles','permissions','role_permissions','registration_rate_limits','auth_email_daily_budget','auth_email_budget_extensions'];
- const before={};for(const t of retained)before[t]=(await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results;
+ const before={};for(const t of retained){before[t]=(await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results;}
  const deletedAccounts=await db.prepare('SELECT count(*) n FROM users').first('n');
  await db.batch(await resetStatements(db));assert.equal(await db.prepare('SELECT count(*) n FROM users').first('n'),0);
  for(const t of retained){const after=(await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results;
@@ -925,7 +925,7 @@ test('DEV reset removes disposable accounts but retains migration history, ledge
    // the immutable member-number ledger, must still remain exactly unchanged.
    assert.deepEqual(after.filter(r=>r.name!=='user_activity'),before[t].filter(r=>r.name!=='user_activity'),t);
    assert.equal(after.find(r=>r.name==='user_activity').seq,before[t].find(r=>r.name==='user_activity').seq+deletedAccounts);
-  }else assert.deepEqual(after,before[t],t);
+  }else {assert.deepEqual(after,before[t],t);}
  }
  assert.equal((await request('session',undefined,m.headers)).status,401);
  const fresh=await enrollHttp(fixture),activated=await fresh.activate();assert.equal(activated.status,200);
@@ -939,9 +939,9 @@ test('DEV reset removes disposable accounts but retains migration history, ledge
 test('DEV reset write failure rolls back disposable data without restoring spent proof',()=>local(async fixture=>{
  const {db}=fixture,m=await managementFixture(fixture);
  const tables=['users','user_password_credentials','auth_totp_factors','auth_mfa_recovery_codes','auth_sessions'];
- const before={};for(const t of tables)before[t]=(await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results;
+ const before={};for(const t of tables){before[t]=(await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results;}
  const statements=await resetStatements(db);statements.splice(3,0,db.prepare("SELECT json('intentional local reset rollback')"));
- await assert.rejects(db.batch(statements));for(const t of tables)assert.deepEqual((await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results,before[t],t);
+ await assert.rejects(db.batch(statements));for(const t of tables){assert.deepEqual((await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results,before[t],t);}
  assert.equal(m.codes.codes.length,10);assert.equal((await db.prepare('PRAGMA foreign_key_check').all()).results.length,0);
 }));
 

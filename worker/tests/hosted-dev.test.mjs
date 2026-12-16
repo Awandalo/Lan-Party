@@ -34,7 +34,7 @@ before(async () => {
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-      if (end <= 0 || end === 4) throw Error('Incomplete migration');
+      if (end <= 0 || end === 4) {throw Error('Incomplete migration');}
       statements.push(rest.slice(0, end)); rest = rest.slice(end).trim();
     }
     migrations.push(statements);
@@ -53,7 +53,7 @@ async function local(run, overrides = {}, production = false) {
       ...(production ? { AUTH_ENVIRONMENT: 'prod', REGISTRATION_MODE: 'hosted-prod', AUTH_SESSION_MODE: 'hosted-prod', AUTH_PROD_EMAIL_DAILY_LIMIT: '60', AUTH_PROD_EMAIL_MONTHLY_LIMIT: '1000' } : {}), ...overrides } }));
   try {
     const db = await instance.getD1Database('DB');
-    for (const statements of migrations) await db.batch(statements.map(s => db.prepare(s)));
+    for (const statements of migrations) {await db.batch(statements.map(s => db.prepare(s)));}
     let ordinal = 0;
     const request = (action, input, headers = {}, host = origin) => instance.dispatchFetch(host + '/api/auth/' + action, {
       method: input === undefined ? 'GET' : 'POST', ...(input === undefined ? {} : { body: JSON.stringify(input) }),
@@ -70,7 +70,7 @@ async function local(run, overrides = {}, production = false) {
 
 const authenticationJourney = async ({ db, request, mails, proof }) => {
   const registration = await request('register', profile); assert.equal(registration.status, 202);
-  const body = await registration.text(); for (const value of Object.values(profile)) assert.equal(body.includes(value), false);
+  const body = await registration.text(); for (const value of Object.values(profile)) {assert.equal(body.includes(value), false);}
   assert.equal(await db.prepare('SELECT email_verified_at FROM users').first('email_verified_at'), null);
   const login = password => request('login', { email: profile.email, password });
   const denied = await login(profile.password); assert.equal(denied.status, 403); assert.equal(denied.headers.get('set-cookie'), null);
@@ -95,15 +95,15 @@ const authenticationJourney = async ({ db, request, mails, proof }) => {
   assert.equal(await db.prepare('SELECT SUM(attempts) AS n FROM auth_email_daily_budget').first('n'), 3);
   assert.equal((await request('local-mail', { email: profile.email })).status, 404);
 };
-for (const production of [false, true]) test(`offline hosted ${production ? 'PROD' : 'DEV'} register → verify → login/logout → reset preserves protections`, () => local(authenticationJourney, {}, production));
+for (const production of [false, true]) {test(`offline hosted ${production ? 'PROD' : 'DEV'} register → verify → login/logout → reset preserves protections`, () => local(authenticationJourney, {}, production));}
 
 test('empty or missing allowlist denies hosted registration before account/credential creation or sending', async () => {
-  for (const allowlist of ['', '[]', '["another@example.test"]']) await local(async ({ db, request, mails }) => {
+  for (const allowlist of ['', '[]', '["another@example.test"]']) {await local(async ({ db, request, mails }) => {
     assert.equal((await request('register', profile)).status, 202);
     assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM users').first('n'), 0);
     assert.deepEqual(await mails(), []);
     assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_email_daily_budget').first('n'), 0);
-  }, { AUTH_DEV_RECIPIENT_ALLOWLIST: allowlist });
+  }, { AUTH_DEV_RECIPIENT_ALLOWLIST: allowlist });}
 });
 
 test('hosted mode cannot authorize PROD, workers.dev aliases or requests without its DEV marker', async () => {
@@ -165,28 +165,28 @@ test('hosted missing trusted IP fails closed and an unverified legacy session is
 }));
 
 test('hosted login fails closed until both Turnstile bindings are configured',async()=>{
- for(const overrides of [{AUTH_TURNSTILE_SITE_KEY:''},{TURNSTILE_SECRET_KEY:''}])await local(async({request})=>{
+ for(const overrides of [{AUTH_TURNSTILE_SITE_KEY:''},{TURNSTILE_SECRET_KEY:''}]){await local(async({request})=>{
   assert.equal((await request('login',{email:profile.email,password:profile.password})).status,503);
- },overrides);
+ },overrides);}
 });
 
 // Only fictional local D1 and intercepted provider calls; no hosted account/mail.
 test('PROD registration rejects missing email budget before creating accounts or sending', async () => {
-  for (const overrides of [{AUTH_PROD_EMAIL_DAILY_LIMIT:''},{AUTH_PROD_EMAIL_MONTHLY_LIMIT:''},{AUTH_PROD_EMAIL_DAILY_LIMIT:'61'}]) await local(async ({db,request,mails})=>{
+  for (const overrides of [{AUTH_PROD_EMAIL_DAILY_LIMIT:''},{AUTH_PROD_EMAIL_MONTHLY_LIMIT:''},{AUTH_PROD_EMAIL_DAILY_LIMIT:'61'}]) {await local(async ({db,request,mails})=>{
     assert.equal((await request('register',profile)).status,202);
     assert.equal(await db.prepare('SELECT count(*) n FROM users').first('n'),0);
     assert.deepEqual(await mails(),[]);
-  },overrides,true);
+  },overrides,true);}
 });
 test('PROD hosted routes deny aliases, cross-origin registration and disabled activation', async () => {
   await local(async ({request})=>{
     for(const host of ['https://dev.lan-party.club','https://lan-party.club','https://lan-party.servok.workers.dev','http://www.lan-party.club','https://www.lan-party.club:8443'])
-      for(const [action,input] of [['register',profile],['login',{}],['verify-email',{}],['forgot-password',{}]])assert.equal((await request(action,input,{},host)).status,404);
+      {for(const [action,input] of [['register',profile],['login',{}],['verify-email',{}],['forgot-password',{}]]){assert.equal((await request(action,input,{},host)).status,404);}}
     assert.equal((await request('register',profile,{Origin:'https://dev.lan-party.club'})).status,403);
   },{},true);
-  for(const overrides of [{REGISTRATION_MODE:'disabled'},{AUTH_ENVIRONMENT:'dev'},{AUTH_PUBLIC_ORIGIN:'https://lan-party.club'}])await local(async({request,db})=>{
+  for(const overrides of [{REGISTRATION_MODE:'disabled'},{AUTH_ENVIRONMENT:'dev'},{AUTH_PUBLIC_ORIGIN:'https://lan-party.club'}]){await local(async({request,db})=>{
     assert.equal((await request('register',profile)).status,404);assert.equal(await db.prepare('SELECT count(*) n FROM users').first('n'),0);
-  },overrides,true);
+  },overrides,true);}
 });
 
 test('PROD email allocation bounds resend/recovery and Turnstile/local-mail checks remain enforced',async()=>{

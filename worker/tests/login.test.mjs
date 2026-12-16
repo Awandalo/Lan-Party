@@ -33,7 +33,7 @@ before(async () => {
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-      if (end <= 0 || end === 4) throw Error('Incomplete migration');
+      if (end <= 0 || end === 4) {throw Error('Incomplete migration');}
       statements.push(rest.slice(0, end)); rest = rest.slice(end).trim();
     }
     migrations.push(statements);
@@ -47,7 +47,7 @@ async function local(run, overrides = {}, omitLimits = false) {
       AUTH_TURNSTILE_SITE_KEY: 'synthetic-site-key', TURNSTILE_SECRET_KEY: 'synthetic-only-turnstile-secret', ...overrides } }));
   try {
     const db = await instance.getD1Database('DB');
-    for (const statements of omitLimits ? migrations.filter((_, index) => index !== 8) : migrations) await db.batch(statements.map(s => db.prepare(s)));
+    for (const statements of omitLimits ? migrations.filter((_, index) => index !== 8) : migrations) {await db.batch(statements.map(s => db.prepare(s)));}
     let ip = 0, fixtureClock = null;
     const setClock=second=>{assert.ok(Number.isSafeInteger(second)&&second>=0);fixtureClock=second;};
     const request = (action, input, headers = {}, options = {}) => instance.dispatchFetch(base + action, {
@@ -81,7 +81,7 @@ test('registration → login → private account → CSRF logout revokes the dig
   assert.deepEqual(Object.keys(body.account).sort(), ['memberNumber', 'nickname', 'userId']);
   assert.equal(body.account.nickname, profile.nickname);
   assert.equal(body.account.memberNumber, '11');
-  for (const value of [profile.firstName, profile.lastName, profile.email, profile.password, token]) assert.equal(JSON.stringify(body).includes(value), false);
+  for (const value of [profile.firstName, profile.lastName, profile.email, profile.password, token]) {assert.equal(JSON.stringify(body).includes(value), false);}
   assert.notEqual(await db.prepare('SELECT email_verified_at FROM users').first('email_verified_at'), null);
   const logout = await request('logout', {}, { Cookie: cookie, 'X-CSRF-Token': body.csrfToken });
   assert.equal(logout.status, 200);
@@ -179,7 +179,7 @@ test('login rejects cross-origin, unsupported methods, unsafe content, query str
 
 test('repeated login failures have persistent email+IP limits independent of registration buckets', () => local(async ({ db, request, register }) => {
   await register();
-  for (let i = 0; i < 5; i++) assert.equal((await request('login', { ...credentials, password: 'incorrect fictional password' }, { 'CF-Connecting-IP': '203.0.113.50' })).status, 401);
+  for (let i = 0; i < 5; i++) {assert.equal((await request('login', { ...credentials, password: 'incorrect fictional password' }, { 'CF-Connecting-IP': '203.0.113.50' })).status, 401);}
   const response = await request('login', credentials, { 'CF-Connecting-IP': '203.0.113.50' }); assert.equal(response.status, 429);
   assert.ok(Number(response.headers.get('retry-after')) > 0 && Number(response.headers.get('retry-after')) <= 900);
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_sessions').first('n'), 0);
@@ -197,7 +197,7 @@ test('distinct unknown emails sharing one IP do not receive a blanket five-reque
 test('shared malformed-request volume triggers a generic challenge and hosted aliases stay disabled', () => local(async ({ request, instance, db, setClock }) => {
   const second=await db.prepare('SELECT unixepoch() AS second').first('second');
   setClock(Math.floor(second/60)*60+10);
-  for (let i = 0; i < 60; i++) assert.equal((await request('login', null)).status, 400);
+  for (let i = 0; i < 60; i++) {assert.equal((await request('login', null)).status, 400);}
   const challenge = await request('login', credentials); assert.equal(challenge.status, 403);
   assert.equal((await challenge.json()).code, 'challenge_required');
   for (const action of ['login', 'session', 'logout']) {
@@ -208,7 +208,7 @@ test('shared malformed-request volume triggers a generic challenge and hosted al
 test('shared malformed-request volume resets only at the next fixed minute boundary', () => local(async ({ request, db, setClock }) => {
   const second=await db.prepare('SELECT unixepoch() AS second').first('second'),minute=Math.floor(second/60)*60;
   setClock(minute+59);
-  for(let i=0;i<60;i++)assert.equal((await request('login',null)).status,400);
+  for(let i=0;i<60;i++){assert.equal((await request('login',null)).status,400);}
   const challenge=await request('login',credentials);
   assert.equal(challenge.status,403);assert.equal((await challenge.json()).code,'challenge_required');
   setClock(minute+60);

@@ -15,9 +15,9 @@ export async function initiateReactivation(db:D1Database,actor:string,version:nu
  const guard=await requireAdmin(db,actor,version,session);
  const audited=await userActivityReady(db);
  const snapshot=await db.prepare(`SELECT auth_version version,unixepoch() issuedAt${audited?",(SELECT operation_id FROM account_reactivation WHERE user_id=users.id AND phase IN ('invited','claimed') AND expires_at>unixepoch()) invitationId":''} FROM users WHERE id=?`).bind(userId).first<{version:number;issuedAt:number;invitationId?:string|null}>();
- if(!snapshot)throw new LifecycleConflict();
+ if(!snapshot){throw new LifecycleConflict();}
  const c=command??{operationId:crypto.randomUUID(),userId,action:'invite',version:snapshot.version,issuedAt:snapshot.issuedAt,invitationId:snapshot.invitationId??null};
- if(audited){const replay=await commandReplay(db,actor,c);if(replay)return replay;}
+ if(audited){const replay=await commandReplay(db,actor,c);if(replay){return replay;}}
  const token=generateToken(),digest=await mfaDigest('reactivation-invitation',token);
  // Recheck actor and target in each mutation. A failed replacement cannot revoke a valid invite.
  const eligible=`EXISTS(SELECT 1 FROM users u JOIN account_lifecycle l ON l.user_id=u.id
@@ -36,7 +36,7 @@ export async function initiateReactivation(db:D1Database,actor:string,version:nu
  ...(audited?[commandReceipt(db,actor,c,'pending'),userEvent(db,'invitation.prepared',actor,userId,c.operationId)]:[]),
  ]);
  const row=results.flatMap(r=>r.results as {email_normalized?:string;expires_at?:number}[]).find(r=>typeof r.email_normalized==='string') as {email_normalized:string;expires_at:number}|undefined;
- if(!row)throw new LifecycleDenied();
+ if(!row){throw new LifecycleDenied();}
  return {token,digest,email:row.email_normalized,expiresAt:row.expires_at,operationId:c.operationId};
 }
 export async function cancelInvitation(db:D1Database,digest:string){
@@ -57,11 +57,11 @@ export async function acceptInvitationDelivery(db:D1Database,operationId:string)
 }
 // Passive landing check: never consumes an invitation or creates a context.
 export async function inspectReactivation(db:D1Database,token:string,context:string){
- if(!isValidToken(token))return null;
+ if(!isValidToken(token)){return null;}
  const digest=await mfaDigest('reactivation-invitation',token);
  if(context){
   const claimed=await reactivationContext(db,context);
-  if(claimed&&await db.prepare("SELECT 1 FROM account_reactivation WHERE invitation_digest=? AND context_digest=? AND phase='claimed'").bind(digest,claimed.context_digest).first())return {claimed:true,origin:claimed.origin,mfa:!!claimed.factor_id,contextDigest:claimed.context_digest};
+  if(claimed&&await db.prepare("SELECT 1 FROM account_reactivation WHERE invitation_digest=? AND context_digest=? AND phase='claimed'").bind(digest,claimed.context_digest).first()){return {claimed:true,origin:claimed.origin,mfa:!!claimed.factor_id,contextDigest:claimed.context_digest};}
  }
  const audited=await userActivityReady(db);
  const row=await db.prepare(`SELECT ${audited?'l.origin':"'voluntary'"} AS origin FROM account_reactivation r JOIN users u ON u.id=r.user_id JOIN account_lifecycle l ON l.user_id=u.id JOIN user_password_credentials c ON c.user_id=u.id
@@ -70,7 +70,7 @@ export async function inspectReactivation(db:D1Database,token:string,context:str
  return row?{claimed:false,origin:row.origin}:null;
 }
 export async function claimReactivation(db:D1Database,token:string){
- if(!isValidToken(token))return null;
+ if(!isValidToken(token)){return null;}
  const context=generateToken(),digest=await mfaDigest('reactivation-context',context);
  const result=await db.prepare(`UPDATE account_reactivation SET phase='claimed',context_digest=?,claimed_at=unixepoch()
  WHERE invitation_digest=? AND phase='invited' AND created_at<=unixepoch() AND expires_at>unixepoch()
@@ -85,7 +85,7 @@ export const liveReactivation=`r.phase='claimed' AND r.created_at<=unixepoch() A
  AND u.status='disabled' AND u.email_verified_at IS NOT NULL AND u.auth_version=r.auth_version
  AND u.email_normalized=r.email_normalized AND l.state='deactivated'`;
 export async function reactivationContext(db:D1Database,context:string){
- if(!isValidToken(context))return null;
+ if(!isValidToken(context)){return null;}
  const audited=await userActivityReady(db);
  return db.prepare(`SELECT r.user_id,r.auth_version,r.context_digest,r.email_normalized,${audited?'l.origin':"'voluntary'"} AS origin,
  c.password_hash,f.factor_id,f.secret_ciphertext,f.secret_nonce,f.key_id,f.last_step,f.recovery_set_id
@@ -116,12 +116,12 @@ export async function finishReactivation(db:D1Database,row:NonNullable<Awaited<R
  if(input.method==='totp'){
  const secret=await decryptTotpSecret({ciphertext:row.secret_ciphertext,nonce:row.secret_nonce,keyId:row.key_id},keys,
  {environment,userId:row.user_id,id:factor,purpose:'active'});
- const step=await verifyTotp(secret,input.code,verifiedAt,row.last_step);if(step===null)return false;
+ const step=await verifyTotp(secret,input.code,verifiedAt,row.last_step);if(step===null){return false;}
  statements.push(db.prepare(`UPDATE auth_totp_factors SET last_step=? WHERE user_id=? AND factor_id=? AND last_step=? AND ${guard}`)
  .bind(step,row.user_id,factor,row.last_step,...values),assertChanged(db));
  }else{
- const verifier=await recoveryVerifier(row.user_id,row.recovery_set_id,input.code);if(!verifier)return false;
- if(!await db.prepare("SELECT 1 FROM auth_mfa_recovery_codes WHERE user_id=? AND set_id=? AND verifier=? AND consumed_at IS NULL AND created_at<=unixepoch()").bind(row.user_id,row.recovery_set_id,verifier).first())return false;
+ const verifier=await recoveryVerifier(row.user_id,row.recovery_set_id,input.code);if(!verifier){return false;}
+ if(!await db.prepare("SELECT 1 FROM auth_mfa_recovery_codes WHERE user_id=? AND set_id=? AND verifier=? AND consumed_at IS NULL AND created_at<=unixepoch()").bind(row.user_id,row.recovery_set_id,verifier).first()){return false;}
  statements.push(db.prepare(`UPDATE auth_mfa_recovery_codes SET consumed_at=unixepoch()
  WHERE user_id=? AND set_id=? AND verifier=? AND consumed_at IS NULL AND created_at<=unixepoch() AND ${guard}`)
  .bind(row.user_id,row.recovery_set_id,verifier,...values),assertChanged(db));

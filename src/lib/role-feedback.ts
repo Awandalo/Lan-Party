@@ -9,8 +9,8 @@ export class RoleFeedback {
   if(this.path!==path||!loading&&this.context!==(context??'')){
    this.generation++;this.feedback=null;this.path=path;
   }
-  if(!loading)this.context=context??'';
+  if(!loading){this.context=context??'';}
  }
- setter(){const generation=this.generation;return (message:string)=>{if(generation===this.generation)this.feedback={generation,message};};}
+ setter(){const generation=this.generation;return (message:string)=>{if(generation===this.generation){this.feedback={generation,message};}};}
  get(context:string|null){return context&&context===this.context?this.feedback?.message??'':'';}
 }

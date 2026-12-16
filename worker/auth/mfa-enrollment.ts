@@ -8,7 +8,7 @@ export interface EnrollmentContext {userId:string;authVersion:number;sessionDige
 interface Pending {transaction_id:string;factor_id:string;recovery_set_id:string|null;secret_ciphertext:string;secret_nonce:string;key_id:string;last_step:number}
 function context(c:EnrollmentContext){
   accountId(c.userId);serverTime(c.now);tokenDigest(c.sessionDigest);tokenDigest(c.browserDigest);
-  if(!Number.isSafeInteger(c.authVersion)||c.authVersion<0)throw Error('MFA context unavailable');
+  if(!Number.isSafeInteger(c.authVersion)||c.authVersion<0){throw Error('MFA context unavailable');}
 }
 const live=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id
   WHERE u.id=t.user_id AND u.status='active' AND u.email_verified_at IS NOT NULL
@@ -26,10 +26,10 @@ function cryptoContext(c:EnrollmentContext,id:string,purpose:'active'|'pending',
   return {userId:c.userId,id,purpose,environment};
 }
 async function pending(db:D1Database,c:EnrollmentContext,token:string,phase:'pending'|'verified'){
-  context(c);if(!/^[a-f0-9]{64}$/.test(token))throw Error('Enrollment unavailable');
+  context(c);if(!/^[a-f0-9]{64}$/.test(token)){throw Error('Enrollment unavailable');}
   const row=await db.prepare(`SELECT t.* FROM auth_mfa_transactions t WHERE ${bound} AND t.phase=? AND ${live} AND ${fresh}`)
     .bind(...values(await mfaDigest('transaction',token),c),phase,...guards(c)).first<Pending>();
-  if(!row)throw Error('Enrollment unavailable');return row;
+  if(!row){throw Error('Enrollment unavailable');}return row;
 }
 export async function beginEnrollment(db:D1Database,c:EnrollmentContext,config:MfaKeys,environment:'local'|'dev'|'prod',label:string,restart=false){
   context(c);
@@ -41,7 +41,7 @@ export async function beginEnrollment(db:D1Database,c:EnrollmentContext,config:M
       AND r.authenticated_at>? AND r.authenticated_at<=? AND r.expires_at>?
       AND NOT EXISTS(SELECT 1 FROM auth_totp_factors WHERE user_id=u.id)`)
     .bind(c.userId,c.authVersion,c.sessionDigest,c.now,c.now,c.now-120,c.now,c.now).first<{method:string;authenticated_at:number}>();
-  if(!primary)throw Error('Recent primary authentication required');
+  if(!primary){throw Error('Recent primary authentication required');}
   const token=randomMfaToken(),digest=await mfaDigest('transaction',token),id=crypto.randomUUID(),factorId=crypto.randomUUID(),secret=generateTotpSecret();
   const encrypted=await encryptTotpSecret(secret,config,cryptoContext(c,id,'pending',environment));
   const uri=provisioningUri(secret,label);
@@ -74,7 +74,7 @@ export async function beginEnrollment(db:D1Database,c:EnrollmentContext,config:M
         encrypted.ciphertext,encrypted.nonce,encrypted.keyId,c.now,c.now+600,c.userId,c.authVersion,c.sessionDigest,
         c.now,c.now,c.now,c.now-120,c.now,c.userId),
     db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('Enrollment guard failed') END"),
-  ]).then(results=>{if(results.at(-2)?.results.length!==1)throw Error('Enrollment unavailable');});
+  ]).then(results=>{if(results.at(-2)?.results.length!==1){throw Error('Enrollment unavailable');}});
   return {token,secret,uri,expiresAt:c.now+600}; // Only the initiating no-store response; never log.
 }
 export async function verifyEnrollment(db:D1Database,c:EnrollmentContext,token:string,code:string,config:MfaKeys,environment:'local'|'dev'|'prod',rateSecret:string){
@@ -86,7 +86,7 @@ export async function verifyEnrollment(db:D1Database,c:EnrollmentContext,token:s
   try{
     const secret=await decryptTotpSecret(sealed(row),config,cryptoContext(c,row.transaction_id,'pending',environment));
     const step=await verifyTotp(secret,code,c.now,row.last_step);
-    if(step===null){if(!await held.finish(true))throw Error('Enrollment unavailable');finalized=true;throw Error('Authenticator code not accepted');}
+    if(step===null){if(!await held.finish(true)){throw Error('Enrollment unavailable');}finalized=true;throw Error('Authenticator code not accepted');}
     const setId=crypto.randomUUID(),recovery=await generateRecoveryCodes(c.userId,setId),ack=randomMfaToken(),ackDigest=await mfaDigest('acknowledgment',ack);
     const digest=await mfaDigest('transaction',token);
     const result=await db.batch([
@@ -98,10 +98,10 @@ export async function verifyEnrollment(db:D1Database,c:EnrollmentContext,token:s
         SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM auth_mfa_transactions WHERE token_digest=? AND phase='verified' AND ack_digest=? AND recovery_set_id=?)`)
         .bind(c.userId,setId,verifier,c.now,digest,ackDigest,setId)),
     ]);
-    if(!await held.finish(false))throw Error('Enrollment unavailable');finalized=true;
-    if(result[0].results.length!==1)throw Error('Enrollment unavailable');
+    if(!await held.finish(false)){throw Error('Enrollment unavailable');}finalized=true;
+    if(result[0].results.length!==1){throw Error('Enrollment unavailable');}
     return {codes:recovery.codes,acknowledgment:ack}; // Returned once; lost response requires cancel/restart.
-  }finally{if(!finalized)await held.finish(false);}
+  }finally{if(!finalized){await held.finish(false);}}
 }
 export async function cancelEnrollment(db:D1Database,c:EnrollmentContext,token:string){
   context(c);const digest=await mfaDigest('transaction',token);
@@ -132,7 +132,7 @@ export async function prepareEnrollmentActivation(db:D1Database,c:EnrollmentCont
   ];
 }
 export function requireEnrollmentActivation(){
-  if(!MFA_LOGIN_INTEGRATION_READY)throw Error('Enrollment activation unavailable until shared MFA login enforcement is complete');
+  if(!MFA_LOGIN_INTEGRATION_READY){throw Error('Enrollment activation unavailable until shared MFA login enforcement is complete');}
   return true;
 }
 // These are mutation statements, not authentication completion. Future login must

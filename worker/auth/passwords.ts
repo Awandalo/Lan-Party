@@ -25,17 +25,17 @@ export function isCurrentPasswordRecord(record: string): boolean {
 }
 
 function parseRecord(record: string) {
-  if (typeof record !== 'string' || record.length > 150) return null;
+  if (typeof record !== 'string' || record.length > 150) {return null;}
   const fields = record.split('$');
   if (fields.length !== 4 || ![recordPrefix, legacyPrefix].includes(fields[0])
-    || !/^[1-9][0-9]{4,6}$/.test(fields[1])) return null;
+    || !/^[1-9][0-9]{4,6}$/.test(fields[1])) {return null;}
   const legacy = fields[0] === legacyPrefix;
   const iterations = Number(fields[1]);
-  if (String(iterations) !== fields[1]) return null;
+  if (String(iterations) !== fields[1]) {return null;}
   // Format floors stay fixed when the target policy rises, so older valid records
   // remain verifiable and can be identified for an explicit work-factor upgrade.
   if (iterations < (legacy ? 600_000 : 20_000)
-    || iterations > AUTH_POLICY.maximumPasswordIterations) return null;
+    || iterations > AUTH_POLICY.maximumPasswordIterations) {return null;}
   const salt = fromHex(fields[2], 16);
   const verifier = fromHex(fields[3], 32);
   return salt && verifier ? { legacy, iterations, salt, verifier } : null;
@@ -44,7 +44,7 @@ function parseRecord(record: string) {
 export function isValidPassword(password: string): boolean {
   // TextEncoder replaces lone surrogates; reject them to prevent distinct inputs aliasing.
   if (typeof password !== 'string' || password.length > 256
-    || /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(password)) return false;
+    || /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(password)) {return false;}
   const length = Array.from(password).length;
   return length >= AUTH_POLICY.minimumPasswordCharacters
     && length <= AUTH_POLICY.maximumPasswordCharacters;
@@ -57,7 +57,7 @@ async function derive(password: string, salt: Uint8Array, iterations: number): P
 
 export async function hashPassword(password: string, pepper: unknown): Promise<string> {
   const key = await pepperKey(pepper);
-  if (!isValidPassword(password)) throw new Error('Password does not satisfy length policy');
+  if (!isValidPassword(password)) {throw new Error('Password does not satisfy length policy');}
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const derived = await derive(password, salt, AUTH_POLICY.passwordIterations);
   const verifier = await crypto.subtle.sign('HMAC', key, derived);
@@ -66,9 +66,9 @@ export async function hashPassword(password: string, pepper: unknown): Promise<s
 
 export async function verifyPassword(password: string, record: string, pepper: unknown): Promise<boolean> {
   const key = await pepperKey(pepper); // Misconfiguration fails closed, even for legacy records.
-  if (!isValidPassword(password)) return false;
+  if (!isValidPassword(password)) {return false;}
   const parsed = parseRecord(record);
-  if (!parsed) return false;
+  if (!parsed) {return false;}
   const derived = await derive(password, parsed.salt, parsed.iterations);
   // Preserve explicit v1 compatibility; never reinterpret an unpeppered record as v2.
   // Hosted v1 iteration limits propagate as unavailable, not an incorrect password.

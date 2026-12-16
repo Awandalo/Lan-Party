@@ -16,14 +16,14 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
- while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete SQL '+name);parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+ while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL '+name);}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
 async function local(run){
  const simulator=new Miniflare(convertV4MiniflareOptions({modules:true,script,compatibilityDate:'2026-10-11',cf:false,d1Databases:{DB:randomUUID()},bindings:{AUTH_RATE_LIMIT_SECRET:'33'.repeat(32),AUTH_SESSION_MODE:'local-only',AUTH_EMAIL_TRANSPORT:'local',AUTH_PUBLIC_ORIGIN:origin}}));
  try{
  const db=await simulator.getD1Database('DB'),sql=(q,...args)=>db.prepare(q).bind(...args);
- for(const parts of migrations)await db.batch(parts.map(p=>db.prepare(p)));
+ for(const parts of migrations){await db.batch(parts.map(p=>db.prepare(p)));}
  const value=async()=> (await simulator.dispatchFetch(origin+'/fixture')).json();
  const user=async({admin=false}={})=>{
  const id=randomUUID(),time=await sql('SELECT unixepoch() n').first('n'),session=await value();
@@ -60,7 +60,7 @@ test('individual grants reveal only their section, never role-name privileges or
 test('request boundaries and revoked, stale, unverified, disabled sessions deny access',()=>local(async({request,user,sql,value})=>{
  const u=await user({admin:true});
  assert.equal((await request('manage/capabilities',u,{})).status,405);
- for(const headers of [{'X-LAN-Request':''},{Origin:'https://example.test'},{'Sec-Fetch-Site':'cross-site'}])assert.equal((await request('manage/capabilities',u,undefined,headers)).status,403);
+ for(const headers of [{'X-LAN-Request':''},{Origin:'https://example.test'},{'Sec-Fetch-Site':'cross-site'}]){assert.equal((await request('manage/capabilities',u,undefined,headers)).status,403);}
  assert.equal((await request('manage/capabilities?query=1',u)).status,403);
  await sql('UPDATE users SET email_verified_at=NULL WHERE id=?',u.id).run();assert.equal((await request('manage/capabilities',u)).status,401);
  await sql('UPDATE users SET email_verified_at=1,status="disabled" WHERE id=?',u.id).run();assert.equal((await request('manage/capabilities',u)).status,401);

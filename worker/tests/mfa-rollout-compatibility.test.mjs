@@ -21,9 +21,9 @@ test('password-only Worker supports retained schema and reviewed migrations with
   assert.deepEqual(names,expectedHistory);
   for(const name of names){
    let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
-   while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete fixture SQL');parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+   while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete fixture SQL');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
   }
-  assert.equal(migrations.length,expectedHistory.length);for(const parts of migrations.slice(0,12))await db.batch(parts.map(s=>db.prepare(s)));
+  assert.equal(migrations.length,expectedHistory.length);for(const parts of migrations.slice(0,12)){await db.batch(parts.map(s=>db.prepare(s)));}
   const request=(action,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+action,{method:input===undefined?'GET':'POST',headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json',...headers},...(input===undefined?{}:{body:JSON.stringify(input)})});
   const profile={email:'rollout@example.test',nickname:'Rollout Fixture',firstName:'Fictional',lastName:'Tester',password:'fictional rollout password'};
   assert.equal((await request('register',profile)).status,202);
@@ -33,7 +33,7 @@ test('password-only Worker supports retained schema and reviewed migrations with
    // Names are fixed trusted fixture identifiers, never user input.
    snapshots[table]=(await db.prepare('SELECT * FROM '+table).all()).results;
   }
-  for(const parts of migrations.slice(12))await db.batch(parts.map(s=>db.prepare(s)));
+  for(const parts of migrations.slice(12)){await db.batch(parts.map(s=>db.prepare(s)));}
   for(const [table,expected] of Object.entries(snapshots)){
    const actual=(await db.prepare('SELECT * FROM '+table).all()).results;
    if(table==='member_numbers'){assert.ok(actual.every(row=>row.retired===0));assert.deepEqual(actual.map(({retired,...row})=>row),expected,table);}
@@ -42,7 +42,7 @@ test('password-only Worker supports retained schema and reviewed migrations with
     // sequence namespaces must still match exactly; no account counter changes.
     assert.deepEqual(actual.filter(row=>row.name!=='role_activity'),expected,table);
     assert.deepEqual(actual.filter(row=>row.name==='role_activity'),[{name:'role_activity',seq:0}]);
-   }else assert.deepEqual(actual,expected,table);
+   }else {assert.deepEqual(actual,expected,table);}
   }
   assert.equal(await db.prepare('SELECT count(*) n FROM auth_totp_factors').first('n'),0);
   const login=await request('login',{email:profile.email,password:profile.password});assert.equal(login.status,200);

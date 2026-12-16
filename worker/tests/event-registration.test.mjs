@@ -26,11 +26,11 @@ test('real D1 persists independent guest days, private own view and confirmed-on
  assert.equal((await call(f,id,b,undefined,true)).status,403);
 },29));
 test('session revocation, credential generation, closure and permission loss inside the commit window fence writes',async()=>{
- for(const fence of ['session','generation','close','permission'])await local(async f=>{
+ for(const fence of ['session','generation','close','permission']){await local(async f=>{
   const {id,a,admin,read,days}=await setup(f),manager=fence==='permission',u=manager?admin:a,s=await read(u,manager);
   const response=await call(f,id,u,{action:manager?'close':'save',revision:s.revision,operationId:randomUUID(),...manager?{}:{draft:{days,guests:[]}}},manager,{'X-Fixture-Registration-Fence':fence,'X-Fixture-Actor':u.id,'X-Fixture-Digest':u.digest,'X-Fixture-Event':id});
   assert.equal(response.status,409,await response.clone().text());assert.equal(await f.sql("SELECT count(*) n FROM event_registration_operations WHERE event_id=? AND action<>'open'",id).first('n'),0);
- },29);
+ },29);}
 });
 test('manual cancellation retains history, cancels all groups and records one notification per responsible member',()=>local(async f=>{
  const {id,a,b,admin,read,change,days}=await setup(f,1);
@@ -92,7 +92,7 @@ test('existing maintenance recovers unattempted notices and mutation limits leav
  await f.sql("INSERT INTO event_registration_operations VALUES (?,?,NULL,'close',unixepoch(),0)",op,id).run();
  await f.sql('INSERT INTO event_registration_notifications(id,operation_id,user_id,event_id,created_at) VALUES (?,?,?,?,unixepoch())',randomUUID(),op,a.id,id).run();
  assert.equal((await f.fetch('http://127.0.0.1:5173/fixture-registration-maintenance')).status,200);await f.drain();assert.equal(await f.sql('SELECT state FROM event_registration_notifications WHERE operation_id=?',op).first('state'),'sent');
- for(let i=0;i<20;i++)await f.sql("INSERT INTO event_registration_operations VALUES (?,?,?,'save',unixepoch(),0)",randomUUID(),id,a.id).run();
+ for(let i=0;i<20;i++){await f.sql("INSERT INTO event_registration_operations VALUES (?,?,?,'save',unixepoch(),0)",randomUUID(),id,a.id).run();}
  const state=await read();const result=await call(f,id,a,{action:'save',revision:state.revision,operationId:randomUUID(),draft:{days,guests:[]}});assert.equal(result.status,409);assert.equal((await read()).own,null);
 },29));
 test('D1 groups wait together, preserve confirmed places, promote first fitting group and lose cancelled queue position',()=>local(async f=>{
@@ -118,7 +118,7 @@ test('closed, ended, stale/session-swapped, invalid input and duplicate guest em
  const {id,a,b,admin,read,change,days}=await setup(f);const g=guest(days);
  assert.equal((await change(a,'save',{draft:{days,guests:[g]}})).status,200);
  const duplicate=await change(b,'save',{draft:{days,guests:[guest(days,' GUEST@example.test ')]}});assert.equal(duplicate.status,400);assert.equal((await duplicate.text()).includes(a.id),false);
- for(const draft of [{days:[],guests:[]},{days:['2099-01-01'],guests:[]},{days,guests:[{...g,name:44}]},{days,guests:[{...g,days:null}]}])assert.equal((await change(b,'save',{draft})).status,400);
+ for(const draft of [{days:[],guests:[]},{days:['2099-01-01'],guests:[]},{days,guests:[{...g,name:44}]},{days,guests:[{...g,days:null}]}]){assert.equal((await change(b,'save',{draft})).status,400);}
  const s=await read(b);assert.equal((await call(f,id,b,{action:'save',revision:s.revision,operationId:randomUUID(),owner:a.id,draft:{days,guests:[]}})).status,400);
  assert.equal((await call(f,id,b,undefined,false,{'X-LAN-Session-Proof':a.csrf})).status,409);
  assert.equal((await change(admin,'close',{},true)).status,200);assert.equal((await change(a,'cancel')).status,400);
@@ -212,7 +212,7 @@ test('crew counts unique confirmed members and anonymous guests per day, excludi
  const {a,b,c,read,change,days}=await setup(f,3),g=guest([days[1],days[2]],'private-count@example.test');
  assert.equal((await change(a,'save',{draft:{days,guests:[g]}})).status,200);assert.equal((await change(b,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
  let data=await read(c);assert.deepEqual(data.crewCounts,{members:2,guests:1,total:3,days:[{date:days[0],members:2,guests:0,total:2},{date:days[1],members:1,guests:1,total:2},{date:days[2],members:1,guests:1,total:2}]});assert.equal(data.crew.length,2);
- for(const secret of [g.name,g.email,g.id])assert.equal(JSON.stringify({crew:data.crew,counts:data.crewCounts}).includes(secret),false);
+ for(const secret of [g.name,g.email,g.id]){assert.equal(JSON.stringify({crew:data.crew,counts:data.crewCounts}).includes(secret),false);}
  const waiting=guest([days[1]]);assert.equal((await change(c,'save',{draft:{days:[days[1]],guests:[waiting]}})).status,200);data=await read(b);assert.equal(data.days[1].waiting,2);assert.equal(data.crewCounts.total,3);assert.equal(data.crewCounts.guests,1);
  assert.equal((await change(a,'cancel')).status,200);data=await read(a);assert.equal(data.crewCounts.total,3);assert.equal(data.crewCounts.guests,1);assert.equal(data.crew.some(m=>m.id===a.id),false);assert.equal(JSON.stringify(data.crewCounts).includes(waiting.id),false);
  assert.equal((await change(c,'cancel')).status,200);data=await read(a);assert.equal(data.crewCounts.members,1);assert.equal(data.crewCounts.guests,0);assert.equal(data.crewCounts.total,1);

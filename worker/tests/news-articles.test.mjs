@@ -71,7 +71,7 @@ before(async () => {
     d1Databases: { DB: randomUUID() }, cf: false }));
   db = await simulator.getD1Database('DB');
   assert.equal(await db.prepare('PRAGMA foreign_keys').first('foreign_keys'), 1);
-  for (const migration of migrations.slice(0, -1)) await applyMigration(migration);
+  for (const migration of migrations.slice(0, -1)) {await applyMigration(migration);}
   await createUser(author);
   await createUser(editor);
   originalSchema = await existingSchema();
@@ -150,7 +150,7 @@ test('drafts allow empty content and nullable optional fields', async () => {
   const values = await insert();
   const row = await db.prepare('SELECT * FROM news_articles WHERE id = ?').bind(values.id).first();
   assert.equal(row.content, '');
-  for (const field of ['excerpt', 'cover_image_key', 'updated_by_user_id', 'published_at']) assert.equal(row[field], null);
+  for (const field of ['excerpt', 'cover_image_key', 'updated_by_user_id', 'published_at']) {assert.equal(row[field], null);}
 });
 
 test('published articles require nonblank content on insert and update', async () => {

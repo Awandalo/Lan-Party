@@ -14,8 +14,8 @@ test('capability fingerprint detects fine-grained revocation that leaves section
 test('User Log requires genuine current Administrator and session-correlated same-origin reads',()=>local(async f=>{
  const a=await f.user({genuine:true}),d=await f.user({admin:true}),member=await f.user();
  assert.equal((await call(f,a)).status,200);
- for(const u of [d,member,null])assert.equal((await call(f,u)).status,u?403:401);
- for(const headers of [{'X-LAN-Session-Proof':''},{Origin:'https://example.test'},{'Sec-Fetch-Site':'cross-site'}])assert.ok([403,409].includes((await call(f,a,undefined,headers)).status));
+ for(const u of [d,member,null]){assert.equal((await call(f,u)).status,u?403:401);}
+ for(const headers of [{'X-LAN-Session-Proof':''},{Origin:'https://example.test'},{'Sec-Fetch-Site':'cross-site'}]){assert.ok([403,409].includes((await call(f,a,undefined,headers)).status));}
  assert.equal((await f.request('manage/user-activity',a)).status,403);
  const caps=await (await f.request('manage/capabilities',a)).json();assert.ok(caps.sections.includes('userActivity'));
  assert.ok(!(await (await f.request('manage/capabilities',d)).json()).sections.includes('userActivity'));
@@ -31,7 +31,7 @@ test('User Log paginates with validated filters, safe projection and no retained
  const second=await (await call(f,a,'manage/user-activity?event=invitation.prepared&before='+first.nextBefore)).json();assert.equal(second.entries.length,4);
  assert.ok(second.entries.every(e=>BigInt(e.sequence)<BigInt(first.nextBefore)));assert.equal(second.nextBefore,null);
  const r=await call(f,a);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');
- for(const query of ['before=0','before=9223372036854775808','before=1&before=2','date=2026-02-30','event=invitation.expired','unknown=x','search='+encodeURIComponent('\n'),'search='+'x'.repeat(81)])assert.equal((await call(f,a,'manage/user-activity?'+query)).status,400,query);
+ for(const query of ['before=0','before=9223372036854775808','before=1&before=2','date=2026-02-30','event=invitation.expired','unknown=x','search='+encodeURIComponent('\n'),'search='+'x'.repeat(81)]){assert.equal((await call(f,a,'manage/user-activity?'+query)).status,400,query);}
  assert.equal((await call(f,a,'manage/user-activity?search='+encodeURIComponent("' OR 1=1 --"))).status,200);
 }));
 test('read-time retention uses the database calendar cutoff, independently of purge',()=>local(async f=>{
@@ -52,6 +52,6 @@ test('hidden nicknames cannot be searched; deleted groups never regain identitie
  await f.sql('DELETE FROM auth_sessions WHERE user_id=?',u.id).run();await f.sql('DELETE FROM user_nicknames WHERE user_id=?',u.id).run();await f.sql('DELETE FROM users WHERE id=?',u.id).run();
  body=await (await call(f,a,'manage/user-activity?event=invitation.prepared')).json();const row=body.entries[0];
  assert.equal(row.dateOnly,1);assert.equal(row.actorKind,'anonymous');assert.equal(row.occurredAt%86400,0);
- for(const key of ['actorId','targetId','operationId','actorName','targetName'])assert.equal(row[key],null,key);
+ for(const key of ['actorId','targetId','operationId','actorName','targetName']){assert.equal(row[key],null,key);}
  assert.equal((await (await call(f,a,'manage/user-activity?search=fictional-operation')).json()).entries.length,0);
 }));

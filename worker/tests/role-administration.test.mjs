@@ -30,7 +30,7 @@ test('intrinsic Administrator works without grants; delegated managers cannot re
 test('delegation cannot manipulate protected grants, roles, membership or promotion through protection capability',()=>local(async f=>{
  const a=await f.user({genuine:true}),d=await f.user({admin:true}),target=await f.user();
  const c=await catalogue(f,a),protectedIds=c.permissions.filter(p=>p.protected).map(p=>p.id);
- for(const id of protectedIds)assert.equal((await create(f,d,{permissionIds:[id]})).response.status,403);
+ for(const id of protectedIds){assert.equal((await create(f,d,{permissionIds:[id]})).response.status,403);}
  assert.equal((await create(f,d,{protected:true})).response.status,403);
  const result=await create(f,a,{protected:true});const roleId=(await result.response.json()).roleId;
  assert.equal((await edit(f,d,roleId,{name:'Forbidden'})).status,403);
@@ -143,16 +143,16 @@ test('legacy disabled, unverified and future-assigned administrators do not sati
  for(const state of ['disabled','unverified','future']) {
   await f.sql("UPDATE users SET status='active',email_verified_at=unixepoch() WHERE id=?",b.id).run();
   await f.sql('UPDATE user_roles SET assigned_at=0 WHERE user_id=?',b.id).run();
-  if(state==='disabled')await f.sql("UPDATE users SET status='disabled' WHERE id=?",b.id).run();
-  if(state==='unverified')await f.sql('UPDATE users SET email_verified_at=NULL WHERE id=?',b.id).run();
-  if(state==='future')await f.sql('UPDATE user_roles SET assigned_at=unixepoch()+3600 WHERE user_id=?',b.id).run();
+  if(state==='disabled'){await f.sql("UPDATE users SET status='disabled' WHERE id=?",b.id).run();}
+  if(state==='unverified'){await f.sql('UPDATE users SET email_verified_at=NULL WHERE id=?',b.id).run();}
+  if(state==='future'){await f.sql('UPDATE user_roles SET assigned_at=unixepoch()+3600 WHERE user_id=?',b.id).run();}
   const response=await f.request('auth/lifecycle/deactivate',a,{confirm:'DEACTIVATE'},headers(a));assert.equal(response.status,409,state);
   assert.equal(await f.sql('SELECT status FROM users WHERE id=?',a.id).first('status'),'active');
  }
 }));
 test('catalogue revision and role definitions are one consistent snapshot during concurrent edits',()=>local(async f=>{
  const a=await f.user({genuine:true}),created=await create(f,a,{name:'Revision 1'}),id=(await created.response.json()).roleId;
- const writer=(async()=>{for(let n=2;n<=8;n++)assert.equal((await edit(f,a,id,{name:'Revision '+n})).status,200);})();
+ const writer=(async()=>{for(let n=2;n<=8;n++){assert.equal((await edit(f,a,id,{name:'Revision '+n})).status,200);}})();
  const reader=(async()=>{for(let n=0;n<20;n++){const c=await catalogue(f,a);assert.equal(c.roles.find(r=>r.id===id).name,'Revision '+c.revision);}})();
  await Promise.all([writer,reader]);
 }));
@@ -167,7 +167,7 @@ test('inactive roles/accounts support revocation but cannot receive new membersh
 }));
 
 test('sequential multi-role edits and admin disable preserve per-operation audit, revisions and retained roles',()=>local(async f=>{
- const a=await f.user({genuine:true}),u=await f.user();const ids=[];for(let i=0;i<3;i++)ids.push((await (await create(f,a)).response.json()).roleId);
+ const a=await f.user({genuine:true}),u=await f.user();const ids=[];for(let i=0;i<3;i++){ids.push((await (await create(f,a)).response.json()).roleId);}
  assert.equal((await membership(f,a,u,ids[0],'assign')).status,200);
  const metaResponse=await f.request('auth/lifecycle/member',a,{userId:u.id},headers(a));assert.equal(metaResponse.status,200);const {member}=await metaResponse.json();
  let revision=(await catalogue(f,a)).revision;

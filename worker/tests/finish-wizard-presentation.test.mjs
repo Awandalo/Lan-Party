@@ -25,6 +25,6 @@ test('both bill and confirmation steps render cached totals without a blank load
   const html=mod.exports.finance(financeData,mode);
   assert.ok(html.includes('Retained participant-days'));assert.equal(html.includes('Loading bills'),false);
   assert.ok(html.includes('aria-busy="true"'));
-  if(mode==='confirm')assert.ok(html.includes('<fieldset disabled=""'));
+  if(mode==='confirm'){assert.ok(html.includes('<fieldset disabled=""'));}
  }
 });

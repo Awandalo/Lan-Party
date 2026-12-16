@@ -5,6 +5,6 @@ export function isMemberNumber(value: unknown): value is string {
 }
 
 export function formatMemberNumber(value: string): string {
-  if (!isMemberNumber(value)) throw new Error('Invalid member number');
+  if (!isMemberNumber(value)) {throw new Error('Invalid member number');}
   return `#${value.padStart(4, '0')}`;
 }

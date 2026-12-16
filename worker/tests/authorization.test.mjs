@@ -277,7 +277,7 @@ test('every foreign key rejects nonexistent references on insert and update', as
     ['role_permissions', { role_id: roleId, permission_id: permissionId, granted_at: timestamp },
       ['role_id', 'permission_id'], 'role_id = ? AND permission_id = ?', [roleId, permissionId]],
   ]) {
-    for (const field of fields) await assert.rejects(insert(table, { ...values, [field]: randomUUID() }), /FOREIGN KEY constraint failed/);
+    for (const field of fields) {await assert.rejects(insert(table, { ...values, [field]: randomUUID() }), /FOREIGN KEY constraint failed/);}
     await insert(table, values);
     for (const field of fields) {
       await assert.rejects(db.prepare(`UPDATE ${table} SET ${field} = ? WHERE ${where}`).bind(randomUUID(), ...whereValues).run(), /FOREIGN KEY constraint failed/);

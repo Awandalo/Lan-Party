@@ -15,7 +15,7 @@ export class LoginLimiter {
     private clock: () => number) {}
   static async create(db: D1Database, secret: string, ip: string, clock = seconds) {
     const bytes = fromHex(secret, 32);
-    if (!bytes) throw new Error('Limiter unavailable');
+    if (!bytes) {throw new Error('Limiter unavailable');}
     const key = await crypto.subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     return new LoginLimiter(db, key, ip, clock);
   }
@@ -81,10 +81,10 @@ export class LoginLimiter {
       for(const slots of groups){
         const failed = await this.db.prepare(`SELECT COUNT(*) AS n,MIN(expires_at) AS earliest FROM ${table}
           WHERE key_hash IN (${marks(slots.length)}) AND expires_at>?`).bind(...slots, now).first<{n:number;earliest:number}>();
-        if(failed?.n===slots.length)cooldown=Math.max(cooldown,failed.earliest-now);
+        if(failed?.n===slots.length){cooldown=Math.max(cooldown,failed.earliest-now);}
       }
-      if(cooldown>0)throw new LoginLimited(cooldown);
-      if (Date.now() >= deadline) throw new LoginBusy('Another check is pending');
+      if(cooldown>0){throw new LoginLimited(cooldown);}
+      if (Date.now() >= deadline) {throw new LoginBusy('Another check is pending');}
       await new Promise(resolve => setTimeout(resolve, 50));
     }
   }
@@ -106,16 +106,16 @@ export class LoginReservation {
     const statements = [this.db.prepare(`UPDATE ${table} SET hits=2 WHERE key_hash=? AND hits=1
       AND expires_at=? AND expires_at>? AND EXISTS(SELECT 1 FROM ${table} WHERE key_hash=? AND expires_at=?) RETURNING key_hash`).bind(this.owner, this.expires, now, this.lease, this.expires)];
     if (failed) {
-      for(const slots of this.groups)statements.push(this.db.prepare(`WITH slots(k,n) AS (VALUES ${slots.map((_, i) => `(?,${i})`).join(',')})
+      for(const slots of this.groups){statements.push(this.db.prepare(`WITH slots(k,n) AS (VALUES ${slots.map((_, i) => `(?,${i})`).join(',')})
         INSERT INTO ${table}(key_hash,hits,expires_at)
         SELECT slots.k,1,? FROM slots LEFT JOIN ${table} existing ON existing.key_hash=slots.k
         WHERE (existing.key_hash IS NULL OR existing.expires_at<=?) AND ${owned}
         ORDER BY slots.n LIMIT 1
         ON CONFLICT(key_hash) DO UPDATE SET hits=1,expires_at=excluded.expires_at WHERE expires_at<=?
-        RETURNING key_hash`).bind(...slots, now + 900, now, this.owner, this.expires, now, now));
-      for (const signal of this.signals) statements.push(this.db.prepare(`INSERT INTO ${table}(key_hash,hits,expires_at)
+        RETURNING key_hash`).bind(...slots, now + 900, now, this.owner, this.expires, now, now));}
+      for (const signal of this.signals) {statements.push(this.db.prepare(`INSERT INTO ${table}(key_hash,hits,expires_at)
         SELECT ?,1,? WHERE ${owned} ON CONFLICT(key_hash) DO UPDATE SET hits=min(30,hits+1)`)
-        .bind(signal.key, signal.end, this.owner, this.expires, now));
+        .bind(signal.key, signal.end, this.owner, this.expires, now));}
     }
     statements.push(this.db.prepare(`DELETE FROM ${table} WHERE key_hash=? AND expires_at=? AND ${owned} RETURNING key_hash`)
       .bind(this.lease, this.expires, this.owner, this.expires, now));

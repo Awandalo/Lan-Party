@@ -20,7 +20,7 @@ function description(source:string){
 // No UA-specific rendering, external fetches, account reads or cached event HTML.
 export async function eventPage(request:Request,env:AuthenticationEnvironment&{ASSETS:Fetcher}):Promise<Response|null>{
  const url=new URL(request.url);
- if(!eventEnvironmentEnabled(request,env)||!authRouteEnabled(request,env,env.AUTH_SESSION_MODE)||!['GET','HEAD'].includes(request.method))return null;
+ if(!eventEnvironmentEnabled(request,env)||!authRouteEnabled(request,env,env.AUTH_SESSION_MODE)||!['GET','HEAD'].includes(request.method)){return null;}
  const id=/^\/events\/([^/]+)(?:\/registration)?\/?$/.exec(url.pathname)?.[1];
  let event:{title:string;description:string}|null=null,status=404;
  if(id&&UUID.test(id)){
@@ -28,7 +28,7 @@ export async function eventPage(request:Request,env:AuthenticationEnvironment&{A
    if(await eventsReady(env.DB)){
     event=await env.DB.prepare("SELECT e.title,e.description FROM events e JOIN event_management m ON m.event_id=e.id WHERE e.id=? AND e.publication_status='published' AND m.is_listed=1").bind(id).first();
     status=event?200:404;
-   }else status=503;
+   }else {status=503;}
   }catch{status=503;}
  }
  const title=event?.title??'LAN Party | Events',summary=event?description(event.description):genericDescription;
@@ -43,10 +43,10 @@ export async function eventPage(request:Request,env:AuthenticationEnvironment&{A
  // inherit a private response. ASSETS.fetch bypasses Worker routing recursion.
  const shell=await pageShell(request,env);
  const headers=new Headers(shell.headers);
- for(const key of ['Content-Length','ETag','Last-Modified','Content-Range','Accept-Ranges'])headers.delete(key);
+ for(const key of ['Content-Length','ETag','Last-Modified','Content-Range','Accept-Ranges']){headers.delete(key);}
  headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');
  const source=new Response(shell.body,{status:shell.ok?status:shell.status,headers});
- if(!shell.ok||!headers.get('Content-Type')?.startsWith('text/html'))return request.method==='HEAD'?new Response(null,source):source;
+ if(!shell.ok||!headers.get('Content-Type')?.startsWith('text/html')){return request.method==='HEAD'?new Response(null,source):source;}
  const rewritten=new HTMLRewriter().on('title, meta[name="description"], meta[property^="og:"], meta[name^="twitter:"], link[rel="canonical"]',{element(element){element.remove();}}).on('head',{element(element){element.append(tags,{html:true});}}).transform(source);
  return request.method==='HEAD'?new Response(null,rewritten):rewritten;
 }

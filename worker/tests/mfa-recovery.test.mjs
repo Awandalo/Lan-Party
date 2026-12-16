@@ -66,7 +66,7 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
   let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
-  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete SQL');parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
+  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
 const jar=r=>r.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');
@@ -77,7 +77,7 @@ async function local(run,{upgrade=false}={}){
 
   AUTH_TURNSTILE_SITE_KEY:'fictional-site',TURNSTILE_SECRET_KEY:'fictional-turnstile-secret-only'}}));
  try{
-  const db=await instance.getD1Database('DB');for(const parts of migrations.slice(0,upgrade?13:migrations.length))await db.batch(parts.map(s=>db.prepare(s)));
+  const db=await instance.getD1Database('DB');for(const parts of migrations.slice(0,upgrade?13:migrations.length)){await db.batch(parts.map(s=>db.prepare(s)));}
   const raw=(action,...args)=>instance.dispatchFetch(origin+'/fixture',{method:'POST',body:JSON.stringify({action,args})});
   const call=async(action,...args)=>{const r=await raw(action,...args);assert.equal(r.status,200,action);return r.json();};
   let ordinal=0;
@@ -90,7 +90,7 @@ async function local(run,{upgrade=false}={}){
   const setup=await(await request('mfa/enroll/start',{},headers)).json();let now=Math.floor(Date.now()/1000);
   const codes=await(await request('mfa/enroll/verify',{token:setup.token,code:await call('otp',setup.secret,now)},headers)).json();
   assert.equal((await request('mfa/enroll/activate',{token:setup.token,acknowledgment:codes.acknowledgment},headers)).status,200);
-  if(upgrade)await db.batch(migrations[13].map(s=>db.prepare(s)));
+  if(upgrade){await db.batch(migrations[13].map(s=>db.prepare(s)));}
 
   now=Math.floor(Date.now()/1000);
   const user=await db.prepare('SELECT * FROM users').first(),factor=await db.prepare('SELECT * FROM auth_totp_factors').first();
@@ -100,9 +100,9 @@ async function local(run,{upgrade=false}={}){
   const status=await(await request('mfa/recovery/status',undefined,{Cookie})).json();
   const h={Cookie,'X-CSRF-Token':status.csrfToken};
   const start=async()=>{const response=await request('mfa/recovery/start',{code:codes.codes[0],confirmed:true},h);
-   if(response.ok&&response.headers.get('set-cookie'))h.Cookie=jar(response);
+   if(response.ok&&response.headers.get('set-cookie')){h.Cookie=jar(response);}
    const created=await db.prepare('SELECT created_at FROM auth_mfa_recovery_operations').first('created_at');
-   if(created!==null)c.now=Math.max(c.now,created);return response;};
+   if(created!==null){c.now=Math.max(c.now,created);}return response;};
   const begin=async()=>{assert.equal((await start()).status,200);return call('recoverySetup',c,keys,'local');};
   const commit=async()=>{const replacement=await begin();const code=await call('otp',replacement.secret,c.now);assert.ok(await call('commitRecovery',c,code));return replacement;};
   await run({db,request,raw,call,c,h,codes:codes.codes,oldSetup:setup,user,factor,start,begin,commit,instance,pending});
@@ -287,7 +287,7 @@ test('status cookie refresh shrinks with fixed pending/display deadlines and rej
   await f.start();const op=await f.call('recoveryOperation',f.c);
   await f.call('clock',op.expires_at-1);
   const last=await f.request('mfa/recovery/status',undefined,f.h);assert.equal(last.status,200);
-  for(const header of last.headers.getSetCookie())assert.match(header,/Max-Age=301(?:;|$)/);
+  for(const header of last.headers.getSetCookie()){assert.match(header,/Max-Age=301(?:;|$)/);}
   await f.call('clock',op.expires_at);
   const expired=await f.request('mfa/recovery/status',undefined,f.h);
   assert.equal(expired.status,401);assert.equal(expired.headers.getSetCookie().length,0);
@@ -297,7 +297,7 @@ test('status cookie refresh shrinks with fixed pending/display deadlines and rej
   await f.commit();const op=await f.call('recoveryOperation',f.c);
   await f.call('clock',op.committed_at+125);
   const status=await f.request('mfa/recovery/status',undefined,f.h);assert.equal(status.status,200);
-  for(const header of status.headers.getSetCookie())assert.match(header,/Max-Age=175(?:;|$)/);
+  for(const header of status.headers.getSetCookie()){assert.match(header,/Max-Age=175(?:;|$)/);}
   const after=await f.call('recoveryOperation',{...f.c,now:op.committed_at+125});
   assert.equal(after.expires_at,op.expires_at);assert.equal(after.display_expires_at,op.display_expires_at);
   assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NULL').first('n'),10);
@@ -313,12 +313,12 @@ test('0014 upgrades populated 0013, preserves history and constrains envelopes a
  await f.begin();
  for(const sql of ["UPDATE auth_mfa_recovery_operations SET browser_digest='aa'",'UPDATE auth_mfa_recovery_operations SET expires_at=expires_at+1',
   'UPDATE auth_mfa_recovery_operations SET secret_nonce=NULL',"UPDATE auth_mfa_recovery_operations SET phase='acknowledged'"])
-  await assert.rejects(()=>f.db.prepare(sql).run());
+  {await assert.rejects(()=>f.db.prepare(sql).run());}
  assert.deepEqual((await f.db.prepare('PRAGMA foreign_key_check').all()).results,[]);
 },{upgrade:true}));
 
 test('five wrong recovery attempts persistently throttle without spending a valid code or exposing details',()=>local(async f=>{
- for(let i=0;i<5;i++)assert.equal((await f.request('mfa/recovery/start',{code:'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AA',confirmed:true},f.h)).status,401);
+ for(let i=0;i<5;i++){assert.equal((await f.request('mfa/recovery/start',{code:'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AA',confirmed:true},f.h)).status,401);}
  const limited=await f.start();assert.equal(limited.status,429);assert.ok(Number(limited.headers.get('retry-after'))>0);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NOT NULL').first('n'),0);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_operations').first('n'),0);
@@ -414,14 +414,14 @@ async function recoveryLogin(f,remaining=0){
  return {Cookie,'X-CSRF-Token':session.csrfToken,remaining:session.recoveryCodesRemaining};
 }
 test('Account Security recovery counts are post-consumption, owner-only, and never block final-code login',async()=>{
- for(const remaining of [3,2,1,0])await local(async f=>{
+ for(const remaining of [3,2,1,0]){await local(async f=>{
   const h=await recoveryLogin(f,remaining);assert.equal(h.remaining,remaining);
   assert.equal((await f.request('session')).status,401);
   const pending=await f.call('primary',{userId:f.user.id,authVersion:f.user.auth_version,status:'active',emailVerifiedAt:f.c.now},'password',f.c.now);
   const Cookie=jar(await f.raw('primaryCookies',{kind:'pending',...pending}));
   const challenge=await(await f.request('mfa/challenge',undefined,{Cookie})).json();
   assert.equal((await f.request('mfa/complete',{method:'recovery',code:f.codes[0]},{Cookie,'X-CSRF-Token':challenge.csrfToken})).status,401);
- });
+ });}
 });
 test('Account Security last-code handoff is single-use, restricted, and completes replacement after exhaustion',()=>local(async f=>{
  const h=await recoveryLogin(f);assert.equal(h.remaining,0);
@@ -441,10 +441,10 @@ test('Account Security last-code handoff is single-use, restricted, and complete
  assert.notEqual(await f.db.prepare('SELECT factor_id FROM auth_totp_factors').first('factor_id'),f.factor.factor_id);
 }));
 test('Account Security handoff preserves CSRF, fresh proof, rollback, and one-use cancellation boundaries',async()=>{
- for(const defect of ['csrf','primary','stale-mfa','rollback'])await local(async f=>{
+ for(const defect of ['csrf','primary','stale-mfa','rollback']){await local(async f=>{
   const h=await recoveryLogin(f);let expected=428;
   if(defect==='csrf'){h['X-CSRF-Token']='invalid';expected=403;}
-  if(defect==='primary')await f.db.prepare('UPDATE auth_recent_authentication SET authenticated_at=authenticated_at-121,expires_at=expires_at-121').run();
+  if(defect==='primary'){await f.db.prepare('UPDATE auth_recent_authentication SET authenticated_at=authenticated_at-121,expires_at=expires_at-121').run();}
   if(defect==='stale-mfa'){
    const m=await f.db.prepare("SELECT * FROM auth_session_mfa WHERE method='recovery' AND session_digest IN (SELECT token_digest FROM auth_sessions WHERE revoked_at IS NULL)").first();
    await f.db.batch([f.db.prepare('DELETE FROM auth_session_mfa WHERE session_digest=?').bind(m.session_digest),f.db.prepare('INSERT INTO auth_session_mfa(session_digest,user_id,auth_version,factor_id,method,verified_at,primary_method,primary_authenticated_at) VALUES(?,?,?,?,?,?,?,?)').bind(m.session_digest,m.user_id,m.auth_version,m.factor_id,m.method,m.verified_at-121,m.primary_method,m.primary_authenticated_at)]);
@@ -453,7 +453,7 @@ test('Account Security handoff preserves CSRF, fresh proof, rollback, and one-us
   assert.equal((await f.request('mfa/recovery/from-session',{confirmed:true},h)).status,expected,defect);
   assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_operations').first('n'),0);
   assert.equal((await f.request('session',undefined,h)).status,200);
- });
+ });}
  await local(async f=>{
   const h=await recoveryLogin(f),r=await f.request('mfa/recovery/from-session',{confirmed:true},h);assert.equal(r.status,200);
   const Cookie=jar(r),status=await(await f.request('mfa/recovery/status',undefined,{Cookie})).json();
@@ -464,14 +464,14 @@ test('Account Security handoff preserves CSRF, fresh proof, rollback, and one-us
 });
 
 test('Account Security handoff fences revocation, generation and set changes inside its atomic write',async()=>{
- for(const change of ['revoke','generation','set'])await local(async f=>{
+ for(const change of ['revoke','generation','set']){await local(async f=>{
   await recoveryLogin(f);
   const session=await f.db.prepare("SELECT session_digest FROM auth_session_mfa WHERE method='recovery'").first('session_digest');
   const context={token:'ac'.repeat(32),browser:'bd'.repeat(32),now:Math.floor(Date.now()/1000)};
   const r=await f.raw('handoffRace',context,f.user.id,f.user.auth_version,session,change);assert.equal(r.status,409,change);
   assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_operations').first('n'),0);
   assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NULL').first('n'),0);
- });
+ });}
 });
 
 

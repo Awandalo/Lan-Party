@@ -25,7 +25,7 @@ function validRevision(value: unknown) {
 }
 
 function cursorFrom(url: URL) {
-  if (!url.search) return;
+  if (!url.search) {return;}
   const cursor = url.searchParams.get('before');
   const match = cursor?.match(/^(\d{1,16}):([a-f0-9-]+)$/);
   if ([...url.searchParams].length !== 1 || !match || !validRevision(Number(match[1])) || !UUID.test(match[2])) {
@@ -35,7 +35,7 @@ function cursorFrom(url: URL) {
 }
 
 function payload(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new NewsError(400, 'Invalid comment action');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {throw new NewsError(400, 'Invalid comment action');}
   return value as Record<string, unknown>;
 }
 
@@ -48,7 +48,7 @@ function fields(input: Record<string, unknown>, expected: string[]) {
 async function updateThread(db: D1Database, articleId: string, viewer: NewsMember, input: Record<string, unknown>) {
   fields(input, ['action', 'open', 'revision']);
   const { open, revision } = input, { userId, digest } = viewer;
-  if (typeof open !== 'boolean' || !validRevision(revision)) throw new NewsError(400, 'Invalid thread state');
+  if (typeof open !== 'boolean' || !validRevision(revision)) {throw new NewsError(400, 'Invalid thread state');}
   if (!await db.prepare(`SELECT 1 WHERE ${canManage}`).bind(userId, digest, userId, digest).first()) {
     throw new NewsError(403, 'Thread management is restricted');
   }
@@ -58,13 +58,13 @@ async function updateThread(db: D1Database, articleId: string, viewer: NewsMembe
       .bind(Number(open), articleId, revision, userId, digest, userId, digest),
     commentAudit(db, articleId, null, userId, open ? 'open' : 'close', null),
   ]);
-  if (!result.meta.changes) throw new NewsError(409, 'Thread changed. Reload before trying again');
+  if (!result.meta.changes) {throw new NewsError(409, 'Thread changed. Reload before trying again');}
 }
 
 async function postComment(db: D1Database, articleId: string, viewer: NewsMember, input: Record<string, unknown>) {
   fields(input, ['action', 'id', 'text']);
   const id = input.id;
-  if (typeof id !== 'string' || !UUID.test(id)) throw new NewsError(400, 'Invalid comment reference');
+  if (typeof id !== 'string' || !UUID.test(id)) {throw new NewsError(400, 'Invalid comment reference');}
   const body = JSON.stringify(newComment(input.text));
   const { userId, digest } = viewer;
   if (!await db.prepare(`SELECT 1 WHERE ${OPEN} AND ${memberActor}`).bind(articleId, userId, digest).first()) {
@@ -80,15 +80,15 @@ async function postComment(db: D1Database, articleId: string, viewer: NewsMember
     db.prepare(`SELECT ${OPEN} AND ${memberActor} AS ready`).bind(articleId, userId, digest),
   ]);
   const replay = existing.results[0];
-  if (result.meta.changes || replay?.revision === 0 && replay.body === body) return;
-  if (!eligible.results[0]?.ready || replay) throw new NewsError(409, 'Comment or thread changed. Reload before trying again');
+  if (result.meta.changes || replay?.revision === 0 && replay.body === body) {return;}
+  if (!eligible.results[0]?.ready || replay) {throw new NewsError(409, 'Comment or thread changed. Reload before trying again');}
   throw new NewsError(429, 'Too many comments. Try again in ten minutes');
 }
 
 async function changeComment(db: D1Database, articleId: string, viewer: NewsMember,
   input: Record<string, unknown>, secret: string) {
   const { id, revision, action } = input, { userId, digest } = viewer;
-  if (typeof id !== 'string' || !UUID.test(id) || !validRevision(revision)) throw new NewsError(400, 'Invalid comment reference');
+  if (typeof id !== 'string' || !UUID.test(id) || !validRevision(revision)) {throw new NewsError(400, 'Invalid comment reference');}
   const isAuthorAction = action === 'edit' || action === 'delete';
   const base = ['action', 'id', 'revision'];
   const extra = action === 'edit' ? ['parts'] : action === 'redact' ? ['part', 'start', 'end', 'reason'] : action === 'remove' ? ['reason'] : [];
@@ -106,10 +106,10 @@ async function changeComment(db: D1Database, articleId: string, viewer: NewsMemb
   let update: D1PreparedStatement;
   if (action === 'edit' || action === 'redact') {
     const row = await db.prepare(`SELECT body ${find}`).bind(...identity).first<{ body: string }>();
-    if (!row) throw new NewsError(409, 'Comment or thread changed. Reload before trying again');
+    if (!row) {throw new NewsError(409, 'Comment or thread changed. Reload before trying again');}
     const parts: StoredCommentPart[] = JSON.parse(row.body);
     let revised: StoredCommentPart[];
-    if (action === 'edit') revised = await editParts(parts, input.parts, secret, id);
+    if (action === 'edit') {revised = await editParts(parts, input.parts, secret, id);}
     else {
       reason = moderationReason(input.reason);
       revised = await redactParts(parts, input.part, input.start, input.end, reason, secret, id);
@@ -117,37 +117,37 @@ async function changeComment(db: D1Database, articleId: string, viewer: NewsMemb
     update = db.prepare(`UPDATE news_comments SET body=?,revision=revision+1${action === 'edit' ? ',edited_at=unixepoch()' : ''}
       WHERE ${condition} AND ${targetState}`).bind(JSON.stringify(revised), ...identity);
   } else {
-    if (action === 'remove') reason = moderationReason(input.reason);
+    if (action === 'remove') {reason = moderationReason(input.reason);}
     const changes = action === 'delete' ? "state='deleted',body=NULL" : action === 'restore' ? "state='visible',recovery_until=NULL" :
       `state='removed',recovery_until=unixepoch()+${RECOVERY_SECONDS}`;
     update = db.prepare(`UPDATE news_comments SET ${changes},revision=revision+1 WHERE ${condition} AND ${targetState}`).bind(...identity);
   }
   const [result] = isAuthorAction ? [await update.run()] :
     await db.batch([update, commentAudit(db, articleId, id, userId, String(action), reason)]);
-  if (!result.meta.changes) throw new NewsError(409, 'Comment or thread changed. Reload before trying again');
+  if (!result.meta.changes) {throw new NewsError(409, 'Comment or thread changed. Reload before trying again');}
 }
 
 export async function newsComments(request: Request, env: AuthenticationEnvironment) {
   const url = new URL(request.url), id = url.pathname.slice('/api/news-comments/'.length);
-  if (!UUID.test(id) || !authRouteEnabled(request, env, env.AUTH_SESSION_MODE)) return reply(404, { error: 'Thread not found' });
-  if (request.method !== 'GET' && request.method !== 'POST') return reply(405, { error: 'Method not allowed' });
+  if (!UUID.test(id) || !authRouteEnabled(request, env, env.AUTH_SESSION_MODE)) {return reply(404, { error: 'Thread not found' });}
+  if (request.method !== 'GET' && request.method !== 'POST') {return reply(405, { error: 'Method not allowed' });}
   try {
     const origin = authOrigin(request, env).origin;
     if (request.headers.has('Content-Encoding') || request.headers.get('X-LAN-Request') !== '1' ||
         request.headers.has('Origin') && request.headers.get('Origin') !== origin ||
-        request.headers.has('Sec-Fetch-Site') && request.headers.get('Sec-Fetch-Site') !== 'same-origin') return reply(403, { error: 'Request rejected' });
+        request.headers.has('Sec-Fetch-Site') && request.headers.get('Sec-Fetch-Site') !== 'same-origin') {return reply(403, { error: 'Request rejected' });}
     const viewer = await verifiedNewsMember(request, env), secret = env.AUTH_RATE_LIMIT_SECRET;
-    if (!viewer || !secret) return reply(401, { error: 'Sign in with a verified account to view comments' });
-    if (!await commentsReady(env.DB)) return reply(503, { error: 'Comments are awaiting their database migration' });
+    if (!viewer || !secret) {return reply(401, { error: 'Sign in with a verified account to view comments' });}
+    if (!await commentsReady(env.DB)) {return reply(503, { error: 'Comments are awaiting their database migration' });}
     if (request.method === 'POST') {
-      if (url.search || !await validAuthMutation(request, origin, viewer.digest, secret)) return reply(403, { error: 'Request rejected' });
+      if (url.search || !await validAuthMutation(request, origin, viewer.digest, secret)) {return reply(403, { error: 'Request rejected' });}
       let input: Record<string, unknown>;
       try { input = payload(await readInput(request)); } catch { return reply(400, { error: 'Invalid comment action' }); }
-      if (input.action === 'post') await postComment(env.DB, id, viewer, input);
-      else if (input.action === 'thread') await updateThread(env.DB, id, viewer, input);
+      if (input.action === 'post') {await postComment(env.DB, id, viewer, input);}
+      else if (input.action === 'thread') {await updateThread(env.DB, id, viewer, input);}
       else if (typeof input.action === 'string' && ['edit', 'delete', 'redact', 'remove', 'restore'].includes(input.action)) {
         await changeComment(env.DB, id, viewer, input, secret);
-      } else return reply(400, { error: 'Invalid comment action' });
+      } else {return reply(400, { error: 'Invalid comment action' });}
     }
     const page = await readCommentPage(env.DB, id, viewer, cursorFrom(url));
     return page ? reply(200, page) : reply(404, { error: 'Thread not found' });

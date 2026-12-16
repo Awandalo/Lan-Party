@@ -33,7 +33,7 @@ before(async () => {
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-      if (end <= 0 || end === 4) throw Error('Incomplete migration');
+      if (end <= 0 || end === 4) {throw Error('Incomplete migration');}
       statements.push(rest.slice(0, end)); rest = rest.slice(end).trim();
     }
     migrations.push(statements);
@@ -45,7 +45,7 @@ async function local(run) {
     compatibilityDate: '2026-10-11', d1Databases: { DB: randomUUID() } }));
   try {
     const db = await instance.getD1Database('DB');
-    for (const statements of migrations) await db.batch(statements.map(s => db.prepare(s)));
+    for (const statements of migrations) {await db.batch(statements.map(s => db.prepare(s)));}
     await run(db);
   } finally { await instance.dispose(); }
 }
@@ -54,15 +54,15 @@ const count = db => db.prepare('SELECT COALESCE(SUM(attempts),0) AS n FROM auth_
 
 test('security notifications use guarded Security URLs and the same shared budget',()=>local(async db=>{
  const sent=[];const transport=new policy.DevResendEmailTransport(db,env,async(input,init)=>{sent.push(JSON.parse(init.body));return new Response('{}');},()=>day);
- for(const purpose of ['password-changed','mfa-enabled','mfa-disabled','mfa-regenerated','mfa-replaced'])await transport.send({...message,purpose,url:'https://dev.lan-party.club/account/security',idempotencyKey:'fictional-'+purpose});
+ for(const purpose of ['password-changed','mfa-enabled','mfa-disabled','mfa-regenerated','mfa-replaced']){await transport.send({...message,purpose,url:'https://dev.lan-party.club/account/security',idempotencyKey:'fictional-'+purpose});}
  assert.equal(sent.length,5);assert.equal(await count(db),5);
- for(const item of sent)assert.deepEqual(item.to,['recipient@example.test']);
+ for(const item of sent){assert.deepEqual(item.to,['recipient@example.test']);}
 }));
 test('event notices share the DEV recipient policy and budget and deny unsafe event links',()=>local(async db=>{
  const sent=[],transport=new policy.DevResendEmailTransport(db,env,async(_input,init)=>{sent.push(JSON.parse(init.body));return new Response('{}');},()=>day);
  const notification={...message,purpose:'event-registration',url:'https://dev.lan-party.club/events/10000000-0000-4000-8000-000000000001'};
  await transport.send(notification);assert.equal(sent.length,1);assert.equal(await count(db),1);assert.match(sent[0].text,/registration has changed/);assert.deepEqual(sent[0].to,['recipient@example.test']);
- for(const url of ['https://www.lan-party.club/events/10000000-0000-4000-8000-000000000001','https://dev.lan-party.club/events/not-an-id','https://dev.lan-party.club/events/10000000-0000-4000-8000-000000000001?token=bad','https://dev.lan-party.club/account/security'])await assert.rejects(transport.send({...notification,url}));
+ for(const url of ['https://www.lan-party.club/events/10000000-0000-4000-8000-000000000001','https://dev.lan-party.club/events/not-an-id','https://dev.lan-party.club/events/10000000-0000-4000-8000-000000000001?token=bad','https://dev.lan-party.club/account/security']){await assert.rejects(transport.send({...notification,url}));}
  await assert.rejects(transport.send({...notification,to:'denied@example.test'}));assert.equal(sent.length,1);
 }));
 
@@ -70,7 +70,7 @@ test('payment information uses the DEV allowlist/shared budget, canonical crew l
  const sent=[],transport=new policy.DevResendEmailTransport(db,env,async(_input,init)=>{sent.push(JSON.parse(init.body));return Response.json({id:'10000000-0000-4000-8000-000000000001'});},()=>day);
  const notification={...message,purpose:'event-payment',url:'https://dev.lan-party.club/events/10000000-0000-4000-8000-000000000001/registration',paymentInfo:{name:'Fictional Member',event:'Fictional LAN',dailyRateCents:1000,lines:[{name:'Fictional Member',kind:'Member',days:['2030-11-01'],complimentary:false,totalCents:1000}],totalCents:1000,paymentUrl:'',instructions:''}};
  assert.deepEqual(await transport.send(notification),{id:'10000000-0000-4000-8000-000000000001'});assert.equal(sent.length,1);assert.equal(await count(db),1);assert.match(sent[0].text,/Combined total/);
- for(const url of ['https://www.lan-party.club/events/10000000-0000-4000-8000-000000000001/registration','https://dev.lan-party.club/events/not-an-id/registration','https://dev.lan-party.club/account/security'])await assert.rejects(transport.send({...notification,url}));
+ for(const url of ['https://www.lan-party.club/events/10000000-0000-4000-8000-000000000001/registration','https://dev.lan-party.club/events/not-an-id/registration','https://dev.lan-party.club/account/security']){await assert.rejects(transport.send({...notification,url}));}
  await assert.rejects(transport.send({...notification,to:'denied@example.test'}));assert.equal(sent.length,1);assert.equal(await count(db),1);
  await db.prepare('UPDATE auth_email_daily_budget SET attempts=60').run();await assert.rejects(transport.send(notification),policy.DevEmailBudgetExceeded);assert.equal(sent.length,1);
 }));
@@ -111,7 +111,7 @@ test('concurrent reservations across independent callers admit exactly sixty and
 test('verification/resend/reset share one allowance, including failed and uncertain provider attempts', () => local(async db => {
   let calls = 0;
   const transport = new policy.DevResendEmailTransport(db, env, async () => {
-    calls++; if (calls === 2) throw Error('fictional private provider payload');
+    calls++; if (calls === 2) {throw Error('fictional private provider payload');}
     return new Response('{}', { status: calls === 3 ? 503 : 200 });
   }, () => day + 60);
   await transport.send(message);
@@ -139,15 +139,15 @@ test('separate recorded day-specific 5-10 extensions expire with their UTC day a
   await db.prepare('INSERT INTO auth_email_daily_budget VALUES (?,60)').bind(day).run();
   await assert.rejects(reserve(db), policy.DevEmailBudgetExceeded);
   await db.prepare('INSERT INTO auth_email_budget_extensions VALUES (?,5,?,?)').bind(day, 'fictional test approval only', day).run();
-  for (let i = 0; i < 5; i++) await reserve(db);
+  for (let i = 0; i < 5; i++) {await reserve(db);}
   await assert.rejects(reserve(db), policy.DevEmailBudgetExceeded);
   const next = day + 86400;
   await db.prepare('INSERT INTO auth_email_daily_budget VALUES (?,60)').bind(next).run();
   await assert.rejects(reserve(db, next), policy.DevEmailBudgetExceeded);
   await db.prepare('INSERT INTO auth_email_budget_extensions VALUES (?,10,?,?)').bind(next, 'another fictional approval', next).run();
-  for (let i = 0; i < 4; i++) await reserve(db, next, 64);
+  for (let i = 0; i < 4; i++) {await reserve(db, next, 64);}
   await assert.rejects(reserve(db, next, 64), policy.DevEmailBudgetExceeded);
-  for (let i = 0; i < 6; i++) await reserve(db, next);
+  for (let i = 0; i < 6; i++) {await reserve(db, next);}
   await assert.rejects(reserve(db, next), policy.DevEmailBudgetExceeded);
   await assert.rejects(db.prepare('INSERT INTO auth_email_budget_extensions VALUES (?,5,?,?)').bind(next, 'duplicate approval', next).run());
 }));

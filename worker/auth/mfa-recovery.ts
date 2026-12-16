@@ -20,13 +20,13 @@ const clear=`secret_ciphertext=NULL,secret_nonce=NULL,key_id=NULL,display_cipher
 export const assertOne=(db:D1Database)=>db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('recovery guard failed') END");
 const source=(c:RecoveryContext)=>mfaDigest('transaction',c.token);
 async function binding(c:RecoveryContext){
- if(!/^[a-f0-9]{64}$/.test(c.token)||!/^[a-f0-9]{64}$/.test(c.browser)||!Number.isSafeInteger(c.now)||c.now<0)throw Error('Recovery unavailable');
+ if(!/^[a-f0-9]{64}$/.test(c.token)||!/^[a-f0-9]{64}$/.test(c.browser)||!Number.isSafeInteger(c.now)||c.now<0){throw Error('Recovery unavailable');}
  const digest=await source(c);return [await mfaDigest('recovery-operation',digest),await mfaDigest('browser',c.browser)] as const;
 }
 function displayBinding(r:RecoveryOperation,environment:'local'|'dev'|'prod'){
  return JSON.stringify([environment,r.user_id,r.operation_digest,r.new_factor_id,r.new_set_id,r.auth_version+1,r.browser_digest,r.source_digest,r.display_expires_at]);
 }
-function fresh(r:RecoveryOperation,now:number){if(r.primary_authenticated_at<=now-120||r.primary_authenticated_at>now)throw new RecoveryPrimaryRequired();}
+function fresh(r:RecoveryOperation,now:number){if(r.primary_authenticated_at<=now-120||r.primary_authenticated_at>now){throw new RecoveryPrimaryRequired();}}
 export async function recoveryOperation(db:D1Database,c:RecoveryContext){
  const [id,browser]=await binding(c);
  return db.prepare(`SELECT o.* FROM auth_mfa_recovery_operations o JOIN users u ON u.id=o.user_id
@@ -43,13 +43,13 @@ export async function cleanupRecovery(db:D1Database,now:number){
     OR (phase='committed' AND display_expires_at<=?) LIMIT 25)`).bind(now,now).run();
 }
 export async function startRecovery(db:D1Database,c:RecoveryContext,pending:MfaChallenge,code:string,keys:MfaKeys,environment:'local'|'dev'|'prod',held:LoginReservation){
- const existing=await recoveryOperation(db,c);if(existing)return {resumed:true};
- if(pending.primary_authenticated_at<=c.now-120||pending.primary_authenticated_at>c.now)throw new RecoveryPrimaryRequired();
+ const existing=await recoveryOperation(db,c);if(existing){return {resumed:true};}
+ if(pending.primary_authenticated_at<=c.now-120||pending.primary_authenticated_at>c.now){throw new RecoveryPrimaryRequired();}
  const [id,browser]=await binding(c);
- if(pending.token_digest!==await source(c))throw Error('Recovery unavailable');
+ if(pending.token_digest!==await source(c)){throw Error('Recovery unavailable');}
  const verifier=await recoveryVerifier(pending.user_id,pending.recovery_set_id,code);
  if(!verifier||!await db.prepare('SELECT verifier FROM auth_mfa_recovery_codes WHERE user_id=? AND set_id=? AND verifier=? AND consumed_at IS NULL')
-  .bind(pending.user_id,pending.recovery_set_id,verifier).first())return null;
+  .bind(pending.user_id,pending.recovery_set_id,verifier).first()){return null;}
  const secret=generateTotpSecret(),newFactor=crypto.randomUUID(),newSet=crypto.randomUUID();
  const sealed=await encryptTotpSecret(secret,keys,{environment,userId:pending.user_id,id:newFactor,purpose:'pending'});
  const lease=held.activeCondition();
@@ -72,27 +72,27 @@ export async function startRecovery(db:D1Database,c:RecoveryContext,pending:MfaC
  return {resumed:false};
 }
 export async function recoverySetup(db:D1Database,c:RecoveryContext,keys:MfaKeys,environment:'local'|'dev'|'prod'){
- const r=await recoveryOperation(db,c);if(!r||r.phase!=='pending')throw Error('Recovery unavailable');
+ const r=await recoveryOperation(db,c);if(!r||r.phase!=='pending'){throw Error('Recovery unavailable');}
  const secret=await decryptTotpSecret({ciphertext:r.secret_ciphertext,nonce:r.secret_nonce,keyId:r.key_id},keys,
   {environment,userId:r.user_id,id:r.new_factor_id,purpose:'pending'});
  const nickname=await db.prepare('SELECT nickname FROM user_nicknames WHERE user_id=?').bind(r.user_id).first<string>('nickname');
- if(!nickname)throw Error('Account nickname unavailable');
+ if(!nickname){throw Error('Account nickname unavailable');}
  return {secret,uri:provisioningUri(secret,validateNickname(nickname).display),expiresAt:r.expires_at};
 }
 export async function grantRecoveryPrimary(db:D1Database,c:RecoveryContext,method:'password',at:number,expectedVersion:number){
- const r=await recoveryOperation(db,c);if(!r||at>c.now||at<=c.now-120)throw Error('Recovery unavailable');
+ const r=await recoveryOperation(db,c);if(!r||at>c.now||at<=c.now-120){throw Error('Recovery unavailable');}
  const result=await db.prepare(`UPDATE auth_mfa_recovery_operations SET primary_method=?,primary_authenticated_at=?
   WHERE operation_digest=? AND browser_digest=? AND phase=?
   AND ((phase='pending' AND expires_at>unixepoch()) OR (phase='committed' AND display_expires_at>unixepoch()))
   AND EXISTS(SELECT 1 FROM users WHERE id=? AND auth_version=? AND status='active')`)
   .bind(method,at,r.operation_digest,r.browser_digest,r.phase,r.user_id,expectedVersion).run();
- if(result.meta.changes!==1)throw Error('Recovery unavailable');
+ if(result.meta.changes!==1){throw Error('Recovery unavailable');}
 }
 export async function commitRecovery(db:D1Database,c:RecoveryContext,code:string,keys:MfaKeys,environment:'local'|'dev'|'prod',held:LoginReservation){
- const r=await recoveryOperation(db,c);if(!r||r.phase!=='pending')throw Error('Recovery unavailable');fresh(r,c.now);
+ const r=await recoveryOperation(db,c);if(!r||r.phase!=='pending'){throw Error('Recovery unavailable');}fresh(r,c.now);
  const secret=await decryptTotpSecret({ciphertext:r.secret_ciphertext,nonce:r.secret_nonce,keyId:r.key_id},keys,
   {environment,userId:r.user_id,id:r.new_factor_id,purpose:'pending'});
- const step=await verifyTotp(secret,code,c.now);if(step===null)return null;
+ const step=await verifyTotp(secret,code,c.now);if(step===null){return null;}
  const active=await encryptTotpSecret(secret,keys,{environment,userId:r.user_id,id:r.new_factor_id,purpose:'active'});
  const recovery=await generateRecoveryCodes(r.user_id,r.new_set_id);
  const display=await sealRecoveryDisplay(recovery.codes,keys,displayBinding({...r,display_expires_at:c.now+300},environment));
@@ -121,10 +121,10 @@ export async function commitRecovery(db:D1Database,c:RecoveryContext,code:string
  return {userId:r.user_id,authVersion:r.auth_version,displayExpiresAt:c.now+300,codes:recovery.codes};
 }
 export async function revealRecovery(db:D1Database,c:RecoveryContext,keys:MfaKeys,environment:'local'|'dev'|'prod',held:LoginReservation){
- const r=await recoveryOperation(db,c);if(!r||r.phase!=='committed')throw Error('Recovery unavailable');fresh(r,c.now);
+ const r=await recoveryOperation(db,c);if(!r||r.phase!=='committed'){throw Error('Recovery unavailable');}fresh(r,c.now);
  const factor=await db.prepare('SELECT * FROM auth_totp_factors WHERE user_id=? AND factor_id=? AND recovery_set_id=?')
   .bind(r.user_id,r.new_factor_id,r.new_set_id).first<{secret_ciphertext:string;secret_nonce:string;key_id:string;last_step:number}>();
- if(!factor)throw Error('Recovery unavailable');
+ if(!factor){throw Error('Recovery unavailable');}
  // Keep active-factor ciphertext/AAD validation; redisplay authorization comes
  // from the committed, bound recovery operation, not another authenticator code.
  await decryptTotpSecret({ciphertext:factor.secret_ciphertext,nonce:factor.secret_nonce,keyId:factor.key_id},keys,
@@ -141,13 +141,13 @@ export async function revealRecovery(db:D1Database,c:RecoveryContext,keys:MfaKey
    AND o.primary_authenticated_at>? AND o.primary_authenticated_at>unixepoch()-120 AND o.primary_authenticated_at<=?
    AND u.auth_version=o.auth_version+1 AND u.status='active' AND u.email_verified_at IS NOT NULL AND ${lease.sql}`)
   .bind(r.user_id,r.new_factor_id,r.new_set_id,r.operation_digest,r.browser_digest,r.display_ciphertext,c.now,c.now-120,c.now,...lease.values).first();
- if(!allowed)throw Error('Recovery unavailable');
+ if(!allowed){throw Error('Recovery unavailable');}
  return {codes,expiresAt:r.display_expires_at};
 }
 export async function closeRecovery(db:D1Database,c:RecoveryContext,acknowledge:boolean){
- const r=await recoveryOperation(db,c);if(!r)throw Error('Recovery unavailable');
- if(r.phase==='acknowledged')return;
- if(acknowledge&&r.phase!=='committed')throw Error('Recovery unavailable');
+ const r=await recoveryOperation(db,c);if(!r){throw Error('Recovery unavailable');}
+ if(r.phase==='acknowledged'){return;}
+ if(acknowledge&&r.phase!=='committed'){throw Error('Recovery unavailable');}
  await db.prepare(`UPDATE auth_mfa_recovery_operations SET phase=?,acknowledged_at=?,${clear} WHERE operation_digest=? AND browser_digest=? AND phase=?`)
   .bind(acknowledge?'acknowledged':'cancelled',acknowledge?c.now:null,r.operation_digest,r.browser_digest,r.phase).run();
 }

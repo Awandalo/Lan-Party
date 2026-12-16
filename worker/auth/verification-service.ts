@@ -28,9 +28,9 @@ async function deliverAccountAction(db: D1Database, account: AccountIdentity, em
   } catch {
     // Delivery can fail or have an uncertain outcome. Never claim verification;
     // revoke this attempt, not a concurrently issued newer token. No auto retries.
-    if (digest) await db.prepare(`UPDATE auth_action_tokens SET revoked_at=max(created_at,?)
+    if (digest) {await db.prepare(`UPDATE auth_action_tokens SET revoked_at=max(created_at,?)
       WHERE token_digest=? AND purpose=? AND consumed_at IS NULL AND revoked_at IS NULL`)
-      .bind(now, digest, purpose).run();
+      .bind(now, digest, purpose).run();}
     return false;
   }
 }

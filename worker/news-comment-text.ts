@@ -18,13 +18,13 @@ function commentText(value: unknown, limit: number) {
 
 export function moderationReason(value: unknown) {
   const reason = commentText(value, MODERATION_REASON_LIMIT).trim();
-  if (!reason) throw new NewsError(400, 'Enter a moderation reason');
+  if (!reason) {throw new NewsError(400, 'Enter a moderation reason');}
   return reason;
 }
 
 export function newComment(value: unknown): StoredCommentPart[] {
   const text = commentText(value, COMMENT_LIMIT).trim();
-  if (!text) throw new NewsError(400, 'Enter a comment');
+  if (!text) {throw new NewsError(400, 'Enter a comment');}
   return [{ text }];
 }
 
@@ -63,7 +63,7 @@ export async function editParts(parts: StoredCommentPart[], value: unknown, secr
   }
   const textParts = value.map(item => commentText(item, COMMENT_LIMIT));
   if (textParts.reduce((total, part) => total + part.length, 0) > COMMENT_LIMIT ||
-      (parts.length === 1 && !textParts[0].trim())) throw new NewsError(400, 'Check the comment length');
+      (parts.length === 1 && !textParts[0].trim())) {throw new NewsError(400, 'Check the comment length');}
   const redactions = parts.filter((part): part is Redaction => 'note' in part);
   if (redactions.length) {
     const key = await redactionKey(secret, commentId);
@@ -73,12 +73,12 @@ export async function editParts(parts: StoredCommentPart[], value: unknown, secr
       const denied = new Set(redactions.filter(redaction => redaction.size === size).map(redaction => redaction.digest));
       const candidates = new Set<string>();
       for (const text of [joined, separated, ...textParts.map(normalized)]) {
-        for (let i = 0; i + size <= text.length; i++) candidates.add(text.slice(i, i + size));
+        for (let i = 0; i + size <= text.length; i++) {candidates.add(text.slice(i, i + size));}
       }
       const values = [...candidates];
       for (let i = 0; i < values.length; i += 64) {
         const digests = await Promise.all(values.slice(i, i + 64).map(value => fingerprint(key, value)));
-        if (digests.some(digest => denied.has(digest))) throw new NewsError(400, 'Removed text cannot be restored');
+        if (digests.some(digest => denied.has(digest))) {throw new NewsError(400, 'Removed text cannot be restored');}
       }
     }
   }

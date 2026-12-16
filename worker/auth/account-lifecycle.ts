@@ -11,10 +11,10 @@ export const LIVE_DELETION_ENABLED=true; // Owner-approved local/DEV flow; exist
 // Missing OR partial schema never enables a lifecycle operation.
 export async function lifecycleReady(db:D1Database){
  const rows=await db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('account_lifecycle','account_reactivation')").all<{name:string}>();
- if(rows.results.length===0)return false;
- if(rows.results.length!==2)throw new LifecycleDenied();
+ if(rows.results.length===0){return false;}
+ if(rows.results.length!==2){throw new LifecycleDenied();}
  const guards=await db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE name IN ('account_reactivation_identity','account_reactivation_phase','account_reactivation_open_idx')").first<number>('n');
- if(guards!==3||!await mfaSchemaReady(db))throw new LifecycleDenied();
+ if(guards!==3||!await mfaSchemaReady(db)){throw new LifecycleDenied();}
  return true;
 }
 export const administratorSql=`(${administratorPredicate()})`;
@@ -33,7 +33,7 @@ export async function lifecycleGuard(db:D1Database,userId:string,version:number,
 }
 export async function requireLifecycleProof(db:D1Database,userId:string,version:number,digest:string,admin=false){
  const guard=await lifecycleGuard(db,userId,version,digest,admin);
- if(!await db.prepare('SELECT 1 WHERE '+guard.sql).bind(...guard.values).first())throw new LifecycleProofRequired();
+ if(!await db.prepare('SELECT 1 WHERE '+guard.sql).bind(...guard.values).first()){throw new LifecycleProofRequired();}
  return guard;
 }
 export function eraseLifecycleOperations(db:D1Database,userId:string){
@@ -47,8 +47,8 @@ export function eraseLifecycleOperations(db:D1Database,userId:string){
 }
 export async function deactivateAccount(db:D1Database,userId:string,version:number,digest:string){
  const guard=await requireLifecycleProof(db,userId,version,digest);
- if(await db.prepare('SELECT 1 FROM account_lifecycle WHERE user_id=?').bind(userId).first())throw new LifecycleStateConflict();
- if(!await db.prepare(`SELECT 1 FROM users u WHERE u.id=? AND ${lastAdministratorSql}`).bind(userId).first())throw new LastAdministrator();
+ if(await db.prepare('SELECT 1 FROM account_lifecycle WHERE user_id=?').bind(userId).first()){throw new LifecycleStateConflict();}
+ if(!await db.prepare(`SELECT 1 FROM users u WHERE u.id=? AND ${lastAdministratorSql}`).bind(userId).first()){throw new LastAdministrator();}
  await db.batch([
  db.prepare(`INSERT INTO account_lifecycle(user_id,state,deactivated_at)
  SELECT u.id,'deactivated',unixepoch() FROM users u WHERE u.id=? AND ${lastAdministratorSql} AND ${guard.sql}`)

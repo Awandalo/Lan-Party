@@ -11,23 +11,23 @@ export default function MfaReplacement({csrf,open,disabled,methods,onOpen,onBusy
  const lock=useRef(false),currentCsrf=useRef(csrf);
  useEffect(()=>{currentCsrf.current=csrf;},[csrf]);
  function close(){if(currentCsrf.current!==csrf){window.location.assign('/account/security#mfa');return;}setActive(false);setPrimary(false);setUncertain(false);setMfaExpired(false);setMessage('Replacement cancelled. Spent recovery codes remain spent.');onActive(false);}
- useEffect(()=>{if(!open&&!lock.current&&active)close();},[open]);
+ useEffect(()=>{if(!open&&!lock.current&&active){close();}},[open]);
  async function start(proofCsrf=currentCsrf.current,renewed=false){
-  if(lock.current||uncertain||mfaExpired&&!renewed)return;lock.current=true;setBusy(true);onBusy(true);setMessage('');
+  if(lock.current||uncertain||mfaExpired&&!renewed){return;}lock.current=true;setBusy(true);onBusy(true);setMessage('');
   try{
    const r=await fetch('/api/auth/mfa/recovery/from-session',{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'X-LAN-Request':'1','X-CSRF-Token':proofCsrf,'Content-Type':'application/json'},body:JSON.stringify({confirmed:true})});
    const b=await r.json();
    if(r.ok&&b.next==='/account/security?recovery=1'){window.location.assign(b.next);return;}
-   if(r.status>=500)setUncertain(true);
-   if(r.status===428&&b.code==='reauth_required')setPrimary(true);
+   if(r.status>=500){setUncertain(true);}
+   if(r.status===428&&b.code==='reauth_required'){setPrimary(true);}
    if(r.status===428&&b.code==='mfa_required'){setMfaExpired(true);setPrimary(false);setMessage('Confirm a fresh authenticator or unused recovery code below. If no working method remains, contact an administrator. Spent codes cannot be reused.');return;}
    setMessage(b.error??'Replacement could not be started.');
   }catch{setUncertain(true);setMessage('The handoff is uncertain. Do not submit again. Check restricted recovery status; if unavailable and no usable method remains, contact an administrator.');}
   finally{lock.current=false;setBusy(false);onBusy(false);}
  }
  async function confirm(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(lock.current)return;const form=event.currentTarget,password=String(new FormData(form).get('password')??'');form.reset();lock.current=true;setBusy(true);onBusy(true);let confirmed=false;
-  try{const r=await securityRequest('reauth-password',{password,...(proof?{turnstileToken:proof}:{})},currentCsrf.current),b=await r.json();confirmed=r.ok;if(r.status===403&&b.siteKey)setSiteKey(b.siteKey);if(!r.ok)setMessage(b.error??'Identity confirmation unavailable.');}
+  event.preventDefault();if(lock.current){return;}const form=event.currentTarget,password=String(new FormData(form).get('password')??'');form.reset();lock.current=true;setBusy(true);onBusy(true);let confirmed=false;
+  try{const r=await securityRequest('reauth-password',{password,...(proof?{turnstileToken:proof}:{})},currentCsrf.current),b=await r.json();confirmed=r.ok;if(r.status===403&&b.siteKey){setSiteKey(b.siteKey);}if(!r.ok){setMessage(b.error??'Identity confirmation unavailable.');}}
   catch{setMessage('Identity confirmation is uncertain. No handoff was retried.');}
   finally{lock.current=false;setBusy(false);onBusy(false);setProof(null);setAttempt(n=>n+1);}
   if(confirmed){setPrimary(false);await start();}
@@ -52,7 +52,7 @@ function ReplacementProof({csrf,onBusy,onCancel,onConfirmed}:{csrf:string;onBusy
  const {session}=useAuth();
  return <MfaStepUp hideCancel csrf={csrf} onBusy={onBusy} onCancel={onCancel} description="Confirm fresh MFA to continue replacement. An unused recovery code is consumed once." confirmationLabel="Confirm and continue" onVerified={async()=>{
  const r=await fetch('/api/auth/session',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.timeout(15000)}),b=await r.json();
- if(!r.ok||!session||b.account?.userId!==session.account.userId||b.emailVerified!==true||typeof b.csrfToken!=='string'||!/^[a-f0-9]{64}$/.test(b.csrfToken))throw Error('Session not confirmed');
+ if(!r.ok||!session||b.account?.userId!==session.account.userId||b.emailVerified!==true||typeof b.csrfToken!=='string'||!/^[a-f0-9]{64}$/.test(b.csrfToken)){throw Error('Session not confirmed');}
  await onConfirmed(b.csrfToken);
  }}/>;
 }

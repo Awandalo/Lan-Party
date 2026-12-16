@@ -42,7 +42,7 @@ before(async () => {
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-      if (end <= 0 || end === 4) throw Error('Incomplete migration');
+      if (end <= 0 || end === 4) {throw Error('Incomplete migration');}
       statements.push(rest.slice(0, end)); rest = rest.slice(end).trim();
     }
     migrations.push(statements);
@@ -62,7 +62,7 @@ async function local(run, overrides = {}, production = true, omitBootstrap = fal
   try {
     const db = await instance.getD1Database('DB');
     // Omit 0019 and its dependants by reviewed identity, not whichever file is last.
-    for (const statements of (omitBootstrap ? migrations.slice(0,expectedHistory.indexOf('0019_create_owner_bootstrap.sql')) : migrations)) await db.batch(statements.map(s => db.prepare(s)));
+    for (const statements of (omitBootstrap ? migrations.slice(0,expectedHistory.indexOf('0019_create_owner_bootstrap.sql')) : migrations)) {await db.batch(statements.map(s => db.prepare(s)));}
     let ordinal = 0;
     const request = (action, input, headers = {}, host = origin) => instance.dispatchFetch(host + '/api/auth/' + action, {
       method: input === undefined ? 'GET' : 'POST', ...(input === undefined ? {} : { body: JSON.stringify(input) }),
@@ -99,16 +99,16 @@ test('first owner receives #0001 without privileges; only genuine one-use email 
 },setup));
 
 test('knowing the owner email is insufficient: missing/wrong capability, wrong email and cross-origin requests cannot claim a slot',()=>local(async f=>{
- for(const h of [{},{'X-LAN-Owner-Bootstrap':'66'.repeat(32)},{'X-LAN-Owner-Bootstrap':'bad'}])assert.equal((await f.request('register',profile,h)).status,202);
+ for(const h of [{},{'X-LAN-Owner-Bootstrap':'66'.repeat(32)},{'X-LAN-Owner-Bootstrap':'bad'}]){assert.equal((await f.request('register',profile,h)).status,202);}
  assert.equal((await f.request('register',{...profile,email:'outsider@example.test'},proofHeader)).status,202);
  assert.equal((await f.request('register',profile,{...proofHeader,Origin:'https://evil.test'})).status,403);
  assert.equal(await count(f.db,'users'),0);assert.equal(await count(f.db,'owner_bootstrap'),0);assert.equal((await f.mails()).length,0);
 },setup));
 
 test('missing/invalid private config and malformed mode fail closed without falling back to ordinary allocation',async()=>{
- for(const bad of [{PROD_OWNER_BOOTSTRAP_TOKEN:''},{PROD_OWNER_BOOTSTRAP_EMAIL:''},{PROD_OWNER_BOOTSTRAP_MODE:'typo'}])await local(async f=>{
+ for(const bad of [{PROD_OWNER_BOOTSTRAP_TOKEN:''},{PROD_OWNER_BOOTSTRAP_EMAIL:''},{PROD_OWNER_BOOTSTRAP_MODE:'typo'}]){await local(async f=>{
  assert.equal((await f.request('register',profile,proofHeader)).status,503);assert.equal(await count(f.db,'users'),0);
- },{...setup,...bad});
+ },{...setup,...bad});}
 });
 
 test('concurrent valid signup attempts serialize to one account, one receipt and one reserved number',()=>local(async f=>{

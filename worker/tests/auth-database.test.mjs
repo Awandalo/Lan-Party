@@ -20,7 +20,7 @@ before(async () => {
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-      if (end <= 0 || end === 4) throw new Error('Incomplete migration statement');
+      if (end <= 0 || end === 4) {throw new Error('Incomplete migration statement');}
       statements.push(db.prepare(rest.slice(0, end))); rest = rest.slice(end).trim();
     }
     await db.batch(statements);

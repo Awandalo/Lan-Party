@@ -39,7 +39,7 @@ test('member detail shows actual finalized own days, including Free and excluded
 test('attendance history retains users.view, session proof and account isolation boundaries',()=>local(async f=>{
  const staff=await f.user({admin:true}),member=await f.user(),stranger=await f.user();
  await recorded(f,staff,member);
- for(const actor of [undefined,member,stranger])assert.ok([401,403].includes((await f.request('manage/users/'+member.id,actor,undefined,proof(actor))).status));
+ for(const actor of [undefined,member,stranger]){assert.ok([401,403].includes((await f.request('manage/users/'+member.id,actor,undefined,proof(actor))).status));}
  assert.equal((await f.request('manage/users/'+member.id,staff)).status,403);
  assert.deepEqual((await history(f,staff,stranger)).events,[]);
  await f.sql('DELETE FROM role_permissions').run();assert.equal((await f.request('manage/users/'+member.id,staff,undefined,proof(staff))).status,403);
@@ -52,15 +52,15 @@ test('pre-event schemas report attendance unavailable rather than failing member
 test('long histories are bounded to the latest 100 events and advertise additional rows',()=>local(async f=>{
  const staff=await f.user({genuine:true}),member=await f.user(),seed=await recorded(f,staff,member);
  const templates=[];
- for(const [table,column] of [['events','id'],['event_management','event_id'],['event_finalizations','event_id'],['event_bills','event_id']])templates.push({table,row:await f.sql(`SELECT * FROM ${table} WHERE ${column}=?`,seed.id).first()});
+ for(const [table,column] of [['events','id'],['event_management','event_id'],['event_finalizations','event_id'],['event_bills','event_id']]){templates.push({table,row:await f.sql(`SELECT * FROM ${table} WHERE ${column}=?`,seed.id).first()});}
  const ids=[];
  for(let i=1;i<=100;i++){
   const id=randomUUID();ids.push(id);
   await f.db.batch(templates.map(({table,row})=>{
-   const clone={...row};if(table==='events'){clone.id=id;clone.slug='fictional-history-'+i;}else clone.event_id=id;
-   if(table==='event_management')clone.starts_at+=i;
-   if(table==='event_finalizations')clone.operation_id=randomUUID();
-   if(table==='event_bills')clone.id=randomUUID();
+   const clone={...row};if(table==='events'){clone.id=id;clone.slug='fictional-history-'+i;}else {clone.event_id=id;}
+   if(table==='event_management'){clone.starts_at+=i;}
+   if(table==='event_finalizations'){clone.operation_id=randomUUID();}
+   if(table==='event_bills'){clone.id=randomUUID();}
    const keys=Object.keys(clone);return f.db.prepare(`INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(()=>'?').join(',')})`).bind(...Object.values(clone));
   }));
  }

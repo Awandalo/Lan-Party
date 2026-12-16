@@ -13,12 +13,12 @@ import '../CSS/Feedback_style.css';
 export default function Feedback({admin=false}:{admin?:boolean}){
  const {session,status}=useAuth(),access=useAdministration(),params=useParams(),route=params['*']??'';
  const {context}=useFeedback();
- if(!FEEDBACK_UI_AVAILABLE)return <p>Page not found</p>;
- if(status==='loading'||access.status==='loading')return <section className="page-section feedback-page" aria-busy="true"><h1>Feedback</h1><p role="status">Checking access…</p></section>;
- if(status==='error'||access.status==='error')return <p role="alert">Access could not be checked. Please reload.</p>;
- if(!session)return <Navigate to="/login" replace/>;
- if(admin&&!access.sections.includes('feedback'))return <section className="page-section"><h1>Access restricted</h1></section>;
- if(route&&route!=='new'&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(route)||admin&&route==='new')return <p>Page not found</p>;
+ if(!FEEDBACK_UI_AVAILABLE){return <p>Page not found</p>;}
+ if(status==='loading'||access.status==='loading'){return <section className="page-section feedback-page" aria-busy="true"><h1>Feedback</h1><p role="status">Checking access…</p></section>;}
+ if(status==='error'||access.status==='error'){return <p role="alert">Access could not be checked. Please reload.</p>;}
+ if(!session){return <Navigate to="/login" replace/>;}
+ if(admin&&!access.sections.includes('feedback')){return <section className="page-section"><h1>Access restricted</h1></section>;}
+ if(route&&route!=='new'&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(route)||admin&&route==='new'){return <p>Page not found</p>;}
  const prefix=admin?'/manage/feedback':'/account/feedback',thread=!admin&&route&&route!=='new';
  return <section className={'page-section feedback-page administration-page'+(admin?' feedback-administration':'')}><h1>{admin?'Feedback inbox':'Feedback'}</h1>
   <div key={context+':'+admin+':'+(thread?route:'workspace')}>
@@ -33,10 +33,10 @@ function Inbox({admin,prefix,initialSelection,openFromRoute}:{admin:boolean;pref
  const [filters,setFilters]=useState(()=>filterValues(query)),[selected,setSelected]=useState(initialSelection),[creating,setCreating]=useState(openFromRoute),[created,setCreated]=useState(''),[selectionBusy,setSelectionBusy]=useState(false);
  const createdLink=useRef<HTMLAnchorElement>(null),focusCreated=useRef('');
  useEffect(()=>{setFilters(filterValues(new URLSearchParams(location.search)));},[location.search]);
- useEffect(()=>{if(openFromRoute)setCreating(true);},[openFromRoute]);
+ useEffect(()=>{if(openFromRoute){setCreating(true);}},[openFromRoute]);
  useEffect(()=>{if(focusCreated.current&&createdLink.current){createdLink.current.focus();focusCreated.current='';}},[read.data,created]);
- function close(attempted=false){setCreating(false);if(attempted)read.reload();if(openFromRoute)navigate(prefix+location.search,{replace:true});}
- function apply(){if(selectionBusy)return;const params=new URLSearchParams();Object.entries(filters).forEach(([key,value])=>{if(value)params.set(key,value);});setSelected('');navigate(prefix+(params.size?'?'+params:''));read.reload();}
+ function close(attempted=false){setCreating(false);if(attempted){read.reload();}if(openFromRoute){navigate(prefix+location.search,{replace:true});}}
+ function apply(){if(selectionBusy){return;}const params=new URLSearchParams();Object.entries(filters).forEach(([key,value])=>{if(value){params.set(key,value);}});setSelected('');navigate(prefix+(params.size?'?'+params:''));read.reload();}
  function createdRequest(id:string){setCreating(false);setCreated(id);focusCreated.current=id;setFilters(filterValues(new URLSearchParams()));navigate(prefix,{replace:true});read.reload();}
  const items=read.data?.requests??[];
  const list=<>

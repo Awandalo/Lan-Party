@@ -12,12 +12,12 @@ export default function MfaStepUp({csrf,onVerified,onCancel,onBusy,confirmationL
   const [uncertain,setUncertain]=useState(false);
   const [available,setAvailable]=useState<boolean|null>(null);
   useEffect(()=>{const controller=new AbortController();setAvailable(null);
-    if(MFA_ENROLLMENT_AVAILABLE)void readMfaStatus(controller.signal).then(status=>{if(!controller.signal.aborted)setAvailable(status.enabled&&status.enrollmentAvailable);}).catch(()=>{if(!controller.signal.aborted)setAvailable(false);});
-    else setAvailable(false);
+    if(MFA_ENROLLMENT_AVAILABLE){void readMfaStatus(controller.signal).then(status=>{if(!controller.signal.aborted){setAvailable(status.enabled&&status.enrollmentAvailable);}}).catch(()=>{if(!controller.signal.aborted){setAvailable(false);}});}
+    else {setAvailable(false);}
     return()=>controller.abort();
   },[csrf]);
   async function submit(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();if(pending.current||uncertain||available!==true)return;
+    event.preventDefault();if(pending.current||uncertain||available!==true){return;}
     const form=event.currentTarget,code=String(new FormData(form).get('code')??'');form.reset();
     pending.current=true;setBusy(true);onBusy(true);setFeedback('');
     try{
@@ -26,14 +26,14 @@ export default function MfaStepUp({csrf,onVerified,onCancel,onBusy,confirmationL
       const body=await response.json();
       if(response.ok){await onVerified();return;}
       if(response.status===401&&body.code==='session_required'){setUncertain(true);setFeedback('Your session is no longer available. Sign in again before changing your sign-in methods.');return;}
-      if(response.status===403&&body.siteKey)setSiteKey(body.siteKey);
+      if(response.status===403&&body.siteKey){setSiteKey(body.siteKey);}
       setFeedback(response.status===429?`Please wait ${response.headers.get('Retry-After')??''} seconds before trying again.`:body.error??'Confirmation unavailable.');
     }catch{setUncertain(true);setFeedback('Confirmation could not be established. Sign in again to recover your session. A submitted recovery code may already be used. No automatic retry was made.');}
     finally{pending.current=false;setBusy(false);onBusy(false);setProof(null);setAttempt(n=>n+1);requestAnimationFrame(()=>field.current?.focus());}
   }
-  if(available!==true)return <section className="account-confirmation"><h2>Confirm two-factor authentication</h2>
+  if(available!==true){return <section className="account-confirmation"><h2>Confirm two-factor authentication</h2>
     <p role="status">{available===null?'Checking MFA availability…':'MFA confirmation is unavailable in this environment. Sign in again to continue.'}</p>
-    {available===false&&<Link to="/login">Sign in again</Link>}{actionRow&&<div className="lifecycle-actions"><button type="button" className="button button-secondary" onClick={onCancel}>Cancel</button></div>}</section>;
+    {available===false&&<Link to="/login">Sign in again</Link>}{actionRow&&<div className="lifecycle-actions"><button type="button" className="button button-secondary" onClick={onCancel}>Cancel</button></div>}</section>;}
   const actions=<><button type="submit" className="button" aria-busy={busy}>{busy?'Confirming…':confirmationLabel}</button>
     {!hideCancel&&<button type="button" className="button button-secondary" onClick={onCancel}>Cancel</button>}</>;
   return <section className="account-confirmation mfa-step-up" aria-labelledby="step-up-heading"><h2 id="step-up-heading">Confirm two-factor authentication</h2>

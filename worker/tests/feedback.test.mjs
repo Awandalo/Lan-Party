@@ -25,14 +25,14 @@ test('conversation pages use numeric event order across digit boundaries and exp
 
 test('conversation ordering preserves exact event sequence strings beyond JavaScript safe integers',()=>local(async f=>{
  const u=await f.user(),id=await create(f,u);
- for(const sequence of ['9007199254740993','10000000000000000'])await f.sql(`INSERT INTO feedback_events(sequence,request_id,actor_id,actor_kind,kind,notification,body,operation_id,operation_hash) VALUES (CAST(? AS INTEGER),?,?,'member','reply','administrator','Fictional large sequence',?,?)`,sequence,id,u.id,randomUUID(),'fixture').run();
+ for(const sequence of ['9007199254740993','10000000000000000']){await f.sql(`INSERT INTO feedback_events(sequence,request_id,actor_id,actor_kind,kind,notification,body,operation_id,operation_hash) VALUES (CAST(? AS INTEGER),?,?,'member','reply','administrator','Fictional large sequence',?,?)`,sequence,id,u.id,randomUUID(),'fixture').run();}
  const result=await detail(f,u,id);assert.deepEqual(result.events.slice(-2).map(e=>e.sequence),['9007199254740993','10000000000000000']);assert.equal(result.through,'10000000000000000');
 }));
 test('feedback ownership, genuine Administrator authority, session correlation and no-store boundaries',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),v=await f.user(),d=await f.user({admin:true}),id=await create(f,u);
  assert.equal((await call(f,v,'feedback/requests/'+id)).status,404);
  assert.equal((await call(f,v,'feedback/requests/'+id+'/replies',{operationId:randomUUID(),body:'Intrusion'})).status,404);
- for(const actor of [u,d])assert.equal((await call(f,actor,'manage/feedback')).status,403);
+ for(const actor of [u,d]){assert.equal((await call(f,actor,'manage/feedback')).status,403);}
  const response=await call(f,a,'manage/feedback');assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');
  const page=await response.json();assert.equal(page.requests.length,1);assert.equal(page.requests[0].title,'Fictional bug');assert.ok(!('email'in page.requests[0]));
  assert.equal((await f.request('feedback/requests',u)).status,403);
@@ -65,13 +65,13 @@ test('member and per-administrator read watermarks preserve concurrent unread an
 test('idempotent writes, conflicting replay, bounded text, manual GitHub links, and feedback-only rate limits',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),op=randomUUID(),id=await create(f,u,{operationId:op});assert.equal(await create(f,u,{operationId:op}),id);
  assert.equal((await call(f,u,'feedback/requests',{operationId:op,kind:'bug',title:'Different',description:'Other'})).status,409);
- for(const description of ['', 'x'.repeat(5001),'nul\0text'])assert.equal((await call(f,u,'feedback/requests',{operationId:randomUUID(),kind:'bug',title:'Fictional',description})).status,400);
+ for(const description of ['', 'x'.repeat(5001),'nul\0text']){assert.equal((await call(f,u,'feedback/requests',{operationId:randomUUID(),kind:'bug',title:'Fictional',description})).status,400);}
  const reply={operationId:randomUUID(),body:'Same reply'};assert.equal((await call(f,u,'feedback/requests/'+id+'/replies',reply)).status,200);assert.equal((await call(f,u,'feedback/requests/'+id+'/replies',reply)).status,200);
  assert.equal(await f.sql("SELECT count(*) n FROM feedback_events WHERE kind='reply'").first('n'),1);
  let d=await detail(f,a,id,true);assert.equal((await call(f,a,'manage/feedback/'+id+'/github-link',{operationId:randomUUID(),revision:d.request.revision,url:'https://evil.test/issues/1'})).status,400);
  assert.equal((await call(f,a,'manage/feedback/'+id+'/github-link',{operationId:randomUUID(),revision:d.request.revision,url:'https://github.com/Awandalo/Lan-Party/issues/44'})).status,200);
  assert.equal((await detail(f,u,id)).request.githubNumber,44);
- for(let i=0;i<4;i++)await create(f,u);assert.equal((await call(f,u,'feedback/requests',{operationId:randomUUID(),kind:'feature',title:'Sixth',description:'No'})).status,429);
+ for(let i=0;i<4;i++){await create(f,u);}assert.equal((await call(f,u,'feedback/requests',{operationId:randomUUID(),kind:'feature',title:'Sixth',description:'No'})).status,429);
 }));
 test('account deletion cascades private threads, administrator deletion anonymizes history, 30-day expiry removes related rows',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),id=await create(f,u);await f.user({genuine:true});
@@ -100,7 +100,7 @@ test('stable bounded feedback pages bind owner/filter criteria and reject forged
  assert.equal(new Set([...first.requests,...second.requests].map(x=>x.id)).size,22);
  assert.equal((await call(f,v,'feedback/requests?cursor='+encodeURIComponent(first.nextCursor))).status,400);
  assert.equal((await call(f,u,'feedback/requests?kind=feature&cursor='+encodeURIComponent(first.nextCursor))).status,400);
- for(const q of ['?ownerId='+v.id,'?kind=bug&kind=feature','?limit=99999','?progress=bad'])assert.equal((await call(f,u,'feedback/requests'+q)).status,400);
+ for(const q of ['?ownerId='+v.id,'?kind=bug&kind=feature','?limit=99999','?progress=bad']){assert.equal((await call(f,u,'feedback/requests'+q)).status,400);}
  assert.equal((await call(f,u,'feedback/requests',{operationId:randomUUID(),ownerId:v.id,kind:'bug',title:'Test',description:'Fictional'})).status,400);
  const r=await f.request('feedback/requests',u,{operationId:randomUUID(),kind:'bug',title:'Test',description:'Fictional'},{...headers(u),Origin:'https://evil.test'});assert.equal(r.status,403);
  assert.equal((await f.request('feedback/requests',u,{}, {'X-LAN-Session-Proof':u.csrf})).status,403);
@@ -134,7 +134,7 @@ test('replay hashing ignores JSON key order, does not spend authentication count
  assert.equal((await call(f,u,path,{operationId,body:'Fictional response'})).status,200);
  assert.equal((await call(f,u,path,{body:'Fictional response',operationId})).status,200);
  assert.equal(await f.sql('SELECT hits FROM registration_rate_limits WHERE key_hash=?','ee'.repeat(32)).first('hits'),4);
- for(let i=0;i<9;i++)assert.equal((await call(f,u,path,{operationId:randomUUID(),body:'More fictional detail'})).status,200);
+ for(let i=0;i<9;i++){assert.equal((await call(f,u,path,{operationId:randomUUID(),body:'More fictional detail'})).status,200);}
  assert.equal((await call(f,u,path,{operationId:randomUUID(),body:'Over limit'})).status,429);
  assert.equal(await f.sql("SELECT count(*) n FROM feedback_events WHERE kind='reply'").first('n'),10);
 }));

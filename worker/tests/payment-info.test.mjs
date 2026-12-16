@@ -28,7 +28,7 @@ test('preview uses locked daily rate, administrator-corrected day counts and pri
 
 test('only Planner plus Finance may preview/send; proof, origin, CSRF, stale revisions and preview changes are rejected',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize();
- for(const u of [s.member,s.outsider,s.planner,null])assert.ok([401,403].includes((await s.command('payment-info-preview',{},u)).status));
+ for(const u of [s.member,s.outsider,s.planner,null]){assert.ok([401,403].includes((await s.command('payment-info-preview',{},u)).status));}
  const p=await s.preview();
  assert.equal((await s.call(s.admin,{action:'send-payment-info',revision:p.revision,operationId:randomUUID(),previewToken:p.previewToken,retryFailed:false},{'X-CSRF-Token':''})).status,403);
  assert.equal((await s.call(s.admin,undefined,{Origin:'https://evil.example.test'})).status,403);
@@ -105,6 +105,6 @@ test('anonymous crew counts follow explicit member and guest day corrections wit
  const s=await paymentExample(f),crew=async()=>{const r=await f.request('event-registration/'+s.id,s.outsider,undefined,proof(s.outsider));assert.equal(r.status,200);return r.json();};
  let data=await crew();assert.equal(data.crewCounts.members,1);assert.equal(data.crewCounts.guests,1);assert.equal(data.crewCounts.total,2);assert.deepEqual(data.crewCounts.days.map(d=>d.total),[1,2,1]);
  await s.end();const review=await s.review(),member=review.people.find(p=>p.id===s.member.id),guest=review.people.find(p=>p.id===s.guest.id);await s.edit(member,[s.days[2]]);await s.edit(guest,[s.days[0],s.days[2]]);
- data=await crew();assert.deepEqual(data.crew[0].days,[s.days[2]]);assert.deepEqual(data.crewCounts.days.map(d=>[d.members,d.guests,d.total]),[[0,1,1],[0,0,0],[1,1,2]]);assert.equal(data.crewCounts.total,2);for(const secret of [s.guest.id,s.guest.name,s.guest.email])assert.equal(JSON.stringify({crew:data.crew,counts:data.crewCounts}).includes(secret),false);
+ data=await crew();assert.deepEqual(data.crew[0].days,[s.days[2]]);assert.deepEqual(data.crewCounts.days.map(d=>[d.members,d.guests,d.total]),[[0,1,1],[0,0,0],[1,1,2]]);assert.equal(data.crewCounts.total,2);for(const secret of [s.guest.id,s.guest.name,s.guest.email]){assert.equal(JSON.stringify({crew:data.crew,counts:data.crewCounts}).includes(secret),false);}
  await s.edit(member,[]);data=await crew();assert.deepEqual(data.crew,[]);assert.equal(data.crewCounts.members,0);assert.equal(data.crewCounts.guests,1);assert.equal(data.crewCounts.total,1);
 }));

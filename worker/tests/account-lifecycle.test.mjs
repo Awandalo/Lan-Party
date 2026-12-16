@@ -46,7 +46,7 @@ before(async()=>{
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim(),parts=[];
- while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4)throw Error('Incomplete SQL '+name);parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}
+ while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL '+name);}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}
  migrations.push(parts);
  }
 });
@@ -63,20 +63,20 @@ async function local(run,count=18){
  await sql("INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,?,?,?)",id,'User '+id.slice(0,8),time-10,time-10).run();
  const hash=await value('credential',password);
  await sql('INSERT INTO user_password_credentials VALUES (?,?,?,?,?)',id,hash,time-10,time-10,time-10).run();
- if(admin)await sql("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,? FROM roles WHERE code='admin'",id,time).run();
+ if(admin){await sql("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,? FROM roles WHERE code='admin'",id,time).run();}
  let factor=null,codes=null;const secret='JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
  if(mfa){factor=randomUUID();const set=randomUUID(),sealed=await value('seal',secret,id,factor);
  await sql('INSERT INTO auth_totp_factors(user_id,factor_id,secret_ciphertext,secret_nonce,key_id,last_step,recovery_set_id,enabled_at) VALUES (?,?,?,?,?,0,?,?)',id,factor,sealed.ciphertext,sealed.nonce,sealed.keyId,set,time-10).run();
  codes=await value('codes',id,set);
- for(const verifier of codes.verifiers)await sql('INSERT INTO auth_mfa_recovery_codes(user_id,set_id,verifier,created_at) VALUES (?,?,?,?)',id,set,verifier,time-10).run();
+ for(const verifier of codes.verifiers){await sql('INSERT INTO auth_mfa_recovery_codes(user_id,set_id,verifier,created_at) VALUES (?,?,?,?)',id,set,verifier,time-10).run();}
  }
  await sql('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,0,?,?)',randomUUID(),id,session.digest,time,time+604800).run();
  await sql("INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,'password',?,?)",session.digest,id,time,time+300).run();
- if(mfa)await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',?,'password',?)",session.digest,id,factor,time,time).run();
+ if(mfa){await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',?,'password',?)",session.digest,id,factor,time,time).run();}
  return {id,...session,time,secret,factor,codes};
  };
  const request=async(path,u,input,headers={})=>simulator.dispatchFetch(origin+'/api/auth/lifecycle/'+path,{method:input===undefined?'GET':'POST',headers:{'X-LAN-Request':'1',...(input===undefined?{}:{Origin:origin,'Content-Type':'application/json'}),...(u?{Cookie:'__Host-lan_session='+u.token,'X-CSRF-Token':u.csrf}:{}),...headers},...(input===undefined?{}:{body:JSON.stringify(input)})});
- try{for(const parts of migrations.slice(0,count))await db.batch(parts.map(p=>db.prepare(p)));await run({db,sql,now,user,call,value,request,simulator});
+ try{for(const parts of migrations.slice(0,count)){await db.batch(parts.map(p=>db.prepare(p)));}await run({db,sql,now,user,call,value,request,simulator});
  assert.equal(await sql('PRAGMA quick_check').first('quick_check'),'ok');assert.deepEqual((await sql('PRAGMA foreign_key_check').all()).results,[]);
  }finally{await simulator.dispose();}
 }
@@ -123,7 +123,7 @@ test('concurrent administrator deletion and deactivation preserve one genuine ac
 test('exact two-minute primary or MFA boundary refuses deactivation without touching identity',()=>local(async({user,call,sql})=>{
  for(const which of ['primary','mfa']){
  const u=await user({mfa:true});
- if(which==='primary')await sql('UPDATE auth_recent_authentication SET authenticated_at=unixepoch()-120,expires_at=unixepoch()+180 WHERE user_id=?',u.id).run();
+ if(which==='primary'){await sql('UPDATE auth_recent_authentication SET authenticated_at=unixepoch()-120,expires_at=unixepoch()+180 WHERE user_id=?',u.id).run();}
  else{await sql('DELETE FROM auth_session_mfa WHERE user_id=?',u.id).run();await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',unixepoch()-120,'password',unixepoch()-120)",u.digest,u.id,u.factor).run();}
  assert.equal((await call('deactivateAccount',u.id,0,u.digest)).status,409);
  assert.equal(await sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'active');
@@ -178,12 +178,12 @@ test('location audit survives real account deletion with its actor identity clea
 test('deletion has atomic anonymous event/day totals, removes identity links, preserves unrelated content and number non-reuse',()=>local(async({user,value,sql,now,db})=>{
  const u=await user(),other=await user(),time=await now(),event=randomUUID(),future=randomUUID(),day1=randomUUID(),day2=randomUUID(),futureDay=randomUUID();
  const number=await sql('SELECT member_number FROM member_numbers WHERE user_id=?',u.id).first('member_number');
- for(const [id,slug]of[[event,'closed'],[future,'future']])await sql("INSERT INTO events(id,slug,title,description,publication_status,created_at,updated_at) VALUES (?,?,'Fixture','Fictional','archived',?,?)",id,slug,time-100,time-100).run();
+ for(const [id,slug]of[[event,'closed'],[future,'future']]){await sql("INSERT INTO events(id,slug,title,description,publication_status,created_at,updated_at) VALUES (?,?,'Fixture','Fictional','archived',?,?)",id,slug,time-100,time-100).run();}
  for(const[id,ev,date,start,end]of[[day1,event,'2026-10-10',time-100,time-90],[day2,event,'2026-10-11',time-80,time-70],[futureDay,future,'2026-11-01',time+200,time+400]])
- await sql("INSERT INTO event_days(id,event_id,attendance_date,starts_at,ends_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",id,ev,date,start,end,time-100,time-100).run();
+ {await sql("INSERT INTO event_days(id,event_id,attendance_date,starts_at,ends_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",id,ev,date,start,end,time-100,time-100).run();}
  for(const[uid,ev,days]of[[u.id,event,[day1,day2]],[other.id,event,[day1]],[u.id,future,[futureDay]]]){
  const id=randomUUID();await sql("INSERT INTO registrations(id,user_id,event_id,registered_at,created_at,updated_at) VALUES (?,?,?,?,?,?)",id,uid,ev,time-50,time-50,time-50).run();
- for(const day of days)await sql('INSERT INTO registration_days VALUES (?,?,?,?)',id,ev,day,time-50).run();
+ for(const day of days){await sql('INSERT INTO registration_days VALUES (?,?,?,?)',id,ev,day,time-50).run();}
  }
  await sql("INSERT INTO news_articles(id,title,slug,content,author_user_id,updated_by_user_id,created_at,updated_at) VALUES (?,'Fixture','fixture','Fictional content',?,?,?,?)",randomUUID(),u.id,u.id,time,time).run();
  const before=await value('registrationTotals',event);assert.equal(before.registrations,2);assert.deepEqual(before.days.map(d=>d.registrations).sort(),[1,2]);
@@ -352,13 +352,13 @@ test('final recovery code reactivation issues a new assured session without reus
  assert.equal((await request('status',u)).status,401);
 }));
 
-for(const method of ['totp','recovery'])test('HTTP '+method+' step-up continues deactivation once with the rotated session and no second proof',()=>local(async({user,sql,now,value,request,simulator})=>{
+for(const method of ['totp','recovery']){test('HTTP '+method+' step-up continues deactivation once with the rotated session and no second proof',()=>local(async({user,sql,now,value,request,simulator})=>{
  const u=await user({mfa:true}),time=await now();
  await sql('DELETE FROM auth_session_mfa WHERE session_digest=?',u.digest).run();
  await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',?,'password',?)",u.digest,u.id,u.factor,time-121,u.time).run();
  const initial=await request('deactivate',u,{confirm:'DEACTIVATE'});assert.equal(initial.status,428);
  assert.equal((await initial.json()).code,'mfa_required');
- if(method==='recovery')await sql('UPDATE auth_mfa_recovery_codes SET consumed_at=? WHERE user_id=? AND verifier<>?',time,u.id,u.codes.verifiers[0]).run();
+ if(method==='recovery'){await sql('UPDATE auth_mfa_recovery_codes SET consumed_at=? WHERE user_id=? AND verifier<>?',time,u.id,u.codes.verifiers[0]).run();}
  const code=method==='totp'?await value('otp',u.secret,time):u.codes.codes[0];
  const headers={Origin:origin,'Content-Type':'application/json','X-LAN-Request':'1','X-CSRF-Token':u.csrf,Cookie:'__Host-lan_session='+u.token};
  const up=await simulator.dispatchFetch(origin+'/api/auth/mfa/step-up',{method:'POST',headers,body:JSON.stringify({method,code})});assert.equal(up.status,200);
@@ -371,10 +371,10 @@ for(const method of ['totp','recovery'])test('HTTP '+method+' step-up continues 
  assert.equal((await request('deactivate',next,{confirm:'DEACTIVATE'})).status,200);
  assert.equal(await sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'disabled');
  assert.equal(await sql('SELECT count(*) AS n FROM auth_sessions WHERE user_id=? AND revoked_at IS NULL',u.id).first('n'),0);
- if(method==='recovery')assert.equal(await sql('SELECT count(*) AS n FROM auth_mfa_recovery_codes WHERE user_id=? AND consumed_at IS NULL',u.id).first('n'),0);
- else assert.ok(await sql('SELECT last_step FROM auth_totp_factors WHERE user_id=?',u.id).first('last_step')>0);
+ if(method==='recovery'){assert.equal(await sql('SELECT count(*) AS n FROM auth_mfa_recovery_codes WHERE user_id=? AND consumed_at IS NULL',u.id).first('n'),0);}
+ else {assert.ok(await sql('SELECT last_step FROM auth_totp_factors WHERE user_id=?',u.id).first('last_step')>0);}
  assert.equal((await request('deactivate',next,{confirm:'DEACTIVATE'})).status,401);
-}));
+}));}
 
 test('lifecycle expiry diagnosis returns explicit primary or MFA requirements without account changes',()=>local(async({user,sql,request})=>{
  const primary=await user();await sql('UPDATE auth_recent_authentication SET authenticated_at=unixepoch()-120,expires_at=unixepoch()+180 WHERE user_id=?',primary.id).run();
@@ -391,7 +391,7 @@ test('inconsistent manual restoration rejects deactivation without changing reco
  assert.equal(await sql('SELECT count(*) AS n FROM account_lifecycle WHERE user_id=?',u.id).first('n'),1);
 }));
 
-for(const method of ['password','totp','recovery'])test('HTTP deletion '+method+' requires explicit final confirmation and erases identity without a registry',()=>local(async({user,sql,now,value,request,simulator})=>{
+for(const method of ['password','totp','recovery']){test('HTTP deletion '+method+' requires explicit final confirmation and erases identity without a registry',()=>local(async({user,sql,now,value,request,simulator})=>{
  const u=await user({mfa:method!=='password'}),other=await user();let current=u;
  assert.equal((await request('delete/prepare',u,{confirm:'PREPARE_DELETE'},{'X-CSRF-Token':'0'.repeat(64)})).status,403);
  if(method!=='password'){
@@ -399,7 +399,7 @@ for(const method of ['password','totp','recovery'])test('HTTP deletion '+method+
  await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',?,'password',?)",u.digest,u.id,u.factor,u.time-121,u.time).run();
  const refused=await request('delete/prepare',u,{confirm:'PREPARE_DELETE'});assert.equal(refused.status,428);assert.equal((await refused.json()).code,'mfa_required');
  const time=await now(),code=method==='totp'?await value('otp',u.secret,time):u.codes.codes[0];
- if(method==='recovery')await sql('UPDATE auth_mfa_recovery_codes SET consumed_at=? WHERE user_id=? AND verifier<>?',time,u.id,u.codes.verifiers[0]).run();
+ if(method==='recovery'){await sql('UPDATE auth_mfa_recovery_codes SET consumed_at=? WHERE user_id=? AND verifier<>?',time,u.id,u.codes.verifiers[0]).run();}
  const up=await simulator.dispatchFetch(origin+'/api/auth/mfa/step-up',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-LAN-Request':'1',Cookie:'__Host-lan_session='+u.token,'X-CSRF-Token':u.csrf},body:JSON.stringify({method,code})});assert.equal(up.status,200);
  const cookie=up.headers.getSetCookie().map(c=>c.split(';')[0]).join('; '),state=await(await simulator.dispatchFetch(origin+'/api/auth/session',{headers:{'X-LAN-Request':'1',Cookie:cookie}})).json();
  current={...u,token:/__Host-lan_session=([a-f0-9]{64})/.exec(cookie)[1],csrf:state.csrfToken};
@@ -416,7 +416,7 @@ for(const method of ['password','totp','recovery'])test('HTTP deletion '+method+
  assert.deepEqual(await sql('SELECT retired,user_id,reserved_by_user_id FROM member_numbers WHERE member_number=?',number).first(),{retired:1,user_id:null,reserved_by_user_id:null});
  assert.equal(await sql('SELECT count(*) AS n FROM users WHERE id=?',other.id).first('n'),1);
  assert.equal((await request('delete',current,{confirm:'DELETE',acknowledged:true})).status,401);
-}));
+}));}
 test('deletion preparation cannot bypass last-admin or final proof expiry',()=>local(async({user,sql,request})=>{
  const admin=await user({admin:true});assert.equal((await request('delete/prepare',admin,{confirm:'PREPARE_DELETE'})).status,409);assert.equal((await request('delete',admin,{confirm:'DELETE',acknowledged:true})).status,409);
  const u=await user();assert.equal((await request('delete/prepare',u,{confirm:'PREPARE_DELETE'})).status,200);
@@ -438,7 +438,7 @@ test('final deletion rechecks MFA and cannot be enabled on production origin',()
  await sql('DELETE FROM auth_session_mfa WHERE user_id=?',u.id).run();
  await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',?,'password',?)",u.digest,u.id,u.factor,u.time-121,u.time).run();
  const r=await request('delete',u,{confirm:'DELETE',acknowledged:true});assert.equal(r.status,428);assert.equal((await r.json()).code,'mfa_required');
- for(const action of ['delete','delete/prepare'])assert.equal((await simulator.dispatchFetch('https://lan-party.club/api/auth/lifecycle/'+action,{method:'POST',headers:{Origin:'https://lan-party.club','X-LAN-Request':'1','Content-Type':'application/json'},body:'{}'})).status,404);
+ for(const action of ['delete','delete/prepare']){assert.equal((await simulator.dispatchFetch('https://lan-party.club/api/auth/lifecycle/'+action,{method:'POST',headers:{Origin:'https://lan-party.club','X-LAN-Request':'1','Content-Type':'application/json'},body:'{}'})).status,404);}
  assert.equal(await sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'active');
 }));
 
@@ -629,7 +629,7 @@ test('expired invitation inspection is unavailable without mutating the token',(
 test('Phase 4.6 feedback cascades inside real permanent account deletion and anonymizes an administrator in other threads',()=>local(async({user,value,sql})=>{
  const member=await user({admin:true}),admin=await user({admin:true});await user({admin:true});
  const own=randomUUID(),other=randomUUID();
- for(const [id,owner] of [[own,member.id],[other,admin.id]])await sql('INSERT INTO feedback_requests(id,owner_id,creation_id,creation_hash,kind,title,description) VALUES (?,?,?,?,?,?,?)',id,owner,randomUUID(),'fixture','bug','Fictional feedback','Fictional private text').run();
+ for(const [id,owner] of [[own,member.id],[other,admin.id]]){await sql('INSERT INTO feedback_requests(id,owner_id,creation_id,creation_hash,kind,title,description) VALUES (?,?,?,?,?,?,?)',id,owner,randomUUID(),'fixture','bug','Fictional feedback','Fictional private text').run();}
  await sql("INSERT INTO feedback_events(request_id,actor_id,actor_kind,kind,notification,body,operation_id,operation_hash) VALUES (?,?,'administrator','reply','member','Fictional reply',?,'fixture')",other,member.id,randomUUID()).run();
  await sql("INSERT INTO feedback_reads VALUES (?,?,'member',0)",own,member.id).run();
  await value('deleteAccount',member.id,0,member.digest);
@@ -645,5 +645,5 @@ test('existing DEV scheduler purges feedback past 30 days while preserving open,
  assert.equal(await sql('SELECT count(*) n FROM feedback_requests').first('n'),3);
  await value('scheduled','enabled','disabled');
  assert.equal(await sql('SELECT count(*) n FROM feedback_requests WHERE id=?',ids[0]).first('n'),0);
- for(const id of ids.slice(1))assert.equal(await sql('SELECT count(*) n FROM feedback_requests WHERE id=?',id).first('n'),1);
+ for(const id of ids.slice(1)){assert.equal(await sql('SELECT count(*) n FROM feedback_requests WHERE id=?',id).first('n'),1);}
 },23));

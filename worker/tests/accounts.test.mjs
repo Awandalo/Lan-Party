@@ -165,7 +165,7 @@ test('required fields reject null and required strings reject blank values', asy
     for (const column of (await db.prepare(`PRAGMA table_info(${table})`).all()).results.filter((column) => column.notnull)) {
       await rejects(table, { ...fixture, [column.name]: null }, /NOT NULL constraint failed/);
       if (column.type === 'TEXT') {
-        for (const blank of ['', '   ']) await rejects(table, { ...fixture, [column.name]: blank }, /CHECK constraint failed/);
+        for (const blank of ['', '   ']) {await rejects(table, { ...fixture, [column.name]: blank }, /CHECK constraint failed/);}
         await rejects(table, { ...fixture, [column.name]: '\t\r\n' }, /CHECK constraint failed/);
       }
     }

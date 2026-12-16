@@ -24,7 +24,7 @@ function statements(sql) {
   let rest = sql.replace(/--[^\n]*/g, '').trim();
   while (rest) {
     const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
-    if (end <= 0 || (rest.startsWith('CREATE TRIGGER') && end === 4)) throw new Error('Incomplete migration statement');
+    if (end <= 0 || (rest.startsWith('CREATE TRIGGER') && end === 4)) {throw new Error('Incomplete migration statement');}
     result.push(rest.slice(0, end));
     rest = rest.slice(end).trim();
   }
@@ -38,7 +38,7 @@ async function localDatabase() {
     script: 'export default { fetch() { return new Response("Local authentication schema test"); } };',
     d1Databases: { DB: randomUUID() } }));
   const database = await instance.getD1Database('DB');
-  for (const name of migrations) await apply(database, name);
+  for (const name of migrations) {await apply(database, name);}
   return { instance, database };
 }
 async function insert(database, table, values) {
@@ -64,11 +64,11 @@ function token(user_id, overrides = {}) {
 async function snapshot(database) {
   const tables = (await database.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name").all()).results;
   const records = {};
-  for (const { name } of tables) records[name] = (await database.prepare(`SELECT * FROM ${name} ORDER BY 1,2`).all()).results;
+  for (const { name } of tables) {records[name] = (await database.prepare(`SELECT * FROM ${name} ORDER BY 1,2`).all()).results;}
   return records;
 }
 before(async () => {
-  for (const name of [...migrations, next]) sqlFiles.set(name, await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8'));
+  for (const name of [...migrations, next]) {sqlFiles.set(name, await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8'));}
   const local = await localDatabase();
   simulator = local.instance;
   db = local.database;
@@ -100,7 +100,7 @@ test('0008 preserves all prior records and foreign keys with additive user state
   for (const [table, records] of Object.entries(originalData)) {
     assert.deepEqual(current[table], table === 'users' ? records.map((record) => ({ ...record, auth_version: 0 })) : records);
   }
-  for (const { name, sql } of originalSchema) assert.equal(await db.prepare('SELECT sql FROM sqlite_schema WHERE name=?').bind(name).first('sql'), sql);
+  for (const { name, sql } of originalSchema) {assert.equal(await db.prepare('SELECT sql FROM sqlite_schema WHERE name=?').bind(name).first('sql'), sql);}
   const nickname = await db.prepare('SELECT * FROM user_nicknames WHERE user_id=?').bind(legacyUser).first();
   assert.equal(nickname.nickname, 'Legacy Player');
   assert.equal(nickname.nickname_key, 'legacy player');
@@ -168,7 +168,7 @@ test('sessions and action tokens enforce STRICT constraints, digests, TTL, FKs a
   await assert.rejects(() => db.prepare('UPDATE auth_action_tokens SET consumed_at=? WHERE id=?').bind(reset.expires_at, reset.id).run());
   await assert.rejects(() => db.prepare('DELETE FROM users WHERE id=?').bind(id).run());
   const indexes = (await db.prepare("SELECT name FROM sqlite_schema WHERE type='index'").all()).results.map((value) => value.name);
-  for (const name of ['auth_sessions_user_id_idx', 'auth_sessions_expires_at_idx', 'auth_action_tokens_user_purpose_idx', 'auth_action_tokens_expires_at_idx']) assert.ok(indexes.includes(name));
+  for (const name of ['auth_sessions_user_id_idx', 'auth_sessions_expires_at_idx', 'auth_action_tokens_user_purpose_idx', 'auth_action_tokens_expires_at_idx']) {assert.ok(indexes.includes(name));}
 });
 
 async function passwordUser() {
@@ -213,7 +213,7 @@ test('single-use reset atomically consumes token, changes password and invalidat
   const id = await passwordUser();
   const reset = token(id);
   await insert(db, 'auth_action_tokens', reset);
-  for (let i = 0; i < 2; i++) await insert(db, 'auth_sessions', session(id));
+  for (let i = 0; i < 2; i++) {await insert(db, 'auth_sessions', session(id));}
   const results = await resetBatch(reset, now + 10, 'dummy-after-reset');
   assert.equal(results[0].meta.changes, 1);
   assert.equal(await db.prepare('SELECT auth_version FROM users WHERE id=?').bind(id).first('auth_version'), 1);
@@ -314,7 +314,7 @@ test('migration refuses incompatible legacy nicknames and rolls back without cha
   for (const names of [['Admin'], ['Duplicate', 'dUPLICATE'], [' Invalid']]) {
     const local = await localDatabase();
     try {
-      for (const name of names) await user(local.database, name);
+      for (const name of names) {await user(local.database, name);}
       const before = await snapshot(local.database);
       await assert.rejects(() => apply(local.database, next));
       assert.deepEqual(await snapshot(local.database), before);

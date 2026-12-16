@@ -15,7 +15,7 @@ test('creation starts a three-step name-only wizard; editing keeps explicit Save
 test('actual Administration headings determine titles in DEV and PROD without masking unknown or restricted routes',async()=>{
  for(const mode of ['','hosted-dev','hosted-prod']){
   const {administrationDocumentTitle:title}=await ui(mode);
-  for(const [path,heading] of [['/manage','Administration'],['/manage/users','Members'],['/manage/locations','Locations'],['/manage/location-activity','Locations Log'],['/manage/roles','Roles & Permissions']])assert.equal(title(path,heading),heading);
+  for(const [path,heading] of [['/manage','Administration'],['/manage/users','Members'],['/manage/locations','Locations'],['/manage/location-activity','Locations Log'],['/manage/roles','Roles & Permissions']]){assert.equal(title(path,heading),heading);}
   assert.equal(title('/manage/users/fictional','Members'),'Member details');
   assert.equal(title('/manage/users','Page not found'),'Page not found');
   assert.equal(title('/manage/missing','Page not found'),'Page not found');
