@@ -49,7 +49,6 @@ export default defineConfig({
       'src/lib/feedback.tsx',
       'src/lib/use-member-lifecycle.ts',
     ], ['react-hooks/exhaustive-deps']),
-    defer(['src/lib/event-document.ts'], ['eqeqeq']),
     defer(['src/components/NewsComments.tsx', 'src/components/NewsEditor.tsx', 'src/components/NewsReactions.tsx'], [
       'import/consistent-type-specifier-style',
     ]),
