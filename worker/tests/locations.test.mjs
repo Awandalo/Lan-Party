@@ -55,7 +55,7 @@ test('session proof, CSRF, origin, body/method/query and field validation fail c
 test('concurrent updates have one winner, replay rolls back and audit failure cannot leave unaudited changes',()=>local(async f=>{
  const u=await f.user({genuine:true}),id=await create(f,u);
  const change=name=>draft({action:'update',id,revision:0,name});
- const results=await Promise.all([call(f,u,change('Fictional A')),call(f,u,change('Fictional B'))]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+ const results=await Promise.all([call(f,u,change('Fictional A')),call(f,u,change('Fictional B'))]);assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
  assert.equal(await f.sql('SELECT revision FROM locations WHERE id=?',id).first('revision'),1);assert.equal(await f.sql('SELECT count(*) n FROM location_activity').first('n'),2);
  const operationId=randomUUID(),body=draft({operationId});await create(f,u,{operationId});
  assert.equal((await call(f,u,body)).status,409);assert.equal(await f.sql('SELECT count(*) n FROM locations').first('n'),2);

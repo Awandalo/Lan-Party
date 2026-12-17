@@ -25,14 +25,12 @@ export default defineConfig({
       'typescript/no-floating-promises',
       'typescript/no-misused-promises',
       'typescript/no-non-null-assertion',
-      'typescript/no-unnecessary-type-assertion',
       'typescript/no-unsafe-argument',
       'typescript/no-unsafe-assignment',
       'typescript/no-unsafe-call',
       'typescript/no-unsafe-member-access',
       'typescript/no-unsafe-return',
       'typescript/no-unsafe-type-assertion',
-      'typescript/use-unknown-in-catch-callback-variable',
       'unicorn/catch-error-name',
       'unicorn/numeric-separators-style',
       'unicorn/prefer-string-replace-all',
@@ -69,12 +67,10 @@ export default defineConfig({
     defer(['worker/**'], [
       '@nkzw/no-instanceof',
       'no-control-regex',
-      'no-useless-assignment',
       'quality/no-conditional-empty-object-spread',
       'quality/no-unsafe-dictionary-type',
       'typescript/array-type',
       'typescript/no-non-null-assertion',
-      'typescript/no-unnecessary-type-assertion',
       'typescript/no-unsafe-argument',
       'typescript/no-unsafe-assignment',
       'typescript/no-unsafe-member-access',
@@ -94,9 +90,6 @@ export default defineConfig({
     ]),
     defer(['worker/auth/registration.ts', 'worker/feedback-data.ts'], [
       'quality/no-unknown-returns',
-    ]),
-    defer(['worker/feedback-data.ts', 'worker/feedback-read.ts'], [
-      'typescript/no-misused-spread',
     ]),
     defer(['worker/event-registration-data.ts', 'worker/payment-info-data.ts'], [
       'typescript/no-unsafe-call',
@@ -123,15 +116,11 @@ export default defineConfig({
       'typescript/no-unsafe-argument',
       'typescript/no-unsafe-assignment',
       'typescript/no-unsafe-member-access',
-      'typescript/require-array-sort-compare',
       'unicorn/consistent-function-scoping',
       'unicorn/numeric-separators-style',
       'unicorn/prefer-string-replace-all',
     ]),
     defer(['worker/tests/login-limits.test.mjs'], ['no-console']),
-    defer(['worker/tests/mfa-environment.test.mjs', 'worker/tests/news.test.mjs'], [
-      'no-useless-assignment',
-    ]),
     defer(['worker/tests/fixtures/locations-ui.tsx', 'worker/tests/fixtures/roles-ui.tsx', 'worker/tests/mfa-recovery.test.mjs'], [
       'quality/no-array-filter-map',
     ]),
@@ -142,8 +131,6 @@ export default defineConfig({
     defer(['worker/tests/fixtures/mfa-regeneration-ui.tsx', 'worker/tests/fixtures/mfa-replacement-ui.tsx'], [
       'react/button-has-type',
     ]),
-    defer(['worker/tests/authorization.test.mjs'], ['typescript/no-misused-spread']),
-    defer(['worker/tests/auth-foundation.fixture.ts'], ['typescript/no-unnecessary-type-assertion']),
     defer(['worker/tests/fixtures/feedback-ui.tsx', 'worker/tests/fixtures/mfa-regeneration-ui.tsx', 'worker/tests/fixtures/roles-ui.tsx'], [
       'typescript/no-unsafe-call',
     ]),
@@ -162,15 +149,11 @@ export default defineConfig({
     ]),
     defer(['scripts/ci-plan.mjs'], ['no-control-regex']),
     defer(['scripts/finish-wizard-browser.test.mjs'], ['no-promise-executor-return']),
-    defer(['scripts/github-issue-monitor.mjs'], ['typescript/use-unknown-in-catch-callback-variable']),
     defer(['.github/scripts/resend-dns.mjs', 'scripts/github-issue-monitor.mjs'], [
       'quality/no-conditional-empty-object-spread',
     ]),
     defer(['scripts/finish-wizard-browser.test.mjs', 'scripts/preview-layout.mjs'], [
       'typescript/no-misused-promises',
-    ]),
-    defer(['scripts/ci-plan.mjs', 'scripts/ci-plan.test.mjs'], [
-      'typescript/require-array-sort-compare',
     ]),
     defer(['.github/scripts/resend-dns.mjs', 'scripts/github-issue-monitor.mjs', 'scripts/github-issue-monitor.test.mjs'], [
       'unicorn/consistent-function-scoping',

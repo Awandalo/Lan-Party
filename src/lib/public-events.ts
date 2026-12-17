@@ -12,6 +12,6 @@ export async function loadPublicEvents(href:string,signal:AbortSignal,proof?:str
 // Anonymous collection reads also work outside AuthProvider (public previews).
 export function usePublicEvents(period:'upcoming'|'past',next=false){
  const href='/api/events?'+new URLSearchParams({period,...next?{limit:'1'}:{}}),[state,setState]=useState<{href:string;events:PublicEvent[];message:string}|null>(null),[retry,setRetry]=useState(0);
- useEffect(()=>{if(!PUBLIC_EVENTS_AVAILABLE){return;}const controller=new AbortController();let current=true;loadPublicEvents(href,controller.signal).then(data=>{if(!Array.isArray(data.events)){throw Error('Invalid events');}if(current){setState({href,events:data.events,message:''});}}).catch(error=>{if(current){setState({href,events:[],message:String(error.message)});}});return()=>{current=false;controller.abort();};},[href,retry]);
+ useEffect(()=>{if(!PUBLIC_EVENTS_AVAILABLE){return;}const controller=new AbortController();let current=true;loadPublicEvents(href,controller.signal).then(data=>{if(!Array.isArray(data.events)){throw Error('Invalid events');}if(current){setState({href,events:data.events,message:''});}}).catch((error:unknown)=>{if(current){setState({href,events:[],message:error instanceof Error?error.message:'Events could not be loaded.'});}});return()=>{current=false;controller.abort();};},[href,retry]);
  return {events:state?.href===href?state.events:[],message:state?.href===href?state.message:'',loading:PUBLIC_EVENTS_AVAILABLE&&state?.href!==href,reload:()=>setRetry(n=>n+1)};
 }

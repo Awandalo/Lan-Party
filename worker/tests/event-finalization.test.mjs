@@ -83,14 +83,14 @@ test('early finish audit failure rolls back registration closure, revision and a
 test('registration edit racing an early finish either wins first or is rejected; final bills never retain open registration',()=>local(async f=>{
  const s=await setup(f),preview=await(await finance(f,s)).json(),body={action:'finalize',revision:preview.revision,operationId:randomUUID(),confirmation:'Fictional review LAN',acknowledgeEarly:true};
  const responses=await Promise.all([finance(f,s,s.planner,body),f.request('event-registration/'+s.id,s.member,{action:'save',revision:preview.revision,operationId:randomUUID(),draft:{days:[s.days[0]],guests:[s.guest]}},proof(s.member))]);
- assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+ assert.deepEqual(responses.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
  if(responses[0].status===409){assert.equal(await f.sql('SELECT count(*) n FROM event_finalizations').first('n'),0);assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:true})).status,200);}
  const review=await s.read();assert.equal(await f.sql('SELECT registration_status FROM events WHERE id=?',s.id).first('registration_status'),'closed');assert.equal(await f.sql('SELECT participant_days FROM event_finalizations WHERE event_id=?',s.id).first('participant_days'),review.people.reduce((n,p)=>n+p.days.length,0));
 },32));
 
 test('concurrent closure, stale revisions and replay cannot duplicate bills or reprice an event',()=>local(async f=>{
  const s=await setup(f);await s.end();const p=await(await finance(f,s)).json(),body={action:'finalize',revision:p.revision,operationId:randomUUID(),confirmation:'Fictional review LAN'};
- const responses=await Promise.all([finance(f,s,s.planner,body),finance(f,s,s.planner,body)]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+ const responses=await Promise.all([finance(f,s,s.planner,body),finance(f,s,s.planner,body)]);assert.deepEqual(responses.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
  assert.equal((await finance(f,s,s.planner,body)).status,409);assert.equal(await f.sql('SELECT count(*) n FROM event_bills').first('n'),1);
  await assert.rejects(f.sql('UPDATE event_finalizations SET daily_rate_cents=50').run(),/permanent/);await assert.rejects(f.sql('UPDATE event_bills SET total_cents=1').run(),/immutable/);await assert.rejects(f.sql('UPDATE event_registration_control SET capacity=1').run(),/locked/);await assert.rejects(f.sql("UPDATE events SET registration_status='open' WHERE id=?",s.id).run(),/locked/);
  const reg=await f.request('event-participants/'+s.id,s.admin,{action:'open',revision:p.revision+1,operationId:randomUUID()},proof(s.admin));assert.equal(reg.status,409);
@@ -214,7 +214,7 @@ test('payment audit failure rolls back status and revision; concurrent updates r
  assert.equal((await payment(f,s,s.admin,true)).status,503);assert.equal(await f.sql('SELECT paid FROM event_bills').first('paid'),0);assert.equal(await f.sql('SELECT revision FROM event_management WHERE event_id=?',s.id).first('revision'),before);assert.equal(await f.sql('SELECT count(*) n FROM event_bill_payment_activity').first('n'),0);
  await f.sql('DROP TRIGGER fictional_payment_audit').run();
  const data=await(await finance(f,s)).json(),command=()=>({action:'payment',revision:data.revision,operationId:randomUUID(),billId:data.bills[0].id,paid:true});
- const responses=await Promise.all([finance(f,s,s.admin,command()),finance(f,s,s.admin,command())]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);assert.equal(await f.sql('SELECT count(*) n FROM event_bill_payment_activity').first('n'),1);
+ const responses=await Promise.all([finance(f,s,s.admin,command()),finance(f,s,s.admin,command())]);assert.deepEqual(responses.map(r=>r.status).sort((a,b)=>a-b),[200,409]);assert.equal(await f.sql('SELECT count(*) n FROM event_bill_payment_activity').first('n'),1);
 },33));
 
 

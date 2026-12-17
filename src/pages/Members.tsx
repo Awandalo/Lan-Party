@@ -3,7 +3,7 @@ import type {FormEvent} from 'react';
 import {Link,useParams} from 'react-router';
 import {formatMemberNumber} from '../lib/member-number';
 import {useMemberRead} from '../lib/use-member-read';
-import type {MemberDetail,MemberPage,MemberSummary} from '../lib/members';
+import type {MemberSummary} from '../lib/members';
 import '../CSS/Members_style.css';
 import MemberRoleEditor from '../components/MemberRoleEditor';
 import MemberAttendanceHistory from '../components/MemberAttendanceHistory';
@@ -19,8 +19,8 @@ export default function Members(){
  const params=new URLSearchParams({...criteria,limit:'20'}),cursor=cursors.at(-1);
  if(cursor!==undefined){params.set('cursor',cursor);}
  const href=userId?'/api/manage/users/'+encodeURIComponent(userId):'/api/manage/users?'+params.toString();
- const read=useMemberRead(href,!!userId),page=read.data && 'members' in read.data?read.data as MemberPage:null;
- const detail=read.data && 'member' in read.data?read.data.member as MemberDetail:null;
+ const read=useMemberRead(href,!!userId),page=read.data && 'members' in read.data?read.data:null;
+ const detail=read.data && 'member' in read.data?read.data.member:null;
  function submit(event:FormEvent){event.preventDefault();setCursors([]);setCriteria({search,status});}
  function clear(){setSearch('');setStatus('active');setCriteria({search:'',status:'active'});setCursors([]);read.retry();}
  return <div className="members-page">

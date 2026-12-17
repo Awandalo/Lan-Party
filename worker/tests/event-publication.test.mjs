@@ -54,7 +54,7 @@ test('archived source confirmation, live permissions, stale revisions and audit 
  assert.equal(await f.sql('SELECT is_listed FROM event_management WHERE event_id=?',id).first('is_listed'),0);assert.equal(await f.sql('SELECT revision FROM event_management WHERE event_id=?',id).first('revision'),0);
  assert.equal(await f.sql('SELECT registration_status FROM events WHERE id=?',id).first('registration_status'),'closed');
  await f.sql('DROP TRIGGER fixture_publication_failure').run();
- const results=await Promise.all([call(f,u,action('publish',0,{acknowledgeArchivedTemplate:true})),call(f,u,action('cancel',0))]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+ const results=await Promise.all([call(f,u,action('publish',0,{acknowledgeArchivedTemplate:true})),call(f,u,action('cancel',0))]);assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
 }));
 test('public periods and next-event selection include ongoing events and published past archives',()=>local(async f=>{
  const {u,id,action}=await setup(f);assert.equal((await call(f,u,action('publish',0))).status,200);

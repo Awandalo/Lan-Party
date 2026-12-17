@@ -28,7 +28,7 @@ test('title saves reject locked choices, extra fields, missing CSRF, stale revis
 }));
 
 test('concurrent title saves and transaction-time session revocation preserve the winning preference',()=>local(async f=>{
- const s=await completed(f),responses=await Promise.all(['first-lan',null].map(selectedTitleCode=>view(f,s,{revision:0,selectedCode:null,selectedTitleCode})));assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+ const s=await completed(f),responses=await Promise.all(['first-lan',null].map(selectedTitleCode=>view(f,s,{revision:0,selectedCode:null,selectedTitleCode})));assert.deepEqual(responses.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
  const current=await read(f,s);const denied=await view(f,s,{revision:current.revision,selectedCode:null,selectedTitleCode:'automatic'},{'X-Fixture-Registration-Fence':'session','X-Fixture-Payment-Commit':'1','X-Fixture-Actor':s.member.id,'X-Fixture-Digest':s.member.digest});assert.equal(denied.status,409);
  assert.equal(await f.sql('SELECT selected_title_code FROM member_achievement_showcase WHERE user_id=?',s.member.id).first('selected_title_code'),current.selectedTitleCode);
 }));

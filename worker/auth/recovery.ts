@@ -68,8 +68,8 @@ export async function passwordRecovery(request: Request, env: AuthenticationEnvi
         || typeof input.password !== 'string') {throw new Error('Invalid fields');}
       accountId(input.userId);
     } catch { return reply(400, invalid); }
-    await limit('account', input.userId as string);
-    if (!isValidPassword(input.password as string)) {return reply(400, { error: 'Use a password of 12–128 characters. Your password is never trimmed.' });}
+    await limit('account', input.userId);
+    if (!isValidPassword(input.password)) {return reply(400, { error: 'Use a password of 12–128 characters. Your password is never trimmed.' });}
     // Avoid password hashing for arbitrary/expired proofs. The subsequent atomic
     // completion rechecks everything; this read alone never authorizes a mutation.
     const usable = await env.DB.prepare(`SELECT u.id AS userId,u.status,u.auth_version AS authVersion,u.email_verified_at AS emailVerifiedAt
@@ -80,8 +80,8 @@ export async function passwordRecovery(request: Request, env: AuthenticationEnvi
         AND u.auth_version=t.auth_version AND u.updated_at<=? AND c.updated_at<=?`)
       .bind(await digestToken(input.token as string, 'password-reset'), input.userId, now, now, now, now).first<AccountIdentity>();
     if (!usable) {return reply(400, invalid);}
-    const hash = await hashPassword(input.password as string, pepper);
-    const completed = await new D1ActionTokenStore(env.DB).completePasswordReset(input.token as string, input.userId as string,
+    const hash = await hashPassword(input.password, pepper);
+    const completed = await new D1ActionTokenStore(env.DB).completePasswordReset(input.token as string, input.userId,
       hash, Math.floor(Date.now() / 1000));
     if(!completed){return reply(400, invalid);}
     await passwordNotice(request,env,usable,'password-changed');

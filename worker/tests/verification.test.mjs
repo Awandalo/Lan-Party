@@ -116,7 +116,7 @@ test('expired verification links fail at the HTTP boundary', () => local(async (
 test('concurrent confirmations have exactly one winner', () => local(async ({ db, request, register, mail, proof }) => {
   await register(); const input = proof(await mail());
   const responses = await Promise.all([request('verify-email', input), request('verify-email', input)]);
-  assert.deepEqual(responses.map(r => r.status).sort(), [200, 400]);
+  assert.deepEqual(responses.map(r => r.status).sort((a,b)=>a-b), [200, 400]);
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_action_tokens WHERE consumed_at IS NOT NULL').first('n'), 1);
 }));
 

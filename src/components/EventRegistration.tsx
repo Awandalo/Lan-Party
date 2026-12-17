@@ -11,7 +11,7 @@ import EventRegistrationWizard from './EventRegistrationWizard';
 import RegistrationCrew from './RegistrationCrew';
 import RegistrationSummary from './RegistrationSummary';
 import '../CSS/EventRegistration_style.css';
-const images=(import.meta.env.DEV||import.meta.env.VITE_AUTH_MODE==='hosted-dev'||import.meta.env.VITE_AUTH_MODE==='hosted-prod')?import.meta.glob('../../worker/tests/fixtures/lan-art/*.png',{eager:true,query:'?url',import:'default'}) as Record<string,string>:{};
+const images=(import.meta.env.DEV||import.meta.env.VITE_AUTH_MODE==='hosted-dev'||import.meta.env.VITE_AUTH_MODE==='hosted-prod')?import.meta.glob<string>('../../worker/tests/fixtures/lan-art/*.png',{eager:true,query:'?url',import:'default'}):{};
 export default function EventRegistration({id,onChange,view,selectedDay,onShowRegistration}:{id:string;onChange:()=>void;view:'details'|'registration';selectedDay:string|null;onShowRegistration:(day?:string)=>void}){
  const auth=useAuth(),proof=auth.status==='ready'?auth.session?.csrfToken:undefined,context=id+':'+proof;
  const live=useRef(context);live.current=context;
@@ -20,7 +20,7 @@ export default function EventRegistration({id,onChange,view,selectedDay,onShowRe
  const selectedDays=selection.context===context?selection.days:[];
  const [art]=useState(()=>Array.from({length:31},()=>1+Math.floor(Math.random()*10)));
  const data=state?.context===context?state.data:null;
- useEffect(()=>{if(!proof){return;}const controller=new AbortController();setMessage('');registrationRequest(id,proof,false,undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setState({context,data});}}).catch(e=>{if(!controller.signal.aborted){setMessage(e.message);}});return()=>controller.abort();},[id,proof,retry]);
+ useEffect(()=>{if(!proof){return;}const controller=new AbortController();setMessage('');registrationRequest(id,proof,false,undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setState({context,data});}}).catch((e:unknown)=>{if(!controller.signal.aborted){setMessage(e instanceof Error?e.message:'Registration could not be loaded.');}});return()=>controller.abort();},[id,proof,retry]);
  async function save(body:object){if(!proof||!data||pending){return;}const captured=context;setPending(true);setMessage('');try{await registrationRequest(id,proof,false,{...body,revision:data.revision});if(live.current!==captured){return;}setEditing(false);setConfirm(false);setSelection({context,days:[]});setState(null);setRetry(n=>n+1);onShowRegistration();onChange();}catch(e){if(live.current===captured){setMessage((e as Error).message);}}finally{setPending(false);}}
  if(!proof){return <section className="event-details-section"><h2>Join this LAN</h2><p><Link to="/login">Log in</Link> to register and see who is coming.</p></section>;}
  if(!data){return <section className="event-details-section"><h2>Your registration</h2><p role="status">{message||'Loading registration…'}</p>{message&&<button className="button button-secondary" onClick={()=>setRetry(n=>n+1)}>Check again</button>}</section>;}

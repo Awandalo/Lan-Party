@@ -45,7 +45,7 @@ export async function feedbackWrite(db:D1Database,c:FeedbackContext,admin:boolea
  const op=operation(raw),hash=await feedbackHash([action,raw]);
  const replay=await db.prepare('SELECT actor_id,operation_hash FROM feedback_events WHERE request_id=? AND operation_id=?').bind(id,op).first<{actor_id:string;operation_hash:string}>();
  if(replay){if(replay.actor_id!==c.userId||replay.operation_hash!==hash){throw new FeedbackError(409,'Operation content changed');}return {requestId:id};}
- let eventKind='',notification='none',body:string|null=null,delta:object|null=null;
+ let eventKind:string,notification='none',body:string|null=null,delta:object|null=null;
  const edits:D1PreparedStatement[]=[],limits:D1PreparedStatement[]=[];
  if(action==='replies'){
   input(raw,['operationId','body']);body=feedbackText(raw.body,2000,true);

@@ -13,7 +13,7 @@ export function activityChanges(entry:ActivityEntry,permissions:ActivityPage['pe
  if(Array.isArray(delta.fields)){for(const field of delta.fields){if(typeof field==='string'){rows.push({field:{name:'Role name',description:'Description',code:'Role identifier'}[field]??field,before:'Not retained',after:'Not retained'});}}}
  for(const [key,label] of [['active','Role status'],['protected','Administrator protection'],['assigned','Membership'],['permissions','Permissions']]){
   const value=delta[key];if(!value||typeof value!=='object'||!('before'in value)||!('after'in value)){continue;}
-  const pair=value as {before:unknown;after:unknown};
+  const pair=value;
   const display=(v:unknown):string=>key==='permissions'&&Array.isArray(v)?v.map(id=>permissionLabel(permissions.find(p=>p.id===id)?.code??String(id))).join(', ')||'None':v===null?'Did not exist':key==='assigned'?(v?'Assigned':'Not assigned'):key==='active'?(v?'Active':'Inactive'):(v?'Protected':'Ordinary');
   if(JSON.stringify(pair.before)!==JSON.stringify(pair.after)||entry.operation==='role.create'){rows.push({field:label,before:display(pair.before),after:display(pair.after)});}
  }

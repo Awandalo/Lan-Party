@@ -50,7 +50,7 @@ export async function accountSecurity(request:Request,env:AuthenticationEnvironm
       if (Object.keys(input).some(k=>!(action==='change-password'?['password','newPassword','turnstileToken']:['password','turnstileToken']).includes(k)) || typeof input.password!=='string') {return reply(400,{error:'Invalid request'});}
       if(action==='change-password' && (typeof input.newPassword!=='string'||!isValidPassword(input.newPassword))){return reply(400,{error:'Use a 12–128 character new password.'});}
       const user=await env.DB.prepare('SELECT email_normalized AS email FROM users WHERE id=?').bind(account.userId).first<{email:string}>();
-      const limit=await LoginLimiter.create(env.DB,env.AUTH_RATE_LIMIT_SECRET!,authClientIP(request,env).toLowerCase());
+      const limit=await LoginLimiter.create(env.DB,env.AUTH_RATE_LIMIT_SECRET,authClientIP(request,env).toLowerCase());
       if (await limit.observe() || input.turnstileToken!==undefined) {await verifyLoginChallenge(env.DB,env,input.turnstileToken,origin.hostname);}
       const held=await limit.reserve(user!.email);let finished=false;
       try {

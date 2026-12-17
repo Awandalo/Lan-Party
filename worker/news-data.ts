@@ -76,7 +76,7 @@ export async function writeNews(db:D1Database,userId:string,digest:string,raw:Re
  }
  if(action==='publish'){
   if(old?.status==='published'){throw new NewsError(409,'Article is already published');}
-  let text='';try{text=newsText(validateEventDocument(JSON.parse(String(old?.content))));}catch{throw new NewsError(400,'Correct unsupported content before publishing');}
+  let text:string;try{text=newsText(validateEventDocument(JSON.parse(String(old?.content))));}catch{throw new NewsError(400,'Correct unsupported content before publishing');}
   if(!text&&!oldPoll){throw new NewsError(400,'Add content before publishing');}
  }
  if(action==='unpublish'&&old?.status!=='published'){throw new NewsError(409,'Article is not published');}

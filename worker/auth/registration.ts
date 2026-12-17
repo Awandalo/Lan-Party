@@ -67,7 +67,7 @@ export async function registerAccount(request: Request, env: RegistrationEnviron
   }
   try {
     const now = Math.floor(Date.now() / 1000);
-    const limit = await registrationLimiter(env.DB, env.AUTH_RATE_LIMIT_SECRET!, now);
+    const limit = await registrationLimiter(env.DB, env.AUTH_RATE_LIMIT_SECRET, now);
     await limit('global', 'all'); // Admission first: bounds downstream key cardinality.
     // CF-Connecting-IP is platform-supplied in hosted DEV, never
     // X-Forwarded-For. Local requests without it share a conservative loopback bucket.

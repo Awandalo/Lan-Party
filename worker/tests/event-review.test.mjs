@@ -52,7 +52,7 @@ test('review validates person ownership, valid days, reasons and safe payment re
 },30));
 test('stale/replayed and simultaneous corrections commit exactly once, without notices or public financial data',()=>local(async f=>{
  const s=await setup(f);await s.end();const data=await s.read(),person=data.people[0],body={action:'attendance',registrationId:person.registrationId,personId:person.id,days:[],reason:'Fictional no-show',operationId:randomUUID(),revision:data.revision};
- const results=await Promise.all([call(f,s.id,s.admin,body),call(f,s.id,s.admin,body)]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+ const results=await Promise.all([call(f,s.id,s.admin,body),call(f,s.id,s.admin,body)]);assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
  assert.equal((await call(f,s.id,s.admin,body)).status,409);assert.equal(await f.sql('SELECT count(*) n FROM event_review_activity').first('n'),1);
  const publicEvent=JSON.stringify(await (await f.request('events/'+s.id)).json());assert.equal(publicEvent.includes('complimentary'),false);assert.equal(publicEvent.includes('Fictional no-show'),false);
  assert.equal(await f.sql('SELECT count(*) n FROM event_registration_notifications').first('n'),1);

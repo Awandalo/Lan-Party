@@ -13,7 +13,7 @@ export function validateEventDocument(raw:unknown):EventNode {
   const type=value.type;
   if(Object.keys(value).some(k=>!['type','text','attrs','marks','content'].includes(k))){throw Error('Unsupported description properties');}
   if(value.attrs!==undefined&&!object(value.attrs)){throw Error('Invalid description attributes');}
-  const attrs=value.attrs as Record<string,unknown>|undefined;
+  const attrs=value.attrs;
   const allowed=type==='heading'?['level']:type==='orderedList'?['start','type']:['tableCell','tableHeader'].includes(type)?['colspan','rowspan','colwidth','align']:[];
   if(attrs&&Object.keys(attrs).some(k=>!allowed.includes(k))){throw Error('Unsupported description attributes');}
   const result:EventNode={type};

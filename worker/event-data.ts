@@ -60,7 +60,7 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
  let dates:string[];try{dates=eventDates(starts,ends);}catch(error){throw new EventError(400,(error as Error).message);}
  const revision=update?integer(raw.revision,0,Number.MAX_SAFE_INTEGER):0;
  let datesChanged=false;
- let snapshot:Record<string,unknown>,rental:number,capacity:number,locationId:string,sourceRevision=0,current:Record<string,unknown>|null=null;
+ let snapshot:Record<string,unknown>,rental:number,capacity:number,locationId:string,sourceRevision:number,current:Record<string,unknown>|null=null;
  if(update||duplicate){
   const sourceId=update?id:String(raw.sourceId);if(!UUID.test(sourceId)){throw new EventError(400,'Invalid source event');}
   sourceRevision=update?revision:integer(raw.sourceRevision,0,Number.MAX_SAFE_INTEGER);

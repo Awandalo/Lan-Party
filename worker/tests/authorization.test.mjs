@@ -223,11 +223,11 @@ test('timestamps require nonnegative integers and role updates cannot precede cr
   const [userId] = await userIds();
   const roleId = await createRole();
   const permissionId = await createPermission();
-  for (const [table, values, fields] of [
-    ['roles', role(), ['created_at', 'updated_at']],
-    ['permissions', permission(), ['created_at']],
-    ['user_roles', { user_id: userId, role_id: roleId, assigned_at: timestamp }, ['assigned_at']],
-    ['role_permissions', { role_id: roleId, permission_id: permissionId, granted_at: timestamp }, ['granted_at']],
+  for (const { table, values, fields } of [
+    { table: 'roles', values: role(), fields: ['created_at', 'updated_at'] },
+    { table: 'permissions', values: permission(), fields: ['created_at'] },
+    { table: 'user_roles', values: { user_id: userId, role_id: roleId, assigned_at: timestamp }, fields: ['assigned_at'] },
+    { table: 'role_permissions', values: { role_id: roleId, permission_id: permissionId, granted_at: timestamp }, fields: ['granted_at'] },
   ]) {
     for (const field of fields) {
       for (const invalid of [-1, 1.5, 'invalid']) {
@@ -271,11 +271,21 @@ test('every foreign key rejects nonexistent references on insert and update', as
   const [userId, assignerId] = await userIds();
   const roleId = await createRole();
   const permissionId = await createPermission();
-  for (const [table, values, fields, where, whereValues] of [
-    ['user_roles', { user_id: userId, role_id: roleId, assigned_at: timestamp, assigned_by_user_id: assignerId },
-      ['user_id', 'role_id', 'assigned_by_user_id'], 'user_id = ? AND role_id = ?', [userId, roleId]],
-    ['role_permissions', { role_id: roleId, permission_id: permissionId, granted_at: timestamp },
-      ['role_id', 'permission_id'], 'role_id = ? AND permission_id = ?', [roleId, permissionId]],
+  for (const { table, values, fields, where, whereValues } of [
+    {
+      table: 'user_roles',
+      values: { user_id: userId, role_id: roleId, assigned_at: timestamp, assigned_by_user_id: assignerId },
+      fields: ['user_id', 'role_id', 'assigned_by_user_id'],
+      where: 'user_id = ? AND role_id = ?',
+      whereValues: [userId, roleId],
+    },
+    {
+      table: 'role_permissions',
+      values: { role_id: roleId, permission_id: permissionId, granted_at: timestamp },
+      fields: ['role_id', 'permission_id'],
+      where: 'role_id = ? AND permission_id = ?',
+      whereValues: [roleId, permissionId],
+    },
   ]) {
     for (const field of fields) {await assert.rejects(insert(table, { ...values, [field]: randomUUID() }), /FOREIGN KEY constraint failed/);}
     await insert(table, values);

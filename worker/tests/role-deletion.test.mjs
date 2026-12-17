@@ -111,12 +111,12 @@ test('assignment/deletion and duplicate-delete races have one winner; failed aud
  const del={action:'delete',roleId:id,revision,operationId:randomUUID(),confirmed:true};
  const assign={action:'assign',accountId:u.id,roleId:id,revision,operationId:randomUUID()};
  const responses=await Promise.all([call(f,a,del),call(f,a,assign,'manage/users/'+u.id+'/roles')]);
- assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+ assert.deepEqual(responses.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
  const exists=await f.sql('SELECT id FROM roles WHERE id=?',id).first('id');
  assert.equal(await f.sql('SELECT count(*) n FROM user_roles WHERE role_id=?',id).first('n'),exists?1:0);
  const second=await create(f,a),rev=(await catalogue(f,a)).revision;
  const duplicates=await Promise.all([0,1].map(()=>call(f,a,{...del,roleId:second,revision:rev,operationId:randomUUID()})));
- assert.deepEqual(duplicates.map(r=>r.status).sort(),[200,409]);
+ assert.deepEqual(duplicates.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
  const p=(await catalogue(f,a)).permissions.find(p=>!p.protected),third=await create(f,a,{permissionIds:[p.id]}),before=(await catalogue(f,a)).revision;
  await f.sql("CREATE TRIGGER fixture_delete_audit_failure BEFORE INSERT ON role_activity WHEN NEW.operation='role.delete' BEGIN SELECT RAISE(ABORT,'fictional failure'); END").run();
  assert.equal((await deletion(f,a,third)).status,409);

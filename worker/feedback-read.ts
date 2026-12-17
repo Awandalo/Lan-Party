@@ -16,7 +16,7 @@ export async function feedbackRead(db:D1Database,c:FeedbackContext,admin:boolean
  }
  for(const k of params.keys()){if(!['kind','decision','progress','search','cursor'].includes(k)||params.getAll(k).length!==1){throw new FeedbackError(400,'Invalid query');}}
  const kind=params.get('kind')??'',decision=params.get('decision')??'',progress=params.get('progress')??'',search=(params.get('search')??'').trim();
- if(kind&&!['bug','feature'].includes(kind)||decision&&!feedbackDecisions.includes(decision as typeof feedbackDecisions[number])||progress&&!feedbackProgress.includes(progress as typeof feedbackProgress[number])||[...search].length>120||/[\u0000-\u001f\u007f]/.test(search)){throw new FeedbackError(400,'Invalid filters');}
+ if(kind&&!['bug','feature'].includes(kind)||decision&&!feedbackDecisions.includes(decision as typeof feedbackDecisions[number])||progress&&!feedbackProgress.includes(progress as typeof feedbackProgress[number])||Array.from(search).length>120||/[\u0000-\u001f\u007f]/.test(search)){throw new FeedbackError(400,'Invalid filters');}
  const criteria=await feedbackHash([c.userId,admin,kind,decision,progress,search]);let time=Number.MAX_SAFE_INTEGER,last='ffffffff-ffff-ffff-ffff-ffffffffffff';
  if(params.has('cursor')){const m=/^v1:([a-f0-9]{64}):([0-9]{1,12}):([a-f0-9-]{36})$/.exec(params.get('cursor')!);if(!m||m[1]!==criteria){throw new FeedbackError(400,'Invalid cursor');}time=Number(m[2]);last=m[3];}
  const filters:string[]=[visibleFeedback],args:(string|number)[]=[c.userId,audience,audience];

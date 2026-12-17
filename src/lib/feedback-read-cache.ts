@@ -44,7 +44,7 @@ export class FeedbackReadCache {
   void Promise.resolve().then(()=>abort.signal.aborted?undefined:load(abort.signal)).then(data=>{
    if(data===undefined||abort.signal.aborted||generation!==this.generation){return;}
    this.pending.delete(path);this.completed.set(path,this.clock());this.entries.set(path,{data,error:'',loading:false});this.publish();
-  }).catch(error=>{
+  }).catch((error:unknown)=>{
    if(abort.signal.aborted||generation!==this.generation){return;}
    this.clear();this.entries.set(path,{data:null,error:error instanceof Error?error.message:'Feedback could not be loaded.',loading:false});this.publish();
   });

@@ -98,5 +98,10 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 - `unicorn/prefer-set-has` uses sets for field allowlists and repeated membership checks. The bill summary test still checks text substrings.
 - `unicorn/prefer-single-call` groups adjacent statement additions without changing D1 batch order.
 - `unicorn/prefer-string-raw` keeps literal backslashes in SQL, regex strings, and test fixtures.
+- `no-useless-assignment` removes initial values and test result assignments that were always overwritten while retaining the underlying calls.
+- `typescript/no-misused-spread` uses explicit code-point counts for feedback text and named fixture fields for authorization tests.
+- `typescript/no-unnecessary-type-assertion` uses existing narrowing and typed asset imports.
+- `typescript/require-array-sort-compare` specifies numeric order for status codes and lexical order for paths and role IDs.
+- `typescript/use-unknown-in-catch-callback-variable` narrows caught values and supplies a fallback for unexpected frontend rejections.
 
 Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.

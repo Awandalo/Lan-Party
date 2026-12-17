@@ -41,7 +41,7 @@ export async function writeReview(db:D1Database,id:string,userId:string,digest:s
  if(snapshot.meta.publication_status!=='published'){throw new EventError(409,'This event cannot be reviewed');}
  const person=people.find(p=>p.registrationId===raw.registrationId&&p.id===raw.personId);
  if(action!=='instructions'&&!person){throw new EventError(400,'Participant not found');}
- let removed:string[]=[],added:string[]=[],detail:object={},paymentUrl='',instructions='';
+ let removed:string[]=[],added:string[]=[],detail:object,paymentUrl='',instructions='';
  if(action==='attendance'){
   if(!Array.isArray(raw.days)||raw.days.length>31||new Set(raw.days).size!==raw.days.length||!raw.days.every(d=>typeof d==='string'&&snapshot.state.days.includes(d))){throw new EventError(400,'Choose only valid event days');}
   removed=person!.confirmed.filter(d=>!(raw.days as string[]).includes(d));added=(raw.days as string[]).filter(d=>!person!.confirmed.includes(d));detail={before:person!.days,after:raw.days};
