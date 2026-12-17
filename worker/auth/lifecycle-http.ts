@@ -121,7 +121,7 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  const member=await memberLifecycle(env.DB,body.userId);return member?reply(200,{member}):reply(404,{error:'Member not found'});
  }
  if(Object.keys(body).sort().join(',')!=='action,invitationId,issuedAt,operationId,userId,version'||typeof body.userId!=='string'||!commandUuid.test(body.userId)||typeof body.operationId!=='string'||!commandUuid.test(body.operationId)
- ||!Number.isSafeInteger(body.version)||(body.version as number)<0||!Number.isSafeInteger(body.issuedAt)||(body.issuedAt as number)>time||(body.issuedAt as number)<=time-86400
+ ||!Number.isSafeInteger(body.version)||(body.version as number)<0||!Number.isSafeInteger(body.issuedAt)||(body.issuedAt as number)>time||(body.issuedAt as number)<=time-86_400
  ||!['invite','disable','cancel'].includes(String(body.action))||!(body.invitationId===null||typeof body.invitationId==='string'&&commandUuid.test(body.invitationId))){return reply(400,{error:'Invalid or expired member command'});}
  const c=body as unknown as LifecycleCommand;
  const replay=await commandReplay(env.DB,account.userId,c);if(replay){return reply(200,replay);}

@@ -18,17 +18,17 @@ test('snapshots remain immutable while unregistered dates can be corrected; regi
  await f.sql("UPDATE locations SET address_line='Changed template',capacity=20,default_rental_cents=99999,revision=revision+1 WHERE id=?",l).run();
  for(const assignment of ["venue='{}'",'capacity=11']){await assert.rejects(f.sql('UPDATE event_management SET '+assignment+' WHERE event_id=?',id).run(),/immutable/);}
  const original=(await f.sql('SELECT id,attendance_date FROM event_days WHERE event_id=? ORDER BY attendance_date',id).all()).results;
- assert.equal((await call(f,u,draft(l,{action:'update',id,revision:0,title:'Corrected LAN',endsAt:draft(l).endsAt+86400,minimumParticipants:5}))).status,200);
- row=(await list(f,u))[0];assert.equal(row.days.length,4);assert.equal(row.minimumParticipants,5);assert.equal(row.venue.addressLine,'Example 1');assert.equal(row.capacity,10);assert.equal(row.rentalCents,12345);
+ assert.equal((await call(f,u,draft(l,{action:'update',id,revision:0,title:'Corrected LAN',endsAt:draft(l).endsAt+86_400,minimumParticipants:5}))).status,200);
+ row=(await list(f,u))[0];assert.equal(row.days.length,4);assert.equal(row.minimumParticipants,5);assert.equal(row.venue.addressLine,'Example 1');assert.equal(row.capacity,10);assert.equal(row.rentalCents,12_345);
  const saved=(await f.sql('SELECT id,attendance_date FROM event_days WHERE event_id=? ORDER BY attendance_date',id).all()).results;assert.deepEqual(saved.slice(0,3),original);
  const registration=randomUUID(),day=saved[0].id;await f.sql('INSERT INTO registrations(id,user_id,event_id,registered_at,created_at,updated_at) VALUES (?,?,?,0,0,0)',registration,u.id,id).run();await f.sql('INSERT INTO registration_days(registration_id,event_id,event_day_id,selected_at) VALUES (?,?,?,0)',registration,id,day).run();
- assert.equal((await call(f,u,draft(l,{action:'update',id,revision:1,endsAt:draft(l).endsAt+86400*2}))).status,400);
+ assert.equal((await call(f,u,draft(l,{action:'update',id,revision:1,endsAt:draft(l).endsAt+86_400*2}))).status,400);
  await assert.rejects(f.sql("UPDATE event_days SET attendance_date='2030-03-05' WHERE event_id=?",id).run(),/locked/);await assert.rejects(f.sql('DELETE FROM event_days WHERE event_id=?',id).run(),/locked/);
- assert.equal((await call(f,u,draft(l,{action:'update',id,revision:1,title:'Details remain editable',endsAt:draft(l).endsAt+86400}))).status,200);
+ assert.equal((await call(f,u,draft(l,{action:'update',id,revision:1,title:'Details remain editable',endsAt:draft(l).endsAt+86_400}))).status,200);
  await f.sql('UPDATE locations SET is_active=0 WHERE id=?',l).run();
  const copy=await create(f,u,l,{action:'duplicate',sourceId:id,sourceRevision:2,title:'Independent LAN',startsAt:Date.parse('2031-04-01T16:00:00Z')/1000,endsAt:Date.parse('2031-04-02T18:00:00Z')/1000});
  assert.equal(await f.sql('SELECT count(*) n FROM registrations WHERE event_id=?',copy).first('n'),0);assert.equal(await f.sql('SELECT count(*) n FROM event_activity WHERE event_id=?',copy).first('n'),1);
- const copied=(await list(f,u)).find(e=>e.id===copy);assert.equal(copied.registrationHistory,0);assert.equal(copied.capacity,10);assert.equal(copied.rentalCents,12345);assert.equal(copied.venue.addressLine,'Example 1');assert.equal(copied.revision,0);
+ const copied=(await list(f,u)).find(e=>e.id===copy);assert.equal(copied.registrationHistory,0);assert.equal(copied.capacity,10);assert.equal(copied.rentalCents,12_345);assert.equal(copied.venue.addressLine,'Example 1');assert.equal(copied.revision,0);
 }));
 
 test('derived D1 dates use Netherlands midnight boundaries across DST rather than event-time copies',()=>local(async f=>{
@@ -55,7 +55,7 @@ test('event permission remains shared/action-specific with proof, CSRF, origin a
 
 test('obsolete manual inputs and guest switch are rejected; incomplete/stale/archived templates cannot create',()=>local(async f=>{
  const u=await f.user({genuine:true}),l=await venue(f);
- for(const patch of [{title:' '},{startsAt:1,endsAt:1},{endsAt:draft(l).endsAt+86400*32},{maxGuests:0},{financeEnabled:true},{minimumParticipants:0},{days:[]},{capacity:2},{venue:{}},{guestsEnabled:false},{action:'publish'},{action:'delete'},{action:'cancel'},{unexpected:true}]){assert.equal((await call(f,u,draft(l,patch))).status,400,JSON.stringify(patch));}
+ for(const patch of [{title:' '},{startsAt:1,endsAt:1},{endsAt:draft(l).endsAt+86_400*32},{maxGuests:0},{financeEnabled:true},{minimumParticipants:0},{days:[]},{capacity:2},{venue:{}},{guestsEnabled:false},{action:'publish'},{action:'delete'},{action:'cancel'},{unexpected:true}]){assert.equal((await call(f,u,draft(l,patch))).status,400,JSON.stringify(patch));}
  await f.sql('UPDATE locations SET capacity=NULL WHERE id=?',l).run();assert.equal((await call(f,u,draft(l))).status,400);await f.sql("UPDATE locations SET capacity=10,city=NULL WHERE id=?",l).run();assert.equal((await call(f,u,draft(l))).status,400);await f.sql("UPDATE locations SET city='Example',revision=1 WHERE id=?",l).run();assert.equal((await call(f,u,draft(l))).status,409);await f.sql('UPDATE locations SET is_active=0,revision=0 WHERE id=?',l).run();assert.equal((await call(f,u,draft(l))).status,409);
  for(const q of ['?status=no','?search=a&search=b','?unknown=1']){assert.equal((await call(f,u,undefined,'manage/events'+q)).status,400);}assert.equal((await call(f,u,draft(l),'manage/event-activity')).status,405);assert.equal(await f.sql('SELECT count(*) n FROM events').first('n'),0);
 }));
@@ -95,7 +95,7 @@ test('past registration permanently blocks deletion/date changes even after regi
  const u=await f.user({genuine:true}),l=await venue(f),id=await create(f,u,l),registration=randomUUID();await f.sql('INSERT INTO registrations(id,user_id,event_id,registered_at,created_at,updated_at) VALUES (?,?,?,0,0,0)',registration,u.id,id).run();
  await f.sql("UPDATE registrations SET status='cancelled',cancelled_at=0 WHERE id=?",registration).run();const row=(await list(f,u))[0];assert.equal(row.registrationHistory,1);assert.equal((await call(f,u,deletion(row))).status,409);
  await f.sql('DELETE FROM registrations WHERE id=?',registration).run();assert.equal((await call(f,u,deletion(row))).status,409);await assert.rejects(f.sql('UPDATE events SET registration_recorded=0 WHERE id=?',id).run(),/cannot be cleared/);await assert.rejects(f.sql('DELETE FROM events WHERE id=?',id).run(),/Registration history/);
- assert.equal((await call(f,u,draft(l,{action:'update',id,revision:(await list(f,u))[0].revision,endsAt:draft(l).endsAt+86400}))).status,400);
+ assert.equal((await call(f,u,draft(l,{action:'update',id,revision:(await list(f,u))[0].revision,endsAt:draft(l).endsAt+86_400}))).status,400);
 }));
 test('deletion and edits fence revisions; an audit failure rolls back every deletion effect',()=>local(async f=>{
  const u=await f.user({genuine:true}),l=await venue(f),id=await create(f,u,l),row=(await list(f,u))[0];
@@ -127,12 +127,12 @@ test('new and changed times require quarter hours; unchanged legacy timestamps s
 test('event rental overrides preserve the Location and siblings, validate cents and audit changes',()=>local(async f=>{
  const u=await f.user({genuine:true}),plain=await f.user(),l=await venue(f),id=await create(f,u,l),other=await create(f,u,l);
  const saved=await f.sql('SELECT venue,capacity FROM event_management WHERE event_id=?',id).first();
- for(const rentalCents of [-1,1.2,100000001,'100']){assert.equal((await call(f,u,draft(l,{action:'update',id,revision:0,rentalCents}))).status,400);}
+ for(const rentalCents of [-1,1.2,100_000_001,'100']){assert.equal((await call(f,u,draft(l,{action:'update',id,revision:0,rentalCents}))).status,400);}
  assert.equal((await call(f,plain,draft(l,{action:'update',id,revision:0,rentalCents:0}))).status,403);
  assert.equal((await call(f,u,draft(l,{action:'update',id,revision:0,rentalCents:0}))).status,200);
  assert.equal(await f.sql('SELECT rental_cents FROM event_management WHERE event_id=?',id).first('rental_cents'),0);
- assert.equal(await f.sql('SELECT rental_cents FROM event_management WHERE event_id=?',other).first('rental_cents'),12345);
- assert.equal(await f.sql('SELECT default_rental_cents FROM locations WHERE id=?',l).first('default_rental_cents'),12345);
+ assert.equal(await f.sql('SELECT rental_cents FROM event_management WHERE event_id=?',other).first('rental_cents'),12_345);
+ assert.equal(await f.sql('SELECT default_rental_cents FROM locations WHERE id=?',l).first('default_rental_cents'),12_345);
  assert.deepEqual(await f.sql('SELECT venue,capacity FROM event_management WHERE event_id=?',id).first(),saved);
  assert.ok(JSON.parse(await f.sql("SELECT fields FROM event_activity WHERE event_id=? AND operation='event.update'",id).first('fields')).includes('rentalCents'));
  assert.equal((await call(f,u,draft(l,{action:'update',id,revision:0,rentalCents:5000}))).status,409);

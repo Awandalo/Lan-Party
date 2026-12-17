@@ -13,11 +13,11 @@ let application;
 
 before(async () => {
   const salt = Buffer.from(Array.from({ length: 16 }, (_, i) => i));
-  const vectorDerived = pbkdf2Sync('fictional vector password', salt, 20000, 32, 'sha256');
+  const vectorDerived = pbkdf2Sync('fictional vector password', salt, 20_000, 32, 'sha256');
   const vectorHash = createHmac('sha256', Buffer.alloc(32, 1)).update(vectorDerived).digest('hex');
   const vectorUpgradeHash = createHmac('sha256', Buffer.alloc(32, 1))
-    .update(pbkdf2Sync('fictional vector password', salt, 30000, 32, 'sha256')).digest('hex');
-  const vectorLegacyHash = pbkdf2Sync('fictional vector password', salt, 600000, 32, 'sha256').toString('hex');
+    .update(pbkdf2Sync('fictional vector password', salt, 30_000, 32, 'sha256')).digest('hex');
+  const vectorLegacyHash = pbkdf2Sync('fictional vector password', salt, 600_000, 32, 'sha256').toString('hex');
   const vectorTokenDigest = createHash('sha256').update(`lan-party:session:v1:${'01'.repeat(32)}`).digest('hex');
   const { outputFiles } = await build({
     entryPoints: [fileURLToPath(new URL('./auth-foundation.fixture.ts', import.meta.url))],

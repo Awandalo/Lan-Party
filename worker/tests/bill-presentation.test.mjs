@@ -5,7 +5,7 @@ const require=createRequire(import.meta.url),{build}=createRequire(require.resol
 const result=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import MemberBillGroup from './src/components/MemberBillGroup';import {filterBillsByPayment} from './src/lib/event-finance';export const filter=filterBillsByPayment;export const render=(bill,finalized=false,editable=false,pending=false)=>renderToStaticMarkup(<MemberBillGroup bill={bill} dailyRateCents={4300} finalized={finalized} onPaymentChange={editable?()=>{}:undefined} paymentPending={pending}/>);`},bundle:true,packages:'external',platform:'node',format:'cjs',write:false,loader:{'.css':'empty'}});
 const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(process.cwd());mod._compile(result.outputFiles[0].text,import.meta.filename);const {render,filter}=mod.exports;
 const days=['2030-11-01','2030-11-02'];
-const example=()=>({owner:'alice',totalCents:17200,lines:[{name:'Pixel Alice',kind:'Member',days,complimentary:false,totalCents:8600},{name:'Guest <Nova>',kind:'Invited guest',days,complimentary:false,totalCents:8600}]});
+const example=()=>({owner:'alice',totalCents:17_200,lines:[{name:'Pixel Alice',kind:'Member',days,complimentary:false,totalCents:8600},{name:'Guest <Nova>',kind:'Invited guest',days,complimentary:false,totalCents:8600}]});
 
 test('combined bills default to collapsed member groups with visible total and separate guest rows',()=>{
  const html=render(example());assert.ok(html.startsWith('<details class="finance-member-group">'));assert.equal(html.includes('<details open'),false);
@@ -36,7 +36,7 @@ test('payment switch stays inside the expanded bill content, exposes Paid/Unpaid
 
 
 test('payment filters select combined positive bills without treating zero-value bills as unpaid',()=>{
- const bills=[{id:'paid-member-and-guest',totalCents:17200,paid:1},{id:'unpaid-member',totalCents:4300,paid:0},{id:'zero-free',totalCents:0,paid:0},{id:'zero-recorded-paid',totalCents:0,paid:1},{id:'default-unpaid',totalCents:8600}];
+ const bills=[{id:'paid-member-and-guest',totalCents:17_200,paid:1},{id:'unpaid-member',totalCents:4300,paid:0},{id:'zero-free',totalCents:0,paid:0},{id:'zero-recorded-paid',totalCents:0,paid:1},{id:'default-unpaid',totalCents:8600}];
  const snapshot=structuredClone(bills);
  assert.deepEqual(filter(bills,'all').map(b=>b.id),bills.map(b=>b.id));
  assert.deepEqual(filter(bills,'paid').map(b=>b.id),['paid-member-and-guest']);

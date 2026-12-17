@@ -28,7 +28,7 @@ test('profile atomically changes private names, nickname and public prefix witho
  const after=await response.json();assert.equal(after.profile.firstName,'Fictional Alice');assert.equal(after.profile.lastName,'Example Person');assert.equal(after.profile.prefixId,s.prefixes[6].id);assert.equal(after.canChangeNickname,false);
  assert.deepEqual(await f.sql('SELECT id,auth_version,email,email_verified_at,status FROM users WHERE id=?',u.id).first(),before);assert.equal(await f.sql('SELECT member_number FROM member_numbers WHERE user_id=?',u.id).first('member_number'),number);
  assert.equal(await f.sql('SELECT count(*) n FROM user_roles WHERE user_id=?',u.id).first('n'),0);assert.equal(await f.sql('SELECT revoked_at FROM auth_sessions WHERE token_digest=?',u.digest).first('revoked_at'),null);
- const stored=await f.sql('SELECT nickname_changed_at,updated_at FROM user_nicknames WHERE user_id=?',u.id).first();assert.equal(after.nicknameAvailableAt,stored.nickname_changed_at+14*86400);
+ const stored=await f.sql('SELECT nickname_changed_at,updated_at FROM user_nicknames WHERE user_id=?',u.id).first();assert.equal(after.nicknameAvailableAt,stored.nickname_changed_at+14*86_400);
  assert.equal((await request(f,u,update(after))).status,200);assert.deepEqual(await f.sql('SELECT nickname_changed_at,updated_at FROM user_nicknames WHERE user_id=?',u.id).first(),stored);
 }));
 
@@ -36,7 +36,7 @@ test('cooldown preserves name/prefix edits and enforces the exact database-clock
  const u=await member(f),s=await read(f,u);let r=await request(f,u,update(s,{nickname:'Alice New'}));assert.equal(r.status,200);let changed=await r.json();
  assert.equal((await request(f,u,update(changed,{nickname:'ALICE NEW'}))).status,409);
  r=await request(f,u,update(changed,{firstName:'Changed Privately',prefixId:s.prefixes[7].id}));assert.equal(r.status,200);changed=await r.json();assert.equal(changed.profile.firstName,'Changed Privately');assert.equal(changed.canChangeNickname,false);
- await f.sql('UPDATE user_nicknames SET nickname_changed_at=unixepoch()-? WHERE user_id=?',14*86400,u.id).run();changed=await read(f,u);assert.equal(changed.canChangeNickname,true);
+ await f.sql('UPDATE user_nicknames SET nickname_changed_at=unixepoch()-? WHERE user_id=?',14*86_400,u.id).run();changed=await read(f,u);assert.equal(changed.canChangeNickname,true);
  assert.equal((await request(f,u,update(changed,{nickname:'Alice Later'}))).status,200);
 }));
 

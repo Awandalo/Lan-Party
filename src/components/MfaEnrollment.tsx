@@ -50,7 +50,7 @@ export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=f
   async function request(action:string,input:object){
     if(fixture){return fixture(action,input);}
     const response=await fetch('/api/auth/mfa/enroll/'+action,{method:'POST',credentials:'same-origin',redirect:'error',
-      headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-CSRF-Token':csrf},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
+      headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-CSRF-Token':csrf},body:JSON.stringify(input),signal:AbortSignal.timeout(15_000)});
     if(!response.ok){const body=await response.json().catch(()=>null);throw new EnrollmentResponseError(response.status,body?.code);}return response.json();
   }
   async function run(action:'start'|'verify'|'cancel'|'activate',code?:string,restart=false){

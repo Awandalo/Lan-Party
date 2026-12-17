@@ -147,7 +147,7 @@ test('moderators can remove and recover on closed threads; text and audit expire
   assert.equal((await result(await discussion(f, id, member))).comments[0].recoverable, false);
   const interval = await f.sql(`SELECT c.recovery_until-m.occurred_at AS seconds FROM news_comments c
     JOIN news_comment_moderation m ON m.comment_id=c.id WHERE c.id=?`, c.id).first('seconds');
-  assert.equal(interval, 14 * 86400);
+  assert.equal(interval, 14 * 86_400);
   const restored = (await result(await discussion(f, id, moderator, ref(hidden, 'restore')))).comments[0];
   assert.deepEqual(restored.parts, c.parts);
   const expired = (await result(await remove(restored))).comments[0];

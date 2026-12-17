@@ -77,7 +77,7 @@ export class ResendEmailTransport implements EmailTransport {
       const sendRequest = this.sendRequest;
       const response = await sendRequest('https://api.resend.com/emails', {
         // Workers supports manual redirects; never forward credentials elsewhere.
-        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(mail.purpose==='event-payment'?8000:10000),
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(mail.purpose==='event-payment'?8000:10_000),
         headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json',
           'Idempotency-Key': mail.idempotencyKey },
         // Keep mailbox validation separate from the fixed, trusted display name.

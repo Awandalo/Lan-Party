@@ -36,7 +36,7 @@ function SecuritySettings(){
  activeSession.current=session?.csrfToken;
  const sessionKey=session?.csrfToken,methods=snapshot?.csrf===sessionKey?snapshot:null;
  useEffect(()=>{setFailed(false);if(!sessionKey){setMethods(null);return;}const controller=new AbortController();
- void fetch('/api/auth/security/methods',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])})
+ void fetch('/api/auth/security/methods',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15_000)])})
  .then(async r=>{if(!r.ok){throw Error();}const b=await r.json();if(typeof b.password!=='boolean'){throw Error();}if(!controller.signal.aborted){setMethods({csrf:sessionKey,password:b.password});}})
  .catch(()=>{if(!controller.signal.aborted){setMethods(null);setFailed(true);}});return()=>controller.abort();
  },[sessionKey]);

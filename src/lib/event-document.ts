@@ -7,7 +7,7 @@ function object(value:unknown):value is Record<string,unknown>{return !!value&&t
 // Rebuild an allowlisted document; never trust attributes from the browser editor.
 export function validateEventDocument(raw:unknown):EventNode {
  let nodes=0,characters=0;
- if(JSON.stringify(raw)?.length>48000){throw Error('Description is too large');}
+ if(JSON.stringify(raw)?.length>48_000){throw Error('Description is too large');}
  function parse(value:unknown,parent:string,depth:number):EventNode{
   if(!object(value)||++nodes>800||depth>12||typeof value.type!=='string'||!children[parent]?.includes(value.type)){throw Error('Unsupported description structure');}
   const type=value.type;

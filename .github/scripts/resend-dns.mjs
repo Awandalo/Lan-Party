@@ -32,8 +32,8 @@ function hostname(value) { return typeof value === 'string' ? value.toLowerCase(
 function txt(value) {
   if (typeof value !== 'string' || !value.startsWith('"')) {return value;}
   const parts = value.match(/"(?:\\[\s\S]|[^"\\])*"/g);
-  if (!parts || parts.join('') !== value.replace(/"\s+"/g, '""')) {return null;}
-  return parts.map(part => part.slice(1, -1).replace(/\\([0-9]{3}|[\s\S])/g,
+  if (!parts || parts.join('') !== value.replaceAll(/"\s+"/g, '""')) {return null;}
+  return parts.map(part => part.slice(1, -1).replaceAll(/\\([0-9]{3}|[\s\S])/g,
     (_, escaped) => /^[0-9]{3}$/.test(escaped) ? String.fromCharCode(Number(escaped)) : escaped)).join('');
 }
 export function matches(record, expected) {
@@ -51,7 +51,7 @@ export async function publishResendDNS({ token, fetcher = fetch, report = () => 
     let response;
     try {
       response = await fetcher(ROOT + suffix, {
-        method: body ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(15000),
+        method: body ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(15_000),
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });

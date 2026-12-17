@@ -36,7 +36,7 @@ export async function feedback(request:Request,env:AuthenticationEnvironment,ctx
   if(url.search||request.headers.get('Content-Type')!=='application/json'){throw new FeedbackError(400,'Invalid request');}
   if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
   const reader=request.body?.getReader();if(!reader){throw new FeedbackError(400,'Invalid request');}let size=0,text='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
-  for(;;){const {value,done}=await reader.read();if(done){break;}size+=value.length;if(size>32768){await reader.cancel();throw new FeedbackError(413,'Request too large');}text+=decoder.decode(value,{stream:true});}
+  for(;;){const {value,done}=await reader.read();if(done){break;}size+=value.length;if(size>32_768){await reader.cancel();throw new FeedbackError(413,'Request too large');}text+=decoder.decode(value,{stream:true});}
   let raw:unknown;try{raw=JSON.parse(text+decoder.decode());}catch{throw new FeedbackError(400,'Invalid request');}
   if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new FeedbackError(400,'Invalid request');}
   return reply(200,await feedbackWrite(env.DB,c,admin,parts[0]??null,parts[1]??'create',raw as Record<string,unknown>));

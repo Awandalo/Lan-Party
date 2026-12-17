@@ -36,7 +36,7 @@ export function githubIssueNumber(value:unknown){
  if(value===null||value===''){return null;}
  if(typeof value!=='string'){throw new FeedbackError(400,'Use the LAN Party GitHub issue URL');}
  const m=/^https:\/\/github\.com\/Awandalo\/Lan-Party\/issues\/([1-9][0-9]{0,9})$/.exec(value);
- if(!m||Number(m[1])>2147483647){throw new FeedbackError(400,'Use the LAN Party GitHub issue URL');}return Number(m[1]);
+ if(!m||Number(m[1])>2_147_483_647){throw new FeedbackError(400,'Use the LAN Party GitHub issue URL');}return Number(m[1]);
 }
 export async function feedbackRequest(db:D1Database,id:string,c:FeedbackContext,admin:boolean){
  const row=await db.prepare(`SELECT f.*,n.nickname,CAST(m.member_number AS TEXT) AS member_number FROM feedback_requests f

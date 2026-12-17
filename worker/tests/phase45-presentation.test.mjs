@@ -18,7 +18,7 @@ test('context menus derive from routes, omit empty areas and retain authorized o
  assert.ok(nav.isLogs('/manage/activity'));assert.ok(nav.isLogs('/manage/user-activity'));assert.equal(nav.mainArea('/management'),null);
 });
 test('User Log contract rejects role payloads and identifying anonymized records',()=>{
- const e={sequence:'1',occurredAt:1793318400,event:'account.deleted',actorKind:'anonymous',dateOnly:1,actorId:null,targetId:null,operationId:null,actorName:null,targetName:null};
+ const e={sequence:'1',occurredAt:1_793_318_400,event:'account.deleted',actorKind:'anonymous',dateOnly:1,actorId:null,targetId:null,operationId:null,actorName:null,targetName:null};
  assert.ok(dto.validUserActivity({entries:[e],nextBefore:null}));assert.match(dto.userActivityTime(e),/UTC day; time removed/);
  for(const patch of [{actorId:'fictional'},{actorName:'Former name'},{dateOnly:0},{event:'invitation.delivered'},{sequence:'9223372036854775808'}]){assert.equal(dto.validUserActivity({entries:[{...e,...patch}],nextBefore:null}),false);}
  assert.equal(dto.validUserActivity({entries:[{roleId:'role',delta:'{}'}],nextBefore:null}),false);
@@ -27,9 +27,9 @@ test('User Log contract rejects role payloads and identifying anonymized records
 test('User Log cache never applies late records after role loss or identity switch',async()=>{
  for(const next of ['other','revoked']){
   const cache=new RoleReadCache(),state={session:{account:{userId:'fictional'},csrfToken:'proof'},status:'ready',access:{status:'ready',sections:['userActivity']}};
-  cache.synchronize(state);let resolve;const waiting=new Promise(r=>resolve=r);cache.read('/api/manage/user-activity','userActivity',()=>waiting);await new Promise(r=>setImmediate(r));
+  cache.synchronize(state);let resolve;const waiting=new Promise(r=>{ resolve=r; });cache.read('/api/manage/user-activity','userActivity',()=>waiting);await new Promise(r=>{ setImmediate(r); });
   cache.synchronize(next==='other'?{...state,session:{...state.session,account:{userId:'other'}}}:{...state,access:{status:'ready',sections:[]}});
-  resolve({data:{entries:['private']},message:''});await new Promise(r=>setImmediate(r));assert.equal(cache.get('/api/manage/user-activity'),undefined);
+  resolve({data:{entries:['private']},message:''});await new Promise(r=>{ setImmediate(r); });assert.equal(cache.get('/api/manage/user-activity'),undefined);
  }
 });
 test('effective-authority fingerprint changes clear member and log caches despite identical sections and session',async()=>{
@@ -38,7 +38,7 @@ test('effective-authority fingerprint changes clear member and log caches despit
   cache.synchronize(state);
   const read=()=>Promise.resolve({data:{private:'fictional'},message:''});
   if(cache instanceof MemberReadCache){cache.read('private',read);}else {cache.read('private','userActivity',read);}
-  await new Promise(r=>setImmediate(r));assert.ok(cache.get('private').data);
+  await new Promise(r=>{ setImmediate(r); });assert.ok(cache.get('private').data);
   cache.synchronize({...state,access:{...state.access,authorization:'b'.repeat(64)}});assert.equal(cache.get('private'),undefined);
  }
 });

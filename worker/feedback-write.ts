@@ -8,7 +8,7 @@ async function rateStatements(db:D1Database,c:FeedbackContext,kind:'create'|'rep
  const now=(await db.prepare('SELECT unixepoch() n').first<number>('n'))!;
  await db.prepare('DELETE FROM registration_rate_limits WHERE key_hash IN (SELECT key_hash FROM registration_rate_limits WHERE expires_at<=? ORDER BY expires_at LIMIT 100)').bind(now).run();
  const statements:D1PreparedStatement[]=[];
- for(const [scope,identity,seconds,limit] of [['account',c.userId,kind==='create'?86400:3600,kind==='create'?5:10],['ip',c.ip,3600,kind==='create'?20:60],['global','all',3600,kind==='create'?100:500]] as const){
+ for(const [scope,identity,seconds,limit] of [['account',c.userId,kind==='create'?86_400:3600,kind==='create'?5:10],['ip',c.ip,3600,kind==='create'?20:60],['global','all',3600,kind==='create'?100:500]] as const){
   const window=Math.floor(now/seconds)*seconds,digest=toHex(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(JSON.stringify(['lan-party:feedback:v1',kind,scope,window,identity])))));
   if((await db.prepare('SELECT hits FROM registration_rate_limits WHERE key_hash=?').bind(digest).first<number>('hits')??0)>=limit){throw new FeedbackError(429,'Feedback limit reached. Please try later.');}
   statements.push(db.prepare('INSERT INTO registration_rate_limits(key_hash,hits,expires_at) VALUES (?,1,?) ON CONFLICT(key_hash) DO UPDATE SET hits=hits+1 WHERE hits<?').bind(digest,window+seconds,limit),feedbackChanged(db));
@@ -33,7 +33,7 @@ export async function feedbackWrite(db:D1Database,c:FeedbackContext,admin:boolea
  const audience=admin?'administrator':'member';
  if(action==='read'){
   input(raw,['through']);const through=String(raw.through);
-  if(!/^(0|[1-9][0-9]{0,18})$/.test(through)||BigInt(through)>9223372036854775807n){throw new FeedbackError(400,'Invalid read boundary');}
+  if(!/^(0|[1-9][0-9]{0,18})$/.test(through)||BigInt(through)>9_223_372_036_854_775_807n){throw new FeedbackError(400,'Invalid read boundary');}
   const max=await db.prepare('SELECT CAST(coalesce(max(sequence),0) AS TEXT) n FROM feedback_events WHERE request_id=?').bind(id).first<string>('n');
   if(BigInt(through)>BigInt(max!)){throw new FeedbackError(400,'Invalid read boundary');}
   await db.batch([feedbackGuard(db,c,admin),db.prepare(`INSERT INTO feedback_reads(request_id,user_id,audience,seen_sequence)

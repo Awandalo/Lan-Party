@@ -12,7 +12,7 @@ export async function saveMemberChanges(transport:typeof fetch,csrf:string,userI
  const summary=()=>savedRoleIds.length===1&&roles.length===1?'Role change saved. ':savedRoleIds.length?savedRoleIds.length+' of '+roles.length+' role changes saved. ':'';
  const result=(message:string,uncertain=false,accountSaved=false,accountOutcome?:string)=>({roleSaved:savedRoleIds.length>0,savedRoleIds:[...savedRoleIds],accountSaved,accountOutcome,message:summary()+message,uncertain});
  if(new Set(roles.map(r=>r.roleId)).size!==roles.length){return result('Duplicate role changes rejected. Review before saving.');}
- const send=(path:string,body:object)=>transport(path,{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':csrf,'X-CSRF-Token':csrf},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ const send=(path:string,body:object)=>transport(path,{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':csrf,'X-CSRF-Token':csrf},body:JSON.stringify(body),signal:AbortSignal.timeout(15_000)});
  let revision=roles[0]?.revision;
  try {
   for(const role of [...roles].sort((a,b)=>Number(a.action==='assign')-Number(b.action==='assign'))){

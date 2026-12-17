@@ -6,7 +6,7 @@ const built=await build({entryPoints:['src/lib/member-read-cache.ts'],bundle:tru
 const mod=new Module(import.meta.filename);mod._compile(built.outputFiles[0].text,import.meta.filename);const {MemberReadCache}=mod.exports;
 const state=(id='fictional-a',proof='a')=>({session:{account:{userId:id},csrfToken:proof.repeat(64)},status:'ready',access:{status:'ready',sections:['users']}});
 const page=name=>({data:{members:[{nickname:name}],nextCursor:null},message:''});
-const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const tick=()=>new Promise(resolve=>{ setImmediate(resolve); });
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return{promise,resolve};};
 test('same-context focus checks retain content and deduplicate reads while loading',async()=>{
  const c=new MemberReadCache();c.synchronize(state());c.read('list',async()=>page('Fictional'));await tick();
@@ -51,7 +51,7 @@ test('return navigation can immediately read a bounded cache without crossing co
 });
 
 test('five-second intent reuse avoids duplicate transport and explicit reload/invalidation bypasses freshness',async()=>{
- let now=10000,reads=0;const c=new MemberReadCache(()=>now);c.synchronize(state());const load=async()=>{reads++;return page('Fictional');};
+ let now=10_000,reads=0;const c=new MemberReadCache(()=>now);c.synchronize(state());const load=async()=>{reads++;return page('Fictional');};
  c.read('list',load,5000);await tick();c.read('list',load,5000);await tick();assert.equal(reads,1);
  now+=5000;c.read('list',load,5000);await tick();assert.equal(reads,2);
  c.expire('list');c.read('list',load,5000);await tick();assert.equal(reads,3);

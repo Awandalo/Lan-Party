@@ -5,7 +5,7 @@ export const PUBLIC_EVENTS_AVAILABLE=AUTH_UI_AVAILABLE&&authUIEnabled();
 export interface PublicEvent {id:string;title:string;description?:string;startsAt:number;endsAt:number;registrationStatus:string;venue:EventVenue|null;days:{date:string;remaining:number}[]}
 export const eventTime=(value:number)=>new Date(value*1000).toLocaleString('en-GB',{timeZone:'Europe/Amsterdam',dateStyle:'medium',timeStyle:'short'});
 export async function loadPublicEvents(href:string,signal:AbortSignal,proof?:string){
- const response=await fetch(href,{credentials:proof?'same-origin':'omit',redirect:'error',headers:proof?{'X-LAN-Request':'1','X-LAN-Session-Proof':proof}:{},signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+ const response=await fetch(href,{credentials:proof?'same-origin':'omit',redirect:'error',headers:proof?{'X-LAN-Request':'1','X-LAN-Session-Proof':proof}:{},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
  if(!response.ok){throw Error(response.status===404?'Event not found':response.status===401||response.status===409?'Session changed. Reload to check this event.':'Events could not be loaded. Please try again.');}
  return response.json();
 }

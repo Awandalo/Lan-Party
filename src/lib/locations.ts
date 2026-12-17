@@ -15,7 +15,7 @@ export function locationDirections(row:Pick<LocationRow,'addressLine'|'postalCod
 export const locationComplete=(row:LocationRow)=>!!(row.addressLine&&row.postalCode&&row.city&&row.countryCode&&row.capacity);
 export async function loadLocations(href:string,proof:string,signal:AbortSignal){
  try{
-  const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+  const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
   if(!response.ok){return {data:null,message:[401,403].includes(response.status)?'Location access is restricted.':'Locations is unavailable. Reload to check the current state.'};}
   const data=await response.json(),logs=href.startsWith('/api/manage/location-activity');
   if(logs?!Array.isArray(data.entries)||data.entries.length>20||!data.entries.every((e:LocationLog)=>e&&/^\d+$/.test(e.sequence)&&Number.isSafeInteger(e.occurredAt)&&typeof e.locationName==='string'&&(e.actorName===null||typeof e.actorName==='string')&&typeof e.fields==='string'&&Array.isArray(JSON.parse(e.fields))&&JSON.parse(e.fields).every((f:unknown)=>typeof f==='string')&&['location.create','location.update','location.archive','location.restore'].includes(e.operation))||!(data.nextBefore===null||typeof data.nextBefore==='string')
@@ -37,7 +37,7 @@ export function useLocationMutation(){
  async function save(body:object){
   if(pending||!auth.session){return false;}setPending(true);setMessage('');setOwner(context);
   try{
-   const r=await fetch('/api/manage/locations',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':auth.session.csrfToken,'X-CSRF-Token':auth.session.csrfToken},body:JSON.stringify({...body,operationId:crypto.randomUUID()}),signal:AbortSignal.timeout(15000)});
+   const r=await fetch('/api/manage/locations',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':auth.session.csrfToken,'X-CSRF-Token':auth.session.csrfToken},body:JSON.stringify({...body,operationId:crypto.randomUUID()}),signal:AbortSignal.timeout(15_000)});
    if(r.ok){setMessage('Location saved.');return true;}
    setMessage(r.status===409?'The location or your access changed. Reload and review before submitting again.':r.status===400?'Check the location fields and try again.':'The change could not be confirmed. Reload and check Locations logs before submitting again.');return false;
   }catch{setMessage('The outcome is unknown. Reload and check Locations logs before submitting again.');return false;}

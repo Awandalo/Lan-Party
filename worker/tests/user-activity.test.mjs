@@ -51,7 +51,7 @@ test('hidden nicknames cannot be searched; deleted groups never regain identitie
  assert.equal((await (await call(f,a,'manage/user-activity?search=Fictional%20Hidden')).json()).entries.length,0);
  await f.sql('DELETE FROM auth_sessions WHERE user_id=?',u.id).run();await f.sql('DELETE FROM user_nicknames WHERE user_id=?',u.id).run();await f.sql('DELETE FROM users WHERE id=?',u.id).run();
  body=await (await call(f,a,'manage/user-activity?event=invitation.prepared')).json();const row=body.entries[0];
- assert.equal(row.dateOnly,1);assert.equal(row.actorKind,'anonymous');assert.equal(row.occurredAt%86400,0);
+ assert.equal(row.dateOnly,1);assert.equal(row.actorKind,'anonymous');assert.equal(row.occurredAt%86_400,0);
  for(const key of ['actorId','targetId','operationId','actorName','targetName']){assert.equal(row[key],null,key);}
  assert.equal((await (await call(f,a,'manage/user-activity?search=fictional-operation')).json()).entries.length,0);
 }));

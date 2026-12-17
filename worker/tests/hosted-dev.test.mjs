@@ -30,7 +30,7 @@ before(async () => {
   helpers = await import('data:text/javascript;base64,' + Buffer.from(helperBundle.outputFiles[0].text).toString('base64'));
   migrations = [];
   for (const name of (await readdir(new URL('../../migrations/', import.meta.url))).filter(x => /^\d{4}_.*\.sql$/.test(x)).sort()) {
-    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replace(/--[^\n]*/g, '').trim();
+    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replaceAll(/--[^\n]*/g, '').trim();
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;

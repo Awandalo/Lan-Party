@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test';
 const require = createRequire(import.meta.url);
 const wranglerRequire = createRequire(require.resolve('wrangler/package.json'));
 const { Miniflare, convertV4MiniflareOptions } = wranglerRequire('miniflare');
-const timestamp = 1791849600;
+const timestamp = 1_791_849_600;
 const author = randomUUID();
 const editor = randomUUID();
 const migrations = ['0001_create_event_structure.sql', '0002_create_accounts.sql',
@@ -21,7 +21,7 @@ let originalData;
 async function applyMigration(name) {
   const sql = await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8');
   // These migrations have no semicolons or comment delimiters inside SQL literals.
-  const statements = sql.replace(/--[^\n]*/g, '').split(';').map((value) => value.trim()).filter(Boolean);
+  const statements = sql.replaceAll(/--[^\n]*/g, '').split(';').map((value) => value.trim()).filter(Boolean);
   await db.batch(statements.map((statement) => db.prepare(statement)));
 }
 

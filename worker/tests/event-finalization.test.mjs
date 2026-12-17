@@ -32,7 +32,7 @@ test('Planner alone permanently closes an ended closed event; bills include memb
  const before=await finance(f,s,s.member,undefined,false);assert.deepEqual(await before.json(),{finalized:false});
  const preview=await(await finance(f,s,s.planner)).json();assert.equal(preview.dailyRateCents,7500);assert.equal(preview.participantDays,4);assert.equal(preview.bills.length,1);
  const result=await finalize(f,s);assert.equal(result.status,200,await result.clone().text());
- const own=await(await finance(f,s,s.member,undefined,false)).json();assert.equal(own.finalized,true);assert.equal(own.bill.totalCents,30000);assert.equal(own.bill.lines.length,2);assert.equal(own.bill.paid,0);
+ const own=await(await finance(f,s,s.member,undefined,false)).json();assert.equal(own.finalized,true);assert.equal(own.bill.totalCents,30_000);assert.equal(own.bill.lines.length,2);assert.equal(own.bill.paid,0);
  const other=await(await finance(f,s,s.outsider,undefined,false)).json();assert.deepEqual(other,{finalized:true,bill:null});assert.equal(JSON.stringify(other).includes('Fictional Guest'),false);
  assert.equal(await f.sql('SELECT count(*) n FROM event_registration_notifications').first('n'),notices);
  assert.equal(await f.sql('SELECT count(*) n FROM event_activity WHERE fields=?',JSON.stringify(['finalization'])).first('n'),1);
@@ -43,7 +43,7 @@ test('closure retains complimentary days, locks instructions, and rounds upward 
  assert.equal((await s.change(s.admin,'complimentary',{registrationId:guest.registrationId,personId:guest.id,complimentary:true})).status,200);
  assert.equal((await s.change(s.admin,'instructions',{paymentUrl:'https://betaalverzoek.rabobank.nl/betaalverzoek/?id=fictional',instructions:'Fictional bank reference'})).status,200);
  assert.equal((await finalize(f,s)).status,200);const bill=(await(await finance(f,s,s.member,undefined,false)).json()).bill;
- assert.equal(bill.totalCents,22500);assert.equal(bill.lines.find(l=>l.kind==='Invited guest').totalCents,0);assert.equal(bill.paymentUrl,'https://betaalverzoek.rabobank.nl/betaalverzoek/?id=fictional');assert.equal(bill.instructions,'Fictional bank reference');
+ assert.equal(bill.totalCents,22_500);assert.equal(bill.lines.find(l=>l.kind==='Invited guest').totalCents,0);assert.equal(bill.paymentUrl,'https://betaalverzoek.rabobank.nl/betaalverzoek/?id=fictional');assert.equal(bill.instructions,'Fictional bank reference');
  const denied=await s.change(s.admin,'instructions',{paymentUrl:'',instructions:'Changed'});assert.equal(denied.status,409);
  const days=await s.change(s.admin,'attendance',{registrationId:guest.registrationId,personId:guest.id,days:[]});assert.equal(days.status,409);
 },32));
@@ -110,7 +110,7 @@ test('account erasure after closure scrubs bill identity but preserves locked to
  const s=await setup(f);await s.end();await f.sql("INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES (?,'30000000-0000-4000-8000-000000000001',0)",s.member.id).run();assert.equal((await finalize(f,s,s.member)).status,200);const locked=await f.sql('SELECT participant_days,daily_rate_cents FROM event_finalizations WHERE event_id=?',s.id).first();
  await f.sql("INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,'password',unixepoch(),unixepoch()+300)",s.member.digest,s.member.id).run();
  const deletion=await f.request('auth/lifecycle/delete',s.member,{confirm:'DELETE',acknowledged:true},{'X-CSRF-Token':s.member.csrf});assert.equal(deletion.status,200,await deletion.clone().text());
- const bill=await f.sql('SELECT owner_id,lines,total_cents FROM event_bills').first();assert.equal(bill.owner_id,null);assert.equal(bill.lines,'[]');assert.equal(bill.total_cents,30000);assert.equal(await f.sql('SELECT actor_id FROM event_finalizations').first('actor_id'),null);assert.deepEqual(await f.sql('SELECT participant_days,daily_rate_cents FROM event_finalizations WHERE event_id=?',s.id).first(),locked);
+ const bill=await f.sql('SELECT owner_id,lines,total_cents FROM event_bills').first();assert.equal(bill.owner_id,null);assert.equal(bill.lines,'[]');assert.equal(bill.total_cents,30_000);assert.equal(await f.sql('SELECT actor_id FROM event_finalizations').first('actor_id'),null);assert.deepEqual(await f.sql('SELECT participant_days,daily_rate_cents FROM event_finalizations WHERE event_id=?',s.id).first(),locked);
  assert.equal((await finance(f,s,s.member,undefined,false)).status,401);const other=(await(await finance(f,s,s.outsider,undefined,false)).json());assert.equal(other.bill,null);
 },32));
 
@@ -127,10 +127,10 @@ test('finance routes enforce proof, origin, CSRF and member-only own projections
 
 test('worked daily price examples cover rounding, 1/2/3 days, mixed Free and combined guest bills',()=>{
  const person=(owner,id,count,complimentary=false)=>({owner,id,name:id,kind:'Member',days:Array.from({length:count},(_,i)=>'2030-11-'+String(i+1).padStart(2,'0')),complimentary});
- const result=calculateEventBills(30000,[person('one','one',1),person('two','two',2),person('three','three',3),person('two','guest',1),person('free','free',11,true)]);
+ const result=calculateEventBills(30_000,[person('one','one',1),person('two','two',2),person('three','three',3),person('two','guest',1),person('free','free',11,true)]);
  assert.equal(result.participantDays,18);assert.equal(result.dailyRateCents,1700);assert.equal(result.bills.find(b=>b.owner==='one').totalCents,1700);assert.equal(result.bills.find(b=>b.owner==='two').totalCents,5100);assert.equal(result.bills.find(b=>b.owner==='three').totalCents,5100);assert.equal(result.bills.find(b=>b.owner==='free').totalCents,0);
- assert.equal(calculateEventBills(30000,[person('a','a',20)]).dailyRateCents,1500);assert.equal(calculateEventBills(0,[person('a','a',1)]).dailyRateCents,0);assert.equal(calculateEventBills(30001,[person('a','a',20)]).dailyRateCents,1550);
- const zero=calculateEventBills(30000,[]);assert.equal(zero.participantDays,0);assert.equal(zero.bills.length,0);assert.equal(Number.isFinite(zero.dailyRateCents),true);
+ assert.equal(calculateEventBills(30_000,[person('a','a',20)]).dailyRateCents,1500);assert.equal(calculateEventBills(0,[person('a','a',1)]).dailyRateCents,0);assert.equal(calculateEventBills(30_001,[person('a','a',20)]).dailyRateCents,1550);
+ const zero=calculateEventBills(30_000,[]);assert.equal(zero.participantDays,0);assert.equal(zero.bills.length,0);assert.equal(Number.isFinite(zero.dailyRateCents),true);
 });
 
 test('a changed attendance review invalidates the previously previewed closure',()=>local(async f=>{
@@ -155,12 +155,12 @@ test('deletion before closure removes days from pricing; deletion after closure 
  await s.end();const old=await(await finance(f,s)).json();assert.equal(old.participantDays,7);
  const erase=async u=>{await f.sql("INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,'password',unixepoch(),unixepoch()+300)",u.digest,u.id).run();const response=await f.request('auth/lifecycle/delete',u,{confirm:'DELETE',acknowledged:true},{'X-CSRF-Token':u.csrf});assert.equal(response.status,200,await response.clone().text());};
  await erase(former);
- const preview=await(await finance(f,s)).json();assert.equal(preview.participantDays,5);assert.equal(preview.dailyRateCents,6000);assert.equal(preview.bills.reduce((n,b)=>n+b.totalCents,0),30000);
+ const preview=await(await finance(f,s)).json();assert.equal(preview.participantDays,5);assert.equal(preview.dailyRateCents,6000);assert.equal(preview.bills.reduce((n,b)=>n+b.totalCents,0),30_000);
  assert.equal(await f.sql('SELECT sum(total) n FROM anonymous_day_registrations').first('n'),2);
  assert.equal((await close(f,s,s.planner,{revision:old.revision})).status,409);
  assert.equal((await finalize(f,s)).status,200);await erase(s.member);
- const final=await(await finance(f,s)).json();assert.equal(final.finalized,true);assert.equal(final.participantDays,5);assert.equal(final.dailyRateCents,6000);assert.equal(final.bills.reduce((n,b)=>n+b.totalCents,0),30000);
- const erased=final.bills.find(b=>b.owner===null);assert.equal(erased.totalCents,24000);assert.deepEqual(erased.lines,[]);
+ const final=await(await finance(f,s)).json();assert.equal(final.finalized,true);assert.equal(final.participantDays,5);assert.equal(final.dailyRateCents,6000);assert.equal(final.bills.reduce((n,b)=>n+b.totalCents,0),30_000);
+ const erased=final.bills.find(b=>b.owner===null);assert.equal(erased.totalCents,24_000);assert.deepEqual(erased.lines,[]);
 },32));
 
 
@@ -220,11 +220,11 @@ test('payment audit failure rolls back status and revision; concurrent updates r
 
 test('adjusted event rental feeds preview and final bills, remains private before finalization and locks afterwards',()=>local(async f=>{
  const s=await setup(f),row=await f.sql('SELECT starts_at,ends_at,revision FROM event_management WHERE event_id=?',s.id).first();
- const update={action:'update',operationId:randomUUID(),id:s.id,revision:row.revision,title:'Fictional review LAN',description:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Review'}]}]},startsAt:row.starts_at,endsAt:row.ends_at,minimumParticipants:1,maxGuests:2,rentalCents:20000};
+ const update={action:'update',operationId:randomUUID(),id:s.id,revision:row.revision,title:'Fictional review LAN',description:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Review'}]}]},startsAt:row.starts_at,endsAt:row.ends_at,minimumParticipants:1,maxGuests:2,rentalCents:20_000};
  const change=await f.request('manage/events',s.admin,update,proof(s.admin));assert.equal(change.status,200,await change.clone().text());
  assert.deepEqual(await(await finance(f,s,s.member,undefined,false)).json(),{finalized:false});
- await s.end();const preview=await(await finance(f,s)).json();assert.equal(preview.rentalCents,20000);assert.equal(preview.dailyRateCents,5000);
- assert.equal((await finalize(f,s)).status,200);const bill=await(await finance(f,s,s.member,undefined,false)).json();assert.equal(bill.bill.totalCents,20000);
+ await s.end();const preview=await(await finance(f,s)).json();assert.equal(preview.rentalCents,20_000);assert.equal(preview.dailyRateCents,5000);
+ assert.equal((await finalize(f,s)).status,200);const bill=await(await finance(f,s,s.member,undefined,false)).json();assert.equal(bill.bill.totalCents,20_000);
  const denied=await f.request('manage/events',s.admin,{...update,operationId:randomUUID(),rentalCents:0},proof(s.admin));assert.equal(denied.status,409);
  await assert.rejects(f.sql('UPDATE event_management SET rental_cents=0 WHERE event_id=?',s.id).run(),/locked/);
  assert.equal((await(await finance(f,s)).json()).dailyRateCents,5000);
@@ -237,7 +237,7 @@ test('empty attendance can be finalized with no bills or email claims; locks and
  const before=await f.sql('SELECT count(*) AS n FROM event_registration_notifications').first('n');
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:true})).status,200);
  const final=await f.sql('SELECT participant_days,daily_rate_cents,rental_cents FROM event_finalizations WHERE event_id=?',s.id).first();
- assert.deepEqual(final,{participant_days:0,daily_rate_cents:0,rental_cents:30000});
+ assert.deepEqual(final,{participant_days:0,daily_rate_cents:0,rental_cents:30_000});
  assert.equal(await f.sql('SELECT count(*) AS n FROM event_bills').first('n'),0);
  assert.equal(await f.sql('SELECT count(*) AS n FROM event_payment_info_emails').first('n'),0);
  assert.equal(await f.sql('SELECT count(*) AS n FROM event_registration_notifications').first('n'),before);

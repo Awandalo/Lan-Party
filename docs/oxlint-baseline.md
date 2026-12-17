@@ -103,5 +103,10 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 - `typescript/no-unnecessary-type-assertion` uses existing narrowing and typed asset imports.
 - `typescript/require-array-sort-compare` specifies numeric order for status codes and lexical order for paths and role IDs.
 - `typescript/use-unknown-in-catch-callback-variable` narrows caught values and supplies a fallback for unexpected frontend rejections.
+- `no-promise-executor-return` uses block bodies for Promise executors that schedule timers, register listeners, or capture a resolver.
+- `quality/no-array-filter-map` combines filtering and mapping while preserving order and selection.
+- `react/no-unescaped-entities` escapes JSX apostrophes without changing the displayed text.
+- `unicorn/numeric-separators-style` groups digits in numeric literals while preserving their values.
+- `unicorn/prefer-string-replace-all` uses explicit replace-all calls for global substitutions.
 
 Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.

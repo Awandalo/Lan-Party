@@ -17,7 +17,7 @@ before(async () => {
     bundle: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })).outputFiles[0].text;
   migrations = [];
   for (const name of (await readdir(new URL('../../migrations/', import.meta.url))).filter(x => /^\d{4}_.*\.sql$/.test(x)).sort()) {
-    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replace(/--[^\n]*/g, '').trim();
+    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replaceAll(/--[^\n]*/g, '').trim();
     const sql = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
@@ -66,14 +66,14 @@ test('registration creates a private unverified account, unique nickname and ind
   const credential = await db.prepare('SELECT * FROM user_password_credentials').first();
   const [version, iterations, salt, verifier] = credential.password_hash.split('$');
   assert.equal(version, 'lp-pbkdf2-hmac-sha256-v2'); assert.equal(iterations, '20000');
-  const derived = pbkdf2Sync(original.password, Buffer.from(salt, 'hex'), 20000, 32, 'sha256');
+  const derived = pbkdf2Sync(original.password, Buffer.from(salt, 'hex'), 20_000, 32, 'sha256');
   assert.equal(createHmac('sha256', Buffer.from(pepper, 'hex')).update(derived).digest('hex'), verifier);
   assert.notEqual(derived.toString('hex'), verifier);
   assert.equal(JSON.stringify(credential).includes(original.password), false);
   assert.equal(JSON.stringify(credential).includes(pepper), false);
   assert.equal(await count(db, 'auth_sessions'), 0);
   const action = await db.prepare('SELECT * FROM auth_action_tokens').first();
-  assert.equal(action.purpose, 'email-verification'); assert.equal(action.expires_at - action.created_at, 86400);
+  assert.equal(action.purpose, 'email-verification'); assert.equal(action.expires_at - action.created_at, 86_400);
   assert.equal(action.consumed_at, null); // Transport absent in this legacy fixture: fails safely, remains unverified.
   assert.notEqual(action.revoked_at, null);
   assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);

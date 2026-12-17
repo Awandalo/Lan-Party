@@ -39,7 +39,7 @@ export async function reserveDevEmailAttempt(db: D1Database, now: number,
     || !Number.isSafeInteger(monthlyProviderLimit) || monthlyProviderLimit < 1 || monthlyProviderLimit > 3000) {
     throw new DevEmailPolicyError();
   }
-  const day = Math.floor(now / 86400) * 86400;
+  const day = Math.floor(now / 86_400) * 86_400;
   const date = new Date(now * 1000);
   const month = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000;
   if (!Number.isSafeInteger(month)) {throw new DevEmailPolicyError();}

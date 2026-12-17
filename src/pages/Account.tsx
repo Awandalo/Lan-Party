@@ -17,7 +17,7 @@ export default function Account() {
     try {
       const response = await fetch('/api/auth/resend-verification', { method: 'POST', credentials: 'same-origin', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1', 'X-CSRF-Token': session.csrfToken },
-        body: '{}', signal: AbortSignal.timeout(15000) });
+        body: '{}', signal: AbortSignal.timeout(15_000) });
       setFeedback(response.status === 202 ? 'If your account is eligible, a verification email was requested. Check your email messages; delivery may be unavailable.'
         : response.status === 429 ? 'Too many requests. Please wait up to one hour.' : 'Request unavailable. Reload and try again later.');
     } catch { setFeedback('Delivery could not be confirmed. No automatic retry was made.'); }

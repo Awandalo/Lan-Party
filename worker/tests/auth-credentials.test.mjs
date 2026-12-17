@@ -11,7 +11,7 @@ let simulator;
 let db;
 let originalSchema;
 const originalRecords = new Map();
-const timestamp = 1790000000;
+const timestamp = 1_790_000_000;
 const retainedUserId = randomUUID();
 
 async function insert(table, values) {
@@ -44,7 +44,7 @@ function password(user_id, overrides = {}) {
 async function applyMigration(name) {
   const sql = await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8');
   // Plain DDL only; these files contain no semicolons within SQL string literals.
-  const statements = sql.replace(/--[^\n]*/g, '').split(';').map((value) => value.trim()).filter(Boolean);
+  const statements = sql.replaceAll(/--[^\n]*/g, '').split(';').map((value) => value.trim()).filter(Boolean);
   await db.batch(statements.map((statement) => db.prepare(statement)));
 }
 
@@ -68,7 +68,7 @@ before(async () => {
   await insert('events', { id: eventId, location_id: locationId, slug: 'fictional-auth-lan', title: 'Example LAN',
     description: 'Fictional fixture', publication_status: 'published', created_at: timestamp, updated_at: timestamp });
   await insert('event_days', { id: randomUUID(), event_id: eventId, attendance_date: '2026-10-16',
-    starts_at: 1792173600, ends_at: 1792231200, created_at: timestamp, updated_at: timestamp });
+    starts_at: 1_792_173_600, ends_at: 1_792_231_200, created_at: timestamp, updated_at: timestamp });
   await insert('name_prefixes', { id: prefixId, label: 'Fictional prefix', created_at: timestamp, updated_at: timestamp });
   await insert('users', { id: retainedUserId, first_name: 'Existing', last_name: 'Fictional', name_prefix_id: prefixId,
     email: 'Existing@Example.test', email_normalized: 'existing@example.test', created_at: timestamp, updated_at: timestamp });

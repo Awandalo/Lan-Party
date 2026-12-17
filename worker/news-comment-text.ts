@@ -5,7 +5,7 @@ type Redaction = { note: string; digest: string; size: number };
 export type StoredCommentPart = { text: string } | Redaction;
 
 const encoder = new TextEncoder();
-const normalized = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
+const normalized = (value: string) => value.normalize('NFKC').toLowerCase().replaceAll(/\s+/gu, ' ').trim();
 const invalid = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u;
 const unpaired = /[\uD800-\uDFFF]/u;
 
@@ -13,7 +13,7 @@ function commentText(value: unknown, limit: number) {
   if (typeof value !== 'string' || value.length > limit || invalid.test(value) || unpaired.test(value)) {
     throw new NewsError(400, 'Check the comment text');
   }
-  return value.replace(/\r\n?/g, '\n');
+  return value.replaceAll(/\r\n?/g, '\n');
 }
 
 export function moderationReason(value: unknown) {
@@ -70,7 +70,7 @@ export async function editParts(parts: StoredCommentPart[], value: unknown, secr
     const joined = normalized(textParts.join(''));
     const separated = normalized(textParts.join(' '));
     for (const size of new Set(redactions.map(redaction => redaction.size))) {
-      const denied = new Set(redactions.filter(redaction => redaction.size === size).map(redaction => redaction.digest));
+      const denied = new Set(redactions.flatMap(redaction => redaction.size === size ? [redaction.digest] : []));
       const candidates = new Set<string>();
       for (const text of [joined, separated, ...textParts.map(normalized)]) {
         for (let i = 0; i + size <= text.length; i++) {candidates.add(text.slice(i, i + size));}

@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test';
 const require = createRequire(import.meta.url);
 const wranglerRequire = createRequire(require.resolve('wrangler/package.json'));
 const { Miniflare, convertV4MiniflareOptions } = wranglerRequire('miniflare');
-const timestamp = 1791763200;
+const timestamp = 1_791_763_200;
 const roleIds = { user: '193e06d9-4dfa-4ef9-80f2-9d457b6b7b5f', admin: '1ff3ba6a-1567-4b90-bd5f-74d4d35a7ca7' };
 const permissionIds = {
   "events.create": "42bbb9f0-a71a-4ca7-8418-0190d4d4535d",
@@ -33,7 +33,7 @@ let originalSchema;
 async function applyMigration(database, name) {
   const sql = await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8');
   // These files contain no semicolons inside string literals.
-  const statements = sql.replace(/--[^\n]*/g, '').split(';').map((value) => value.trim()).filter(Boolean);
+  const statements = sql.replaceAll(/--[^\n]*/g, '').split(';').map((value) => value.trim()).filter(Boolean);
   await database.batch(statements.map((statement) => database.prepare(statement)));
 }
 

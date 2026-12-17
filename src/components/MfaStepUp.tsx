@@ -21,7 +21,7 @@ export default function MfaStepUp({csrf,onVerified,onCancel,onBusy,confirmationL
     const form=event.currentTarget,code=String(new FormData(form).get('code')??'');form.reset();
     pending.current=true;setBusy(true);onBusy(true);setFeedback('');
     try{
-      const response=await fetch('/api/auth/mfa/step-up',{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000),
+      const response=await fetch('/api/auth/mfa/step-up',{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15_000),
         headers:{'X-LAN-Request':'1','X-CSRF-Token':csrf,'Content-Type':'application/json'},body:JSON.stringify({method,code,...(proof?{turnstileToken:proof}:{})})});
       const body=await response.json();
       if(response.ok){await onVerified();return;}

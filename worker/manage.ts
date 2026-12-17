@@ -94,7 +94,7 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
       if(url.search||request.headers.get('Content-Type')!=='application/json'){throw new EventError(400,'Invalid request');}
       const reader=request.body?.getReader();if(!reader){throw new EventError(400,'Invalid request');}
       let size=0,body='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
-      for(;;){const {value,done}=await reader.read();if(done){break;}size+=value.byteLength;if(size>65536){await reader.cancel();throw new EventError(413,'Request too large');}body+=decoder.decode(value,{stream:true});}
+      for(;;){const {value,done}=await reader.read();if(done){break;}size+=value.byteLength;if(size>65_536){await reader.cancel();throw new EventError(413,'Request too large');}body+=decoder.decode(value,{stream:true});}
       let raw:unknown;try{raw=JSON.parse(body+decoder.decode());}catch{throw new EventError(400,'Invalid request');}
       if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Invalid request');}
       const action=(raw as Record<string,unknown>).action,required=action==='update'?'events.update':action==='publish'||action==='unpublish'?'events.publish':action==='cancel'?'events.cancel':'events.create';
@@ -112,7 +112,7 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
       if(url.search||request.headers.get('Content-Type')!=='application/json'){throw new LocationError(400,'Invalid request');}
       const reader=request.body?.getReader();if(!reader){throw new LocationError(400,'Invalid request');}
       let size=0,body='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
-      for(;;){const {value,done}=await reader.read();if(done){break;}size+=value.byteLength;if(size>16384){await reader.cancel();throw new LocationError(413,'Request too large');}body+=decoder.decode(value,{stream:true});}
+      for(;;){const {value,done}=await reader.read();if(done){break;}size+=value.byteLength;if(size>16_384){await reader.cancel();throw new LocationError(413,'Request too large');}body+=decoder.decode(value,{stream:true});}
       let raw:unknown;try{raw=JSON.parse(body+decoder.decode());}catch{throw new LocationError(400,'Invalid request');}
       if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new LocationError(400,'Invalid request');}
       return reply(200,await writeLocation(env.DB,account.userId,digest,raw as Record<string,unknown>));
@@ -152,7 +152,7 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
       if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
       const reader=request.body?.getReader();if(!reader){throw new RoleInvalid();}
       let bytes=0,parts='';const decoder=new TextDecoder();
-      for(;;){const {value,done}=await reader.read();if(done){break;}bytes+=value.byteLength;if(bytes>16384){await reader.cancel();throw new RoleInvalid();}parts+=decoder.decode(value,{stream:true});}
+      for(;;){const {value,done}=await reader.read();if(done){break;}bytes+=value.byteLength;if(bytes>16_384){await reader.cancel();throw new RoleInvalid();}parts+=decoder.decode(value,{stream:true});}
       let body:Record<string,unknown>;try{body=JSON.parse(parts+decoder.decode());}catch{throw new RoleInvalid();}
       if(!body||typeof body!=='object'||Array.isArray(body)){throw new RoleInvalid();}
       if(membership) {if(body.accountId!==target||!['assign','remove'].includes(String(body.action))){throw new RoleInvalid();}}

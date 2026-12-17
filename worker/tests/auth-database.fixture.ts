@@ -7,7 +7,7 @@ import { digestToken } from '../auth/tokens';
 import type { AccountIdentity } from '../auth/contracts';
 
 interface Env { DB: D1Database }
-const now = 1791849600;
+const now = 1_791_849_600;
 const pepper = '07'.repeat(32); // Synthetic fixture, not deployment configuration.
 function check(value: unknown, message: string): asserts value { if (!value) {throw new Error(message);} }
 async function rejects(action: () => Promise<unknown>) {
@@ -36,7 +36,7 @@ const cases: Record<string, (db: D1Database) => Promise<void>> = {
     check(snapshot && await verifyPassword('fictional account password', snapshot.passwordHash, pepper), 'Private credential snapshot');
     const first = await issueSession(store, snapshot, now);
     const second = await issueSession(store, snapshot, now);
-    check(first.token !== second.token && first.expiresAt === now + 604800, 'Unique seven-day session tokens');
+    check(first.token !== second.token && first.expiresAt === now + 604_800, 'Unique seven-day session tokens');
     const resolved = await resolveSession(db, first.token, now);
     check(resolved?.userId === account.userId && resolved.emailVerifiedAt === null, 'Unverified active account may have a session');
     check(!('email' in resolved) && !('firstName' in resolved) && !('passwordHash' in resolved), 'Minimal identity projection');
@@ -60,7 +60,7 @@ const cases: Record<string, (db: D1Database) => Promise<void>> = {
     const { account } = await user(db), other = await user(db);
     const actions = new D1ActionTokenStore(db);
     const link = await actions.issue(account, 'email-verification', now);
-    check(link.expiresAt === now + 86400, 'Verification TTL');
+    check(link.expiresAt === now + 86_400, 'Verification TTL');
     const saved = await db.prepare('SELECT * FROM auth_action_tokens WHERE user_id=?').bind(account.userId).first();
     check(saved && !JSON.stringify(saved).includes(link.token), 'Action token digest only');
     check(!await actions.completeEmailVerification(link.token, other.account.userId, now + 1), 'Wrong user rejected');

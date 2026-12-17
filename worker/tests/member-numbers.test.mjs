@@ -6,7 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { before, test } from 'node:test';
 const require = createRequire(import.meta.url), wr = createRequire(require.resolve('wrangler/package.json'));
 const { Miniflare, convertV4MiniflareOptions } = wr('miniflare'), { build } = wr('esbuild');
-const now = 1792240000, pepper = '11'.repeat(32), token = 'ab'.repeat(32);
+const now = 1_792_240_000, pepper = '11'.repeat(32), token = 'ab'.repeat(32);
 let migrations, memberMigrationIndex, provision, digestToken, formatMemberNumber, isMemberNumber;
 async function moduleFrom(path) {
   const code = (await build({ entryPoints: [fileURLToPath(new URL(path, import.meta.url))], bundle: true,
@@ -19,7 +19,7 @@ before(async () => {
   ({ formatMemberNumber, isMemberNumber } = await moduleFrom('../../src/lib/member-number.ts'));
   migrations = [];
   for (const name of (await readdir(new URL('../../migrations/', import.meta.url))).filter(x => /^\d{4}_.*\.sql$/.test(x)).sort()) {
-    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replace(/--[^\n]*/g, '').trim();
+    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replaceAll(/--[^\n]*/g, '').trim();
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
@@ -57,7 +57,7 @@ async function admin(db) {
   await db.prepare('UPDATE users SET email_verified_at=? WHERE id=?').bind(now, id).run();
   await db.prepare(`INSERT INTO user_roles (user_id,role_id,assigned_at) SELECT ?,id,? FROM roles WHERE code='admin'`).bind(id, now).run();
   await db.prepare(`INSERT INTO auth_sessions (id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,0,?,?)`)
-    .bind(randomUUID(), id, await digestToken(token, 'session'), now, now + 604800).run();
+    .bind(randomUUID(), id, await digestToken(token, 'session'), now, now + 604_800).run();
   return id;
 }
 

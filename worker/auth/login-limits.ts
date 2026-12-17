@@ -87,7 +87,7 @@ export class LoginLimiter {
       }
       if(cooldown>0){throw new LoginLimited(cooldown);}
       if (Date.now() >= deadline) {throw new LoginBusy('Another check is pending');}
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise(resolve => { setTimeout(resolve, 50); });
     }
   }
 }

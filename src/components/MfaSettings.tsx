@@ -8,7 +8,7 @@ export default function MfaSettings(props:{csrf:string;open:boolean;disabled:boo
  const [snapshot,setStatus]=useState<(MfaStatus&{csrf:string})|null>(null),[failed,setFailed]=useState(false),[refreshing,setRefreshing]=useState(false);
  const status=snapshot?.csrf===props.csrf?snapshot:null;
  useEffect(()=>{const controller=new AbortController();setRefreshing(true);setFailed(false);
-  void readMfaStatus(AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])).then(body=>{if(!controller.signal.aborted){setStatus({...body,csrf:props.csrf});}}).catch(()=>{if(!controller.signal.aborted){setFailed(true);}}).finally(()=>{if(!controller.signal.aborted){setRefreshing(false);}});
+  void readMfaStatus(AbortSignal.any([controller.signal,AbortSignal.timeout(15_000)])).then(body=>{if(!controller.signal.aborted){setStatus({...body,csrf:props.csrf});}}).catch(()=>{if(!controller.signal.aborted){setFailed(true);}}).finally(()=>{if(!controller.signal.aborted){setRefreshing(false);}});
   return()=>controller.abort();
  },[props.csrf,revision]);
  if(status===null||failed){return <section className="mfa-enrollment security-mfa-section" aria-busy={!failed}><h2>Two-factor authentication</h2><div className="mfa-summary"><span>Authenticator app</span><span role="status" aria-label={failed?'MFA settings unavailable':'Checking MFA status…'}>{failed?'Unavailable':'Loading…'}</span></div>{failed&&<p>MFA settings are unavailable. Reload before trying again.</p>}</section>;}

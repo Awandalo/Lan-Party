@@ -24,7 +24,7 @@ window.setTimeout=((handler:TimerHandler,delay=0,...args:unknown[])=>{
  timers.set(id,{at:Date.now()+delay,run});return id;
 }) as typeof window.setTimeout;
 window.clearTimeout=(id?:number)=>{if(id!==undefined){timers.delete(id);}nativeClearTimeout(id);};
-function advance(){offset+=86400000;for(const [id,timer] of timers){if(timer.at<=Date.now()){timers.delete(id);nativeClearTimeout(id);timer.run();}}primary=false;mfa=false;}
+function advance(){offset+=86_400_000;for(const [id,timer] of timers){if(timer.at<=Date.now()){timers.delete(id);nativeClearTimeout(id);timer.run();}}primary=false;mfa=false;}
 const perfDelay=Number(fixtureParams.get('delay')??0);
 if(fixtureParams.has('stale-primary')){primary=false;}
 if(fixtureParams.has('pending-enrollment')){operation=true;}
@@ -46,7 +46,7 @@ new MutationObserver(measure).observe(document.getElementById('root')!,{childLis
 document.addEventListener('click',e=>{if((e.target as HTMLElement).textContent==='Regenerate recovery codes'){clickAt=performance.now();delete perfTimes.panel;delete perfTimes.authenticator;delete perfTimes.password;panelHeights.length=0;}},true);
 window.fetch=async(input,init)=>{
  const path=String(input),data=JSON.parse(String(init?.body??'{}'));
- perfCounts[path]=(perfCounts[path]??0)+1;measure();if(perfDelay){await new Promise(resolve=>nativeSetTimeout(resolve,perfDelay));}
+ perfCounts[path]=(perfCounts[path]??0)+1;measure();if(perfDelay){await new Promise(resolve=>{ nativeSetTimeout(resolve,perfDelay); });}
  if(path==='/api/auth/logout'){if(fixtureParams.has('logout-fails')){return Response.json({error:'Fictional sign-out failure'},{status:503});}expired=true;return Response.json({signedOut:true});}
  if(path==='/api/auth/session'&&expired){return Response.json({}, {status:401});}
  if(path==='/api/auth/session'){return Response.json({account:{userId:'fictional-user',nickname:'Fictional Tester',memberNumber:'11'},csrfToken:(sessionGeneration?'e':'c').repeat(64),emailVerified:true,...(fixtureParams.has('remaining')?{recoveryCodesRemaining:Number(fixtureParams.get('remaining'))}:{})});}

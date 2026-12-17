@@ -23,7 +23,7 @@ before(async () => {
     moduleFrom('../auth/verification-service.ts'), moduleFrom('../auth/action-state.ts')]);
   migrations = [];
   for (const name of (await readdir(new URL('../../migrations/', import.meta.url))).filter(x => /^\d{4}_.*\.sql$/.test(x)).sort()) {
-    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replace(/--[^\n]*/g, '').trim();
+    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replaceAll(/--[^\n]*/g, '').trim();
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
@@ -74,7 +74,7 @@ test('registration issues only a digest-bound 24h verification and explicit conf
   assert.equal(JSON.stringify(body).includes(input.token), false);
   const stored = await db.prepare('SELECT * FROM auth_action_tokens').first();
   assert.equal(stored.token_digest, digest(input.token));
-  assert.equal(stored.purpose, 'email-verification'); assert.equal(stored.expires_at - stored.created_at, 86400);
+  assert.equal(stored.purpose, 'email-verification'); assert.equal(stored.expires_at - stored.created_at, 86_400);
   assert.equal(message.expiresAt, stored.expires_at); assert.equal(stored.revoked_at, null); assert.equal(stored.consumed_at, null);
   assert.equal(JSON.stringify(stored).includes(input.token), false);
   assert.equal(await db.prepare('SELECT email_verified_at FROM users').first('email_verified_at'), null);
@@ -108,7 +108,7 @@ test('expired verification links fail at the HTTP boundary', () => local(async (
   await db.prepare('DELETE FROM auth_action_tokens WHERE id=?').bind(row.id).run();
   await db.prepare(`INSERT INTO auth_action_tokens(id,user_id,purpose,token_digest,auth_version,email_normalized,created_at,expires_at)
     VALUES (?,?,'email-verification',?,?,?,?,?)`).bind(row.id, row.user_id, row.token_digest, row.auth_version,
-      row.email_normalized, now - 86401, now - 1).run();
+      row.email_normalized, now - 86_401, now - 1).run();
   assert.equal((await request('verify-email', input)).status, 400);
   assert.equal(await db.prepare('SELECT email_verified_at FROM users').first('email_verified_at'), null);
 }));
@@ -247,7 +247,7 @@ test('delivery failure revokes its attempt and explicit resend recovers; failed 
 }));
 
 test('Resend adapter uses only the documented API through a fake transport and sanitizes failures without retry', async () => {
-  const mail = { to: 'fictional@example.test', url: 'https://dev.lan-party.club/verify-email#fictional-proof', expiresAt: 2000000000, idempotencyKey: 'fictional-unique-id' };
+  const mail = { to: 'fictional@example.test', url: 'https://dev.lan-party.club/verify-email#fictional-proof', expiresAt: 2_000_000_000, idempotencyKey: 'fictional-unique-id' };
   let calls = 0;
   const adapter = new providers.ResendEmailTransport('fictional-api-key', 'sender@example.test', async (url, init) => {
     calls++; assert.equal(url, 'https://api.resend.com/emails'); assert.equal(init.method, 'POST');
@@ -267,13 +267,13 @@ test('Resend adapter uses only the documented API through a fake transport and s
 
 test('local email transport bounds storage, expires mail and rejects real recipients', async () => {
   const transport = new providers.LocalEmailTransport(), now = Math.floor(Date.now() / 1000);
-  const mail = { to: 'fictional@example.test', url: `${origin}/verify-email#fictional-proof`, expiresAt: now + 86400, idempotencyKey: 'fixture' };
+  const mail = { to: 'fictional@example.test', url: `${origin}/verify-email#fictional-proof`, expiresAt: now + 86_400, idempotencyKey: 'fixture' };
   await assert.rejects(transport.send({ ...mail, to: 'fictional@example.invalid' }));
   for (let i = 0; i < 50; i++) {await transport.send({ ...mail, idempotencyKey: `fixture-${i}` });}
   await assert.rejects(transport.send({ ...mail, idempotencyKey: 'overflow' }));
   assert.ok(transport.take(mail.to, now));
   await transport.send({ ...mail, idempotencyKey: 'recovered-capacity' });
-  assert.equal(transport.take(mail.to, now + 86400), null);
+  assert.equal(transport.take(mail.to, now + 86_400), null);
 });
 
 test('verification bootstrap removes the URL proof before rendering, rejects malformed fragments and clears memory', async () => {

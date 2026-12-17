@@ -16,7 +16,7 @@ before(async () => {
     compatibilityDate: '2026-10-11', cf: false, d1Databases: { DB: randomUUID() } }));
   const db = await simulator.getD1Database('DB');
   for (const name of (await readdir(new URL('../../migrations/', import.meta.url))).filter(name => /^000[1-8]_.*\.sql$/.test(name)).sort()) {
-    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replace(/--[^\n]*/g, '').trim();
+    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replaceAll(/--[^\n]*/g, '').trim();
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;

@@ -39,7 +39,7 @@ export async function eventReview(request:Request,env:AuthenticationEnvironment)
   if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
   const reader=request.body?.getReader();if(!reader){throw new EventError(400,'Invalid request');}
   let size=0,body='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
-  for(;;){const part=await reader.read();if(part.done){break;}size+=part.value.byteLength;if(size>32768){await reader.cancel();throw new EventError(413,'Request too large');}body+=decoder.decode(part.value,{stream:true});}
+  for(;;){const part=await reader.read();if(part.done){break;}size+=part.value.byteLength;if(size>32_768){await reader.cancel();throw new EventError(413,'Request too large');}body+=decoder.decode(part.value,{stream:true});}
   let raw:unknown;try{raw=JSON.parse(body+decoder.decode());}catch{throw new EventError(400,'Invalid request');}
   if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Invalid request');}
   const command=raw as Record<string,unknown>;

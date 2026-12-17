@@ -29,7 +29,7 @@ export default function MfaChallenge(){
   async function run(action:'complete'|'cancel',code?:string){
     if(pending.current||!challenge){return;}pending.current=true;setBusy(true);setFeedback('');
     try{
-      const r=await fetch('/api/auth/mfa/'+action,{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000),
+      const r=await fetch('/api/auth/mfa/'+action,{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15_000),
         headers:{'X-LAN-Request':'1','Content-Type':'application/json','X-CSRF-Token':challenge.csrfToken},
         body:JSON.stringify(action==='cancel'?{}:{method,code,...(proof?{turnstileToken:proof}:{})})});
       const body=await r.json();if(!mounted.current){return;}

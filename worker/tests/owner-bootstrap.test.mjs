@@ -37,7 +37,7 @@ before(async () => {
   prodScript = (await build({ stdin: { contents: script }, define: { __LAN_MFA_TARGET__: JSON.stringify('lan-party:9fbe3402-c26b-45fd-be67-71775e5e6a3e') }, bundle: true, write: false, format: 'esm', platform: 'browser' })).outputFiles[0].text;
   migrations = [];
   for (const name of (await readdir(new URL('../../migrations/', import.meta.url))).filter(x => /^\d{4}_.*\.sql$/.test(x)).sort()) {
-    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replace(/--[^\n]*/g, '').trim();
+    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replaceAll(/--[^\n]*/g, '').trim();
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;

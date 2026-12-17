@@ -11,7 +11,7 @@ export const newsPermissions=['news.create','news.update','news.publish','news.a
 const permission={create:'news.create',update:'news.update',publish:'news.publish',unpublish:'news.archive',delete:null,'close-poll':'news.publish','reopen-poll':'news.publish'} as const;
 export type NewsAction=keyof typeof permission;
 export async function newsReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='news_activity'").first();}
-export function newsText(node:EventNode):string{return [node.text??'',...(node.content??[]).map(newsText)].join(' ').replace(/\s+/g,' ').trim();}
+export function newsText(node:EventNode):string{return [node.text??'',...(node.content??[]).map(newsText)].join(' ').replaceAll(/\s+/g,' ').trim();}
 const columns=`a.id,a.slug,a.title,a.excerpt,a.publication_status AS status,a.created_at AS createdAt,a.updated_at AS updatedAt,a.published_at AS publishedAt,(SELECT nickname FROM user_nicknames WHERE user_id=a.updated_by_user_id) AS editorName`;
 const revision=`coalesce((SELECT max(sequence) FROM news_activity WHERE article_id=a.id),0)`;
 async function languageReady(db:D1Database){
@@ -85,7 +85,7 @@ export async function writeNews(db:D1Database,userId:string,digest:string,raw:Re
  const statements:D1PreparedStatement[]=[];
  const current=`coalesce((SELECT max(sequence) FROM news_activity WHERE article_id=news_articles.id),0)=?`;
  if(action==='create'){
-  const stem=title.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60).replace(/-$/,'')||'news';
+  const stem=title.normalize('NFKD').replaceAll(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll(/[^a-z0-9]+/g,'-').replaceAll(/^-|-$/g,'').slice(0,60).replace(/-$/,'')||'news';
   statements.push(db.prepare(`INSERT INTO news_articles(id,title,slug,content,excerpt,author_user_id,updated_by_user_id,created_at,updated_at${storesLanguage?',language':''}${changesComments?',comments_open':''}) SELECT ?,?,?,?,?,?,?,unixepoch(),unixepoch()${storesLanguage?',?':''}${changesComments?',?':''} WHERE ${guard}`).bind(id,title,stem+'-'+id,content,excerpt,userId,userId,...storesLanguage?[language]:[],...changesComments?[Number(raw.commentsOpen)]:[],userId,digest));
  }else{
   const where=`WHERE id=? AND ${current} AND ${guard}`;

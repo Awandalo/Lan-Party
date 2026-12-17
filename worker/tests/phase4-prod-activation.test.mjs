@@ -20,7 +20,7 @@ before(async()=>{
  scripts=await Promise.all([{}, {__LAN_MFA_TARGET__:JSON.stringify(target)}].map(async define=>(await build({stdin:{resolveDir:fileURLToPath(new URL('../../',import.meta.url)),contents},define,bundle:true,write:false,format:'esm',platform:'browser'})).outputFiles[0].text));
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
-  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();const parts=[];
+  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replaceAll(/--[^\n]*/g,'').trim();const parts=[];
   while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete migration');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });

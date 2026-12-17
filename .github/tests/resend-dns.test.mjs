@@ -115,7 +115,7 @@ test('race-time conflicts discovered immediately before creation stop without ov
 });
 
 test('403 stops immediately without leaking response payloads, headers or token', async () => {
-  const f = fixture([], () => Response.json({ success: false, errors: [{ code: 10000, message: token }] }, { status: 403 }));
+  const f = fixture([], () => Response.json({ success: false, errors: [{ code: 10_000, message: token }] }, { status: 403 }));
   await assert.rejects(f.run(), error => error.message.includes('HTTP 403') && !error.message.includes(token));
   assert.equal(f.calls.length, 1); assert.deepEqual(f.logs, []);
 });

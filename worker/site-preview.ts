@@ -1,6 +1,6 @@
 import { EVENT_ARTWORK, EVENT_ARTWORK_ALT } from '../src/lib/event-artwork';
 
-export const escapePreview = (value: string) => value.replace(/[&<>"']/g, char => ({
+export const escapePreview = (value: string) => value.replaceAll(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]!);
 

@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test';
 const require = createRequire(import.meta.url);
 const wranglerRequire = createRequire(require.resolve('wrangler/package.json'));
 const { Miniflare, convertV4MiniflareOptions } = wranglerRequire('miniflare');
-const now = 1791849600;
+const now = 1_791_849_600;
 const migrations = ['0001_create_event_structure.sql', '0002_create_accounts.sql', '0003_create_auth_credentials.sql',
   '0004_create_authorization.sql', '0005_create_registrations.sql', '0006_seed_reference_data.sql', '0007_create_news_articles.sql'];
 const next = '0008_create_authentication_state.sql';
@@ -21,7 +21,7 @@ let legacyUser;
 // Migration 0008 includes triggers: semicolons inside BEGIN/END are not separators.
 function statements(sql) {
   const result = [];
-  let rest = sql.replace(/--[^\n]*/g, '').trim();
+  let rest = sql.replaceAll(/--[^\n]*/g, '').trim();
   while (rest) {
     const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
     if (end <= 0 || (rest.startsWith('CREATE TRIGGER') && end === 4)) {throw new Error('Incomplete migration statement');}
@@ -132,7 +132,7 @@ test('nickname key is generated and D1 rejects case duplicates and malformed/res
 test('nickname participant tracking is retained during correction and timestamps stay constrained', async () => {
   const id = await user();
   await insert(db, 'user_nicknames', { user_id: id, nickname: 'Original Name', created_at: now, updated_at: now });
-  const change = now + 14 * 86400;
+  const change = now + 14 * 86_400;
   await db.prepare('UPDATE user_nicknames SET nickname=?,nickname_changed_at=?,updated_at=? WHERE user_id=?')
     .bind('Changed Name', change, change, id).run();
   await db.prepare('UPDATE user_nicknames SET nickname=?,updated_at=? WHERE user_id=?').bind('Corrected Name', change + 10, id).run();
@@ -161,9 +161,9 @@ test('sessions and action tokens enforce STRICT constraints, digests, TTL, FKs a
     { email_normalized: 'wrong@example.test' }, { consumed_at: now }, { created_at: -1 }]) {
     await assert.rejects(() => insert(db, 'auth_action_tokens', token(id, overrides)));
   }
-  await insert(db, 'auth_action_tokens', token(id, { purpose: 'email-verification', expires_at: now + 86400,
+  await insert(db, 'auth_action_tokens', token(id, { purpose: 'email-verification', expires_at: now + 86_400,
     email_normalized: `${id}@example.test` }));
-  await assert.rejects(() => insert(db, 'auth_action_tokens', token(id, { purpose: 'email-verification', expires_at: now + 86400,
+  await assert.rejects(() => insert(db, 'auth_action_tokens', token(id, { purpose: 'email-verification', expires_at: now + 86_400,
     email_normalized: 'other@example.test' })));
   await assert.rejects(() => db.prepare('UPDATE auth_action_tokens SET consumed_at=? WHERE id=?').bind(reset.expires_at, reset.id).run());
   await assert.rejects(() => db.prepare('DELETE FROM users WHERE id=?').bind(id).run());
@@ -232,7 +232,7 @@ test('single-use reset atomically consumes token, changes password and invalidat
 
 test('verification consumption is single-use, purpose-bound and atomic with account verification', async () => {
   const id = await user();
-  const verification = token(id, { purpose: 'email-verification', expires_at: now + 86400, email_normalized: `${id}@example.test` });
+  const verification = token(id, { purpose: 'email-verification', expires_at: now + 86_400, email_normalized: `${id}@example.test` });
   await insert(db, 'auth_action_tokens', verification);
   async function verify(at, purpose = 'email-verification') {
     return db.batch([
@@ -297,7 +297,7 @@ test('email and status changes invalidate state and clear outdated email verific
   const id = await user();
   await db.prepare('UPDATE users SET email_verified_at=? WHERE id=?').bind(now, id).run();
   await insert(db, 'auth_sessions', session(id));
-  const verification = token(id, { purpose: 'email-verification', expires_at: now + 86400, email_normalized: `${id}@example.test` });
+  const verification = token(id, { purpose: 'email-verification', expires_at: now + 86_400, email_normalized: `${id}@example.test` });
   await insert(db, 'auth_action_tokens', verification);
   await db.prepare('UPDATE users SET email=?,email_normalized=?,updated_at=? WHERE id=?')
     .bind('new@example.test', 'new@example.test', now + 10, id).run();

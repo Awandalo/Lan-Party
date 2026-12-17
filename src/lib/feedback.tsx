@@ -29,7 +29,7 @@ export function FeedbackProvider({children}:{children:ReactNode}){
   if(!proof||!FEEDBACK_UI_AVAILABLE){throw new FeedbackFailure('Please log in.');}
   if(body&&!path.endsWith('/read')){reads.invalidate();}
   let response:Response;
-  try{response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof,...(body?{'Content-Type':'application/json','X-CSRF-Token':proof}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(15000)])});}
+  try{response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof,...(body?{'Content-Type':'application/json','X-CSRF-Token':proof}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(15_000)])});}
   catch{throw new FeedbackFailure(body?'The outcome could not be confirmed. Retry the same operation or check the saved state before changing it.':'Feedback could not be loaded.',!!body);}
   const data=await response.json().catch(()=>null);
   if(!response.ok){const message=typeof data?.error==='string'?data.error:'Feedback is unavailable. Reload to check the current state.';if([401,403,409].includes(response.status)){reads.fail(path,message);void auth.refresh();}throw new FeedbackFailure(message);}

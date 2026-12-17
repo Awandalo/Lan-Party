@@ -72,7 +72,7 @@ const cases: Record<string, () => Promise<void>> = {
       `${prefix}$20000\n$${salt}$${hash}`,
       `${prefix}$20000$short$${hash}`, `${prefix}$20000$${'GG'.repeat(16)}$${hash}`,
       `${prefix}$20000$${salt}$${hash}$extra`, `${prefix.replace('v2', 'v3')}$20000$${salt}$${hash}`,
-      `lp-pbkdf2-sha256-v1$20000$${salt}$${hash}`, 'x'.repeat(10000)]) {
+      `lp-pbkdf2-sha256-v1$20000$${salt}$${hash}`, 'x'.repeat(10_000)]) {
       check(!await verifyPassword('fictional password', record), 'Malformed hash fails closed');
     }
   },
@@ -109,9 +109,9 @@ const cases: Record<string, () => Promise<void>> = {
   },
   async expiry() {
     const now = 100;
-    check(actionTokenExpiresAt('email-verification', now) === now + 86400, '24-hour verification');
+    check(actionTokenExpiresAt('email-verification', now) === now + 86_400, '24-hour verification');
     check(actionTokenExpiresAt('password-reset', now) === now + 1800, '30-minute reset');
-    check(AUTH_POLICY.nicknameCooldownSeconds === 14 * 86400, '14-day cooldown');
+    check(AUTH_POLICY.nicknameCooldownSeconds === 14 * 86_400, '14-day cooldown');
     const token = { createdAt: now, expiresAt: now + 1800, consumedAt: null };
     check(isTokenUsable(token, now), 'Valid on creation');
     check(isTokenUsable(token, now + 1799), 'Valid before expiry');
@@ -147,7 +147,7 @@ const cases: Record<string, () => Promise<void>> = {
       'https://user:pass@example.test', 'https://example.test?query', 'https://example.test#fragment']) {
       throws(() => validateAuthConfiguration({ ...config, publicOrigin }));
     }
-    for (const sessionLifetimeSeconds of [0, 59, Number.NaN, 3600.5, 31 * 86400]) {
+    for (const sessionLifetimeSeconds of [0, 59, Number.NaN, 3600.5, 31 * 86_400]) {
       throws(() => validateAuthConfiguration({ ...config, sessionLifetimeSeconds }));
     }
   },

@@ -7,7 +7,7 @@ export interface EventCatalogue {achievementsAvailable?:boolean;events:ManagedEv
 export interface EventLog {sequence:string;occurredAt:number;operation:string;title:string;actorName:string|null;fields:string}
 export async function loadEventRead(href:string,proof:string,signal:AbortSignal){
  try{
-  const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+  const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
   if(!response.ok){return {data:null,message:response.status===503?'Events is unavailable. Its database migration may still be awaiting activation.':response.status===403||response.status===401?'Event access is restricted.':'Events could not be loaded. Reload to check again.'};}
   const data=await response.json();
   if(href.startsWith('/api/manage/event-activity')){
@@ -29,7 +29,7 @@ export function useEventMutation(){
  async function save(body:object,registrationEventId?:string){
   if(pending||!auth.session){return false;}setPending(true);setOwner(context);setMessage('');
   try{
-   const response=await fetch(registrationEventId?'/api/event-participants/'+encodeURIComponent(registrationEventId):'/api/manage/events',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':auth.session.csrfToken,'X-CSRF-Token':auth.session.csrfToken},body:JSON.stringify({...body,operationId:crypto.randomUUID()}),signal:AbortSignal.timeout(15000)});
+   const response=await fetch(registrationEventId?'/api/event-participants/'+encodeURIComponent(registrationEventId):'/api/manage/events',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':auth.session.csrfToken,'X-CSRF-Token':auth.session.csrfToken},body:JSON.stringify({...body,operationId:crypto.randomUUID()}),signal:AbortSignal.timeout(15_000)});
    if(response.ok){return true;}
    setMessage([400,409].includes(response.status)?String((await response.json()).error):'The change could not be confirmed. Reload and check Events Logs before trying again.');return false;
   }catch{setMessage('Outcome unknown. Reload and check Events Logs before trying again.');return false;}finally{setPending(false);}

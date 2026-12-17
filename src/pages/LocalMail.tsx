@@ -13,7 +13,7 @@ export default function LocalMail() {
     try {
       const response = await fetch('/api/auth/local-mail', { method: 'POST', credentials: 'omit', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1', Authorization: `Bearer ${String(data.get('secret') ?? '')}` },
-        body: JSON.stringify({ email: String(data.get('email') ?? ''), purpose: String(data.get('purpose') ?? '') }), signal: AbortSignal.timeout(15000) });
+        body: JSON.stringify({ email: String(data.get('email') ?? ''), purpose: String(data.get('purpose') ?? '') }), signal: AbortSignal.timeout(15_000) });
       if (!response.ok) {throw new Error('Mailbox unavailable');}
       const value = await response.json();
       if (!value.mail) {setFeedback('No usable message. Request a new email if the local Worker restarted or a link was replaced.');}

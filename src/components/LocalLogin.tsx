@@ -27,7 +27,7 @@ export default function LocalLogin() {
     try {
       const response = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1' }, body: JSON.stringify(input),
-        signal: AbortSignal.timeout(15000) });
+        signal: AbortSignal.timeout(15_000) });
       if (response.ok) {
         const result=await response.json();
         if(result.next==='/mfa'){navigate('/mfa',{replace:true});}

@@ -32,8 +32,6 @@ export default defineConfig({
       'typescript/no-unsafe-return',
       'typescript/no-unsafe-type-assertion',
       'unicorn/catch-error-name',
-      'unicorn/numeric-separators-style',
-      'unicorn/prefer-string-replace-all',
     ]),
     defer([
       'src/components/EventRegistration.tsx',
@@ -51,11 +49,7 @@ export default defineConfig({
       'no-control-regex',
     ]),
     defer(['src/components/EventEditor.tsx'], ['preserve-caught-error']),
-    defer(['src/lib/registration-allocation.ts'], ['quality/no-array-filter-map']),
     defer(['src/components/FeedbackDisplay.tsx'], ['react/error-boundaries']),
-    defer(['src/components/EventEditor.tsx', 'src/pages/Events.tsx', 'src/pages/Registration.tsx', 'src/pages/ResetPassword.tsx'], [
-      'react/no-unescaped-entities',
-    ]),
     defer(['src/App.tsx', 'src/lib/feedback.tsx'], [
       'react/preserve-manual-memoization',
     ]),
@@ -76,15 +70,11 @@ export default defineConfig({
       'typescript/no-unsafe-member-access',
       'typescript/no-unsafe-type-assertion',
       'unicorn/catch-error-name',
-      'unicorn/numeric-separators-style',
-      'unicorn/prefer-string-replace-all',
     ], ['worker/tests/**']),
     defer(['worker/auth/password-notification.ts', 'worker/auth/recovery.ts'], [
       'no-console',
     ]),
-    defer(['worker/auth/login-limits.ts'], ['no-promise-executor-return']),
     defer(['worker/auth/email.ts'], ['preserve-caught-error']),
-    defer(['worker/news-comment-text.ts'], ['quality/no-array-filter-map']),
     defer(['worker/auth/lifecycle-http.ts', 'worker/event-registration-data.ts', 'worker/role-administration.ts'], [
       'quality/no-chained-type-assertions',
     ]),
@@ -108,7 +98,6 @@ export default defineConfig({
       '@nkzw/no-instanceof',
     ]),
     defer(['worker/tests/**'], [
-      'no-promise-executor-return',
       'quality/no-conditional-empty-object-spread',
       'typescript/array-type',
       'typescript/no-floating-promises',
@@ -117,13 +106,8 @@ export default defineConfig({
       'typescript/no-unsafe-assignment',
       'typescript/no-unsafe-member-access',
       'unicorn/consistent-function-scoping',
-      'unicorn/numeric-separators-style',
-      'unicorn/prefer-string-replace-all',
     ]),
     defer(['worker/tests/login-limits.test.mjs'], ['no-console']),
-    defer(['worker/tests/fixtures/locations-ui.tsx', 'worker/tests/fixtures/roles-ui.tsx', 'worker/tests/mfa-recovery.test.mjs'], [
-      'quality/no-array-filter-map',
-    ]),
     defer(['worker/tests/account-rules.fixture.ts', 'worker/tests/auth-database.fixture.ts', 'worker/tests/auth-foundation.fixture.ts'], [
       'quality/no-unknown-returns',
     ]),
@@ -148,7 +132,6 @@ export default defineConfig({
       'no-console',
     ]),
     defer(['scripts/ci-plan.mjs'], ['no-control-regex']),
-    defer(['scripts/finish-wizard-browser.test.mjs'], ['no-promise-executor-return']),
     defer(['.github/scripts/resend-dns.mjs', 'scripts/github-issue-monitor.mjs'], [
       'quality/no-conditional-empty-object-spread',
     ]),
@@ -157,12 +140,6 @@ export default defineConfig({
     ]),
     defer(['.github/scripts/resend-dns.mjs', 'scripts/github-issue-monitor.mjs', 'scripts/github-issue-monitor.test.mjs'], [
       'unicorn/consistent-function-scoping',
-    ]),
-    defer(['.github/scripts/resend-dns.mjs', '.github/tests/resend-dns.test.mjs', 'scripts/finish-wizard-browser.test.mjs'], [
-      'unicorn/numeric-separators-style',
-    ]),
-    defer(['.github/scripts/resend-dns.mjs', 'scripts/ci-plan.test.mjs'], [
-      'unicorn/prefer-string-replace-all',
     ]),
   ],
 });

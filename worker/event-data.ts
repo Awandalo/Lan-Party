@@ -36,7 +36,7 @@ export async function readEvents(db:D1Database,url:URL,logs=false,includeNames=f
  if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1)){throw new EventError(400,'Invalid query');}
  const search=url.searchParams.get('search')??'';if(search.length>80||/[\u0000-\u001f\u007f]/.test(search)){throw new EventError(400,'Invalid search');}
  if(logs){
-  const before=url.searchParams.get('before')??'9223372036854775807';if(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9223372036854775807n){throw new EventError(400,'Invalid cursor');}
+  const before=url.searchParams.get('before')??'9223372036854775807';if(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n){throw new EventError(400,'Invalid cursor');}
   const rows=(await db.prepare(`SELECT CAST(a.sequence AS TEXT) AS sequence,a.occurred_at AS occurredAt,a.operation,a.fields,coalesce(e.title,a.event_title) AS title,${includeNames?'n.nickname':'NULL'} AS actorName FROM event_activity a LEFT JOIN events e ON e.id=a.event_id LEFT JOIN user_nicknames n ON n.user_id=a.actor_id WHERE a.sequence<CAST(? AS INTEGER) AND instr(lower(coalesce(e.title,a.event_title)),lower(?))>0 ORDER BY a.sequence DESC LIMIT 21`).bind(before,search).all()).results;
   return {entries:rows.slice(0,20),nextBefore:rows.length>20?String(rows[19].sequence):null};
  }
@@ -55,7 +55,7 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
  const update=raw.action==='update',duplicate=raw.action==='duplicate';
  const keys=new Set(['action','operationId','title','description','startsAt','endsAt','minimumParticipants','maxGuests','rentalCents','achievementsEnabled',...(update?['id','revision']:duplicate?['sourceId','sourceRevision']:['locationId','locationRevision'])]);
  if(Object.keys(raw).some(k=>!keys.has(k))||!UUID.test(String(raw.operationId))||!['create','update','duplicate'].includes(String(raw.action))){throw new EventError(400,'Invalid event request');}
- const id=update?String(raw.id):crypto.randomUUID(),title=text(raw.title,160,true),description=descriptionValue(raw.description),starts=integer(raw.startsAt,0,253402300799),ends=integer(raw.endsAt,1,253402300799),maxGuests=integer(raw.maxGuests,1,20),minimumParticipants=integer(raw.minimumParticipants,1,100000);
+ const id=update?String(raw.id):crypto.randomUUID(),title=text(raw.title,160,true),description=descriptionValue(raw.description),starts=integer(raw.startsAt,0,253_402_300_799),ends=integer(raw.endsAt,1,253_402_300_799),maxGuests=integer(raw.maxGuests,1,20),minimumParticipants=integer(raw.minimumParticipants,1,100_000);
  if(!UUID.test(id)){throw new EventError(400,'Invalid event settings');}
  let dates:string[];try{dates=eventDates(starts,ends);}catch(error){throw new EventError(400,(error as Error).message);}
  const revision=update?integer(raw.revision,0,Number.MAX_SAFE_INTEGER):0;
@@ -78,14 +78,14 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
   const template=await db.prepare(`SELECT ${locationColumns} FROM locations WHERE id=? AND is_active=1 AND revision=?`).bind(locationId,sourceRevision).first<Record<string,unknown>>();
   if(!template){throw new EventError(409,'The location changed or was archived. Reload before creating.');}
   snapshot=venue(Object.fromEntries(['name','addressLine','postalCode','city','countryCode','instructions','directionsUrl'].map(k=>[k,template[k]??''])));
-  capacity=integer(template.capacity,1,100000);rental=integer(template.rentalCents,0,100000000);
+  capacity=integer(template.capacity,1,100_000);rental=integer(template.rentalCents,0,100_000_000);
  }
  const achievementsAvailable=await achievementsReady(db);
  if(raw.achievementsEnabled!==undefined&&(typeof raw.achievementsEnabled!=='boolean'||!achievementsAvailable)){throw new EventError(!achievementsAvailable?503:400,'Achievement settings are unavailable or invalid');}
  const previousQualification=update&&achievementsAvailable?await db.prepare('SELECT achievements_enabled AS enabled FROM event_management WHERE event_id=?').bind(id).first<{enabled:number}>():null;
  const achievementsEnabled=raw.achievementsEnabled===undefined?(update?previousQualification?.enabled===1:true):raw.achievementsEnabled;
  const qualificationChanged=update&&achievementsAvailable&&(previousQualification?.enabled===1)!==achievementsEnabled;
- const requestedRental=raw.rentalCents===undefined?rental:integer(raw.rentalCents,0,100000000);
+ const requestedRental=raw.rentalCents===undefined?rental:integer(raw.rentalCents,0,100_000_000);
  const rentalChanged=requestedRental!==rental;
  if(rentalChanged&&!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='event_rental_finalized_locked'").first()){throw new EventError(503,'Event pricing is awaiting its database migration');}
  rental=requestedRental;
@@ -127,7 +127,7 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
 }
 
 function descriptionValue(raw:unknown){try{return JSON.stringify(validateEventDocument(raw));}catch(error){throw new EventError(400,(error as Error).message);}}
-function dayRows(dates:string[]){return dates.map(date=>{const next=new Date(Date.parse(date+'T00:00:00Z')+86400000).toISOString().slice(0,10);return{id:crypto.randomUUID(),date,start:eventInstant(date+'T00:00'),end:eventInstant(next+'T00:00')};});}
+function dayRows(dates:string[]){return dates.map(date=>{const next=new Date(Date.parse(date+'T00:00:00Z')+86_400_000).toISOString().slice(0,10);return{id:crypto.randomUUID(),date,start:eventInstant(date+'T00:00'),end:eventInstant(next+'T00:00')};});}
 function dayInsert(db:D1Database,id:string,payload:string){return db.prepare(`INSERT INTO event_days(id,event_id,attendance_date,starts_at,ends_at,sort_order,created_at,updated_at) SELECT json_extract(value,'$.id'),?,json_extract(value,'$.date'),json_extract(value,'$.start'),json_extract(value,'$.end'),CAST(key AS INTEGER),unixepoch(),unixepoch() FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM event_days WHERE event_id=? AND attendance_date=json_extract(j.value,'$.date'))`).bind(id,payload,id);}
 async function deleteEvent(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
  if(Object.keys(raw).some(k=>!['action','id','revision','operationId','confirmation'].includes(k))||!UUID.test(String(raw.id))||!UUID.test(String(raw.operationId))){throw new EventError(400,'Invalid deletion request');}
@@ -154,7 +154,7 @@ async function lifecycleEvent(db:D1Database,userId:string,digest:string,raw:Reco
   if(row.listed===1){throw new EventError(409,'Event is already published');}
   // Description is optional; supplied content still uses the same safe document contract.
   validateEventDocument(JSON.parse(String(row.description)));
-  text(row.title,160,true);venue(JSON.parse(String(row.venue)));integer(row.capacity,1,100000);
+  text(row.title,160,true);venue(JSON.parse(String(row.venue)));integer(row.capacity,1,100_000);
   const dates=eventDates(Number(row.startsAt),Number(row.endsAt));
   const saved=(await db.prepare("SELECT attendance_date AS date FROM event_days WHERE event_id=? AND status='scheduled' ORDER BY attendance_date").bind(id).all<{date:string}>()).results;
   if(JSON.stringify(dates)!==JSON.stringify(saved.map(d=>d.date))){throw new EventError(409,'Review attendance days before publishing');}

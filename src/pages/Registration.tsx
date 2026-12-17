@@ -24,7 +24,7 @@ export default function Registration() {
         method: 'POST', credentials: 'same-origin', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1',
           ...(ownerSetup ? { 'X-LAN-Owner-Bootstrap': String(data.get('ownerSetupCode') ?? '') } : {}) },
-        body: JSON.stringify(input), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify(input), signal: AbortSignal.timeout(15_000),
       });
       if (response.status === 202) {
         setSuccessful(true);
@@ -79,7 +79,7 @@ export default function Registration() {
             <p id="password-rules" className="registration-hint">12–128 characters. Passphrases and Unicode are supported. Your password is never trimmed.</p>
             {ownerSetup && <><label htmlFor="owner-setup-code">Private owner setup code</label>
               <PasswordInput id="owner-setup-code" name="ownerSetupCode" required autoComplete="off" />
-              <p>This one-time setup also requires verification of the configured owner's email.</p></>}
+              <p>This one-time setup also requires verification of the configured owner&apos;s email.</p></>}
             <button className="button" type="submit">{busy ? 'Creating account…' : 'Create account'}</button>
           </fieldset>
         </form></>}

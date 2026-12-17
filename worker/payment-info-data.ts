@@ -78,7 +78,7 @@ export async function paymentInfoAction(request:Request,env:AuthenticationEnviro
    if(!live){state='failed';}else{
     const current=await plan(env.DB,id,userId),recipient=current.recipients.find(p=>p.key===r.key);
     if(!recipient||current.previewToken!==value.previewToken){state='failed';}else{
-     const receipt=await emailTransport(request,env).send({to:r.email,url:authOrigin(request,env).origin+'/events/'+id+'/registration',expiresAt:Math.floor(Date.now()/1000)+86400,idempotencyKey:String(raw.operationId)+':'+r.key,purpose:'event-payment',paymentInfo:r.info});
+     const receipt=await emailTransport(request,env).send({to:r.email,url:authOrigin(request,env).origin+'/events/'+id+'/registration',expiresAt:Math.floor(Date.now()/1000)+86_400,idempotencyKey:String(raw.operationId)+':'+r.key,purpose:'event-payment',paymentInfo:r.info});
      providerId=receipt?.id??null;state='sent';
     }
    }

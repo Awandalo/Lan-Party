@@ -26,7 +26,7 @@ export function changeRegistration(input:PreviewRegistrationState,revision:numbe
   s.cancelled=true;s.open=false;s.confirmed=[];s.waiting=[];
   for(const party of s.parties.filter(p=>p.active)){party.active=false;s.notices.push({owner:party.owner,action:'event cancelled'});}
  }else if(command.action==='capacity'){
-  if(!Number.isInteger(command.capacity)||command.capacity<1||command.capacity>100000){throw Error('Use a positive whole-number capacity.');}
+  if(!Number.isInteger(command.capacity)||command.capacity<1||command.capacity>100_000){throw Error('Use a positive whole-number capacity.');}
   if(s.days.some(day=>s.confirmed.filter(g=>g.day===day).reduce((n,g)=>n+g.people.length,0)>command.capacity)){throw Error('Resolve confirmed registrations before reducing capacity.');}
   s.capacity=command.capacity;
  }else{
@@ -54,7 +54,7 @@ export function changeRegistration(input:PreviewRegistrationState,revision:numbe
    for(const list of [s.confirmed,s.waiting]){for(const group of list.filter(g=>g.owner===owner)){group.people=group.people.filter(person=>requests.get(person)?.includes(group.day));}}
    s.confirmed=s.confirmed.filter(g=>g.people.length);s.waiting=s.waiting.filter(g=>g.people.length);
    for(const day of s.days){
-    const newcomers=[...requests].filter(([person,days])=>days.includes(day)&&![...s.confirmed,...s.waiting].some(g=>g.owner===owner&&g.day===day&&g.people.includes(person))).map(([person])=>person);
+    const newcomers=[...requests].flatMap(([person,days])=>days.includes(day)&&![...s.confirmed,...s.waiting].some(g=>g.owner===owner&&g.day===day&&g.people.includes(person))?[person]:[]);
     if(newcomers.length){s.waiting.push({owner,day,people:newcomers,sequence:++s.sequence});}
    }
    const wasActive=old?.active;

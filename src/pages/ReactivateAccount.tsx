@@ -24,14 +24,14 @@ export default function ReactivateAccount(){
  }
  useEffect(()=>{
   alive.current=true;window.history.replaceState(null,'',window.location.pathname);const abort=new AbortController();
-  void check(AbortSignal.any([abort.signal,AbortSignal.timeout(15000)]));
+  void check(AbortSignal.any([abort.signal,AbortSignal.timeout(15_000)]));
   return()=>{alive.current=false;abort.abort();};
  },[]);
  async function claim(){
   if(pending.current){return;}pending.current=true;setBusy(true);setMessage('');
   try{const r=await lifecycleRequest('reactivation/claim',{token:invitation.current},''),b=await r.json();if(!alive.current){return;}
    if(!r.ok){setPhase(r.status===409?'unavailable':'error');setMessage(r.status===409?unavailable:b.error??'Invitation result not confirmed.');return;}
-   invitation.current='';const status=await fetch('/api/auth/lifecycle/reactivation/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.timeout(15000)}),data=await status.json();if(!alive.current){return;}
+   invitation.current='';const status=await fetch('/api/auth/lifecycle/reactivation/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.timeout(15_000)}),data=await status.json();if(!alive.current){return;}
    if(!status.ok||!data.available){setPhase(status.status===401?'unavailable':'error');setMessage('Could not confirm invitation status. Reload to check.');return;}
    setCsrf(data.csrfToken);setMfa(data.mfa===true);setOrigin(data.origin??'');setPhase('claimed');
   }catch{if(alive.current){setPhase('error');setMessage('Invitation result not confirmed. Reload to check; no automatic retry was made.');}}
@@ -69,7 +69,7 @@ export default function ReactivateAccount(){
   {phase==='claimed'&&<form onSubmit={complete}><fieldset disabled={busy}><legend className="sr-only">Verify account ownership</legend><div className="reactivate-name-grid"><label htmlFor="reactivate-first">First name<input id="reactivate-first" name="firstName" autoComplete="given-name" maxLength={100} required/></label><label htmlFor="reactivate-last">Last name<input id="reactivate-last" name="lastName" autoComplete="family-name" maxLength={100} required/></label></div><div className="reactivate-field"><label htmlFor="reactivate-password">Existing password</label><PasswordInput id="reactivate-password" name="password" autoComplete="current-password" maxLength={128} required/></div>
    {mfa&&<div className="reactivate-mfa"><label htmlFor="reactivate-code">{recovery?'Unused recovery code':'Authenticator code'}<input id="reactivate-code" name="code" autoComplete="one-time-code" maxLength={64} required/></label><button type="button" className="button button-secondary" onClick={()=>setRecovery(v=>!v)}>{recovery?'Use authenticator':'Use a recovery code instead'}</button></div>}
    {siteKey&&<LoginChallenge siteKey={siteKey} onToken={setToken}/>}<p className="reactivate-help">This restricted verification window lasts at most five minutes and cannot extend the invitation deadline.</p><div className="reactivate-actions"><button className="button">{busy?'Checking…':'Reactivate account'}</button><button type="button" className="button button-secondary" disabled={busy} onClick={()=>void cancel()}>Cancel reactivation</button></div></fieldset></form>}
-  {phase==='error'&&<button type="button" className="button button-secondary" onClick={()=>void check(AbortSignal.timeout(15000))}>Check invitation again</button>}
+  {phase==='error'&&<button type="button" className="button button-secondary" onClick={()=>void check(AbortSignal.timeout(15_000))}>Check invitation again</button>}
   {phase==='session-error'&&!busy&&<Link className="button" to="/account">Open your account</Link>}
   {usable&&<p className="reactivate-help">If you cannot use your existing sign-in methods, contact an administrator. This page cannot bypass two-factor authentication.</p>}
   <nav className="reactivate-footer" aria-label="Account navigation"><Link to="/login">Return to sign-in</Link></nav>

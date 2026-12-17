@@ -12,7 +12,7 @@ test('skip at early finalization persists across reads and blocks member/guest p
  assert.deepEqual(final.bills.map(b=>({lines:b.lines,total:b.totalCents})),before.bills.map(b=>({lines:b.lines,total:b.totalCents})));
  assert.equal(await f.sql('SELECT registration_status FROM events WHERE id=?',s.id).first('registration_status'),'closed');
  assert.equal((await s.review()).skipPaymentEmails,true);
- const member=await f.request('event-finance/'+s.id,s.member,undefined,proof(s.member));assert.equal(member.status,200);assert.equal((await member.json()).bill.totalCents,30000);
+ const member=await f.request('event-finance/'+s.id,s.member,undefined,proof(s.member));assert.equal(member.status,200);assert.equal((await member.json()).bill.totalCents,30_000);
  for(const body of [{action:'payment-info-preview'},{action:'send-payment-info',previewToken:'stale',retryFailed:false},{action:'send-payment-info',previewToken:'stale',retryFailed:true}]){
   const denied=await s.command(body.action,body);assert.equal(denied.status,409);assert.match((await denied.json()).error,/emails were skipped/);
  }

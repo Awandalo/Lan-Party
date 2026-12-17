@@ -11,9 +11,9 @@ async function list(f,u,path='manage/locations'){const r=await call(f,u,undefine
 test('name-only creation, complete editing, archive and restore preserve history with explicit revisions',()=>local(async f=>{
  const u=await f.user({genuine:true}),id=await create(f,u);
  const [row]=await list(f,u);assert.equal(row.name,'Fictional Hall');assert.equal(row.capacity,null);assert.equal(row.addressLine,null);assert.equal(row.rentalCents,0);
- const change=draft({action:'update',id,revision:0,addressLine:'Example Street 1',postalCode:'0000 AA',city:'Fictional Town',countryCode:'NL',capacity:30,rentalCents:12345,instructions:'Parking\nUse side door'});
+ const change=draft({action:'update',id,revision:0,addressLine:'Example Street 1',postalCode:'0000 AA',city:'Fictional Town',countryCode:'NL',capacity:30,rentalCents:12_345,instructions:'Parking\nUse side door'});
  assert.equal((await call(f,u,change)).status,200);
- const updated=(await list(f,u))[0];assert.equal(updated.revision,1);assert.equal(updated.rentalCents,12345);
+ const updated=(await list(f,u))[0];assert.equal(updated.revision,1);assert.equal(updated.rentalCents,12_345);
  assert.equal((await call(f,u,{action:'archive',id,revision:1,operationId:randomUUID()})).status,200);
  assert.deepEqual(await list(f,u),[]);assert.equal((await list(f,u,'manage/locations?status=archived'))[0].active,0);
  assert.equal((await call(f,u,{action:'restore',id,revision:2,operationId:randomUUID()})).status,200);
@@ -47,7 +47,7 @@ test('session proof, CSRF, origin, body/method/query and field validation fail c
  for(const query of ['?status=wrong','?search=a&search=b','?unknown=1']){assert.equal((await call(f,u,undefined,'manage/locations'+query)).status,400);}
  for(const patch of [{name:' '},{name:'x'.repeat(121)},{capacity:0},{capacity:1.5},{rentalCents:-1},{rentalCents:.1},{countryCode:'NLD'},{addressLine:'a\nb'},
  {directionsUrl:'https://www.google.com.evil.test/maps'},{directionsUrl:'https://www.google.com/search?q=x'},{directionsUrl:'javascript:alert(1)'},{directionsUrl:'https://user:pass@maps.google.com/maps'},{unrecognized:'value'}]){assert.equal((await call(f,u,draft(patch))).status,400,JSON.stringify(patch));}
- assert.equal((await call(f,u,draft({instructions:'x'.repeat(20000)}))).status,413);
+ assert.equal((await call(f,u,draft({instructions:'x'.repeat(20_000)}))).status,413);
  assert.equal(await f.sql('SELECT count(*) n FROM locations').first('n'),0);assert.equal(await f.sql('SELECT count(*) n FROM location_activity').first('n'),0);
  for(const url of ['https://www.google.com/maps/dir/?api=1&destination=Example','https://maps.google.com/?q=Example','https://maps.app.goo.gl/Fictional']){await create(f,u,{directionsUrl:url});}
 }));

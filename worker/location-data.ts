@@ -17,8 +17,8 @@ function text(value:unknown,max:number,required=false,multiline=false){
 export function locationDraft(raw:Record<string,unknown>){
  const name=text(raw.name,120,true),address=text(raw.addressLine,200),postal=text(raw.postalCode,30),city=text(raw.city,100),country=text(raw.countryCode,2),instructions=text(raw.instructions,8000,false,true),directions=text(raw.directionsUrl,2048);
  if(country&&!/^[A-Z]{2}$/.test(country)){throw new LocationError(400,'Use a two-letter uppercase country code');}
- if(raw.capacity!==null&&(!Number.isSafeInteger(raw.capacity)||Number(raw.capacity)<1||Number(raw.capacity)>100000)){throw new LocationError(400,'Capacity must be a positive whole number');}
- if(!Number.isSafeInteger(raw.rentalCents)||Number(raw.rentalCents)<0||Number(raw.rentalCents)>100000000){throw new LocationError(400,'Invalid default rental');}
+ if(raw.capacity!==null&&(!Number.isSafeInteger(raw.capacity)||Number(raw.capacity)<1||Number(raw.capacity)>100_000)){throw new LocationError(400,'Capacity must be a positive whole number');}
+ if(!Number.isSafeInteger(raw.rentalCents)||Number(raw.rentalCents)<0||Number(raw.rentalCents)>100_000_000){throw new LocationError(400,'Invalid default rental');}
  if(directions){let u:URL;try{u=new URL(directions);}catch{throw new LocationError(400,'Invalid Google Maps URL');}
   const google=u.hostname==='maps.google.com'||u.hostname==='www.google.com'||u.hostname==='google.com';
   if(u.protocol!=='https:'||u.username||u.password||u.port||!(google&&(u.hostname==='maps.google.com'||u.pathname==='/maps'||u.pathname.startsWith('/maps/'))||u.hostname==='maps.app.goo.gl'&&u.pathname.length>1)){throw new LocationError(400,'Use an HTTPS Google Maps link');}
@@ -65,7 +65,7 @@ export async function readLocations(db:D1Database,url:URL,activity=false){
  if(search.length>80||/[\u0000-\u001f\u007f]/.test(search)){throw new LocationError(400,'Invalid search');}
  if(activity){
   const before=url.searchParams.get('before')??'9223372036854775807',operation=url.searchParams.get('operation')??'';
-  if(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9223372036854775807n||operation&&!['location.create','location.update','location.archive','location.restore'].includes(operation)){throw new LocationError(400,'Invalid log query');}
+  if(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n||operation&&!['location.create','location.update','location.archive','location.restore'].includes(operation)){throw new LocationError(400,'Invalid log query');}
   const rows=(await db.prepare(`SELECT CAST(a.sequence AS TEXT) AS sequence,a.occurred_at AS occurredAt,a.operation,a.fields,l.name AS locationName,n.nickname AS actorName
    FROM location_activity a JOIN locations l ON l.id=a.location_id LEFT JOIN user_nicknames n ON n.user_id=a.actor_id WHERE a.sequence<CAST(? AS INTEGER)
    AND (?='' OR a.operation=?) AND (?='' OR instr(lower(l.name||' '||a.operation),lower(?))>0) ORDER BY a.sequence DESC LIMIT 21`).bind(before,operation,operation,search,search).all()).results;

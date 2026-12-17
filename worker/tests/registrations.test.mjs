@@ -11,7 +11,7 @@ let simulator;
 let db;
 let originalSchema;
 const originalRecords = new Map();
-const timestamp = 1790000000;
+const timestamp = 1_790_000_000;
 const events = [randomUUID(), randomUUID()];
 const days = [[randomUUID(), randomUUID()], [randomUUID(), randomUUID()]];
 
@@ -46,7 +46,7 @@ function selection(value, overrides = {}) {
 
 async function applyMigration(name) {
   const sql = await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8');
-  const statements = sql.replace(/--[^\n]*/g, '').split(';').map((value) => value.trim()).filter(Boolean);
+  const statements = sql.replaceAll(/--[^\n]*/g, '').split(';').map((value) => value.trim()).filter(Boolean);
   await db.batch(statements.map((statement) => db.prepare(statement)));
 }
 
@@ -70,7 +70,7 @@ before(async () => {
       description: 'Fictional fixture', publication_status: 'published', registration_status: 'open', created_at: timestamp, updated_at: timestamp });
     for (const [day, id] of days[index].entries()) {
       await insert('event_days', { id, event_id: eventId, attendance_date: `2026-10-${16 + day}`,
-        starts_at: 1792173600 + day * 86400, ends_at: 1792231200 + day * 86400, created_at: timestamp, updated_at: timestamp });
+        starts_at: 1_792_173_600 + day * 86_400, ends_at: 1_792_231_200 + day * 86_400, created_at: timestamp, updated_at: timestamp });
     }
   }
   const userId = await createUser();
@@ -277,7 +277,7 @@ test('active attendance counts exclude retained cancelled selections and restore
     description: 'Local counting fixture', created_at: timestamp, updated_at: timestamp });
   for (const [index, id] of selectedDays.entries()) {
     await insert('event_days', { id, event_id: eventId, attendance_date: `2026-10-${20 + index}`,
-      starts_at: 1792519200 + index * 86400, ends_at: 1792576800 + index * 86400,
+      starts_at: 1_792_519_200 + index * 86_400, ends_at: 1_792_576_800 + index * 86_400,
       created_at: timestamp, updated_at: timestamp });
   }
   const value = await createRegistration({ event_id: eventId });

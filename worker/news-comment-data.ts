@@ -4,8 +4,8 @@ import { memberActor } from './event-registration-data';
 import type { NewsMember } from './news-member';
 import type { StoredCommentPart } from './news-comment-text';
 
-export const RECOVERY_SECONDS = 14 * 86400;
-const AUDIT_SECONDS = 90 * 86400;
+export const RECOVERY_SECONDS = 14 * 86_400;
+const AUDIT_SECONDS = 90 * 86_400;
 const PAGE_SIZE = 20;
 export const moderatorActor = eventActor('news.moderate_comments');
 export const editorActor = eventActor('news.update');

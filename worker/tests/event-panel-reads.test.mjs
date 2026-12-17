@@ -43,7 +43,7 @@ test('expired snapshots are immediately readable during refresh and rapid return
  assert.equal(reads.peek('finance'),original);
  const returning=reads.read('finance',async()=>{throw Error('Duplicate transport');});
  finish({revision:2});assert.equal((await pending).revision,2);assert.equal(await returning,reads.peek('finance'));
- now=10002;await assert.rejects(reads.read('finance',async()=>{throw Error('Access denied');}),/Access denied/);assert.equal(reads.peek('finance'),undefined);
+ now=10_002;await assert.rejects(reads.read('finance',async()=>{throw Error('Access denied');}),/Access denied/);assert.equal(reads.peek('finance'),undefined);
 });
 test('synchronous snapshots never survive an event/access change or mutation invalidation',async()=>{
  const reads=new EventPanelReads();reads.synchronize('event:account:proof:access');await reads.read('participants',async()=>({revision:1}));

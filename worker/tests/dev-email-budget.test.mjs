@@ -19,7 +19,7 @@ const env = { AUTH_ENVIRONMENT: 'dev', AUTH_EMAIL_TRANSPORT: 'resend',
   AUTH_DEV_RECIPIENT_ALLOWLIST: '["recipient@example.test"]',
   AUTH_EMAIL_PROVIDER_DAILY_LIMIT: '100', AUTH_EMAIL_PROVIDER_MONTHLY_LIMIT: '3000' };
 const message = { to: 'recipient@example.test', url: 'https://dev.lan-party.club/verify-email#fictional-proof',
-  expiresAt: day + 86400, idempotencyKey: 'fictional-verification', purpose: 'email-verification' };
+  expiresAt: day + 86_400, idempotencyKey: 'fictional-verification', purpose: 'email-verification' };
 before(async () => {
   const code = (await build({ entryPoints: [fileURLToPath(new URL('../auth/dev-email.ts', import.meta.url))],
     bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022' })).outputFiles[0].text;
@@ -29,7 +29,7 @@ before(async () => {
   assertMigrationHistory(names);
   migrations = [];
   for (const name of names) {
-    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replace(/--[^\n]*/g, '').trim();
+    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replaceAll(/--[^\n]*/g, '').trim();
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
@@ -141,7 +141,7 @@ test('separate recorded day-specific 5-10 extensions expire with their UTC day a
   await db.prepare('INSERT INTO auth_email_budget_extensions VALUES (?,5,?,?)').bind(day, 'fictional test approval only', day).run();
   for (let i = 0; i < 5; i++) {await reserve(db);}
   await assert.rejects(reserve(db), policy.DevEmailBudgetExceeded);
-  const next = day + 86400;
+  const next = day + 86_400;
   await db.prepare('INSERT INTO auth_email_daily_budget VALUES (?,60)').bind(next).run();
   await assert.rejects(reserve(db, next), policy.DevEmailBudgetExceeded);
   await db.prepare('INSERT INTO auth_email_budget_extensions VALUES (?,10,?,?)').bind(next, 'another fictional approval', next).run();
@@ -153,10 +153,10 @@ test('separate recorded day-specific 5-10 extensions expire with their UTC day a
 }));
 
 test('UTC day resets only at midnight and monthly provider allocation remains shared across days', () => local(async db => {
-  await reserve(db, day + 86399, 1, 2);
-  await assert.rejects(reserve(db, day + 86399, 1, 2), policy.DevEmailBudgetExceeded);
-  await reserve(db, day + 86400, 1, 2);
-  await assert.rejects(reserve(db, day + 172800, 100, 2), policy.DevEmailBudgetExceeded);
+  await reserve(db, day + 86_399, 1, 2);
+  await assert.rejects(reserve(db, day + 86_399, 1, 2), policy.DevEmailBudgetExceeded);
+  await reserve(db, day + 86_400, 1, 2);
+  await assert.rejects(reserve(db, day + 172_800, 100, 2), policy.DevEmailBudgetExceeded);
   const nextMonth = Date.UTC(2026, 10, 1) / 1000;
   await reserve(db, nextMonth, 1, 2);
   assert.equal(await count(db), 3);

@@ -6,7 +6,7 @@ const built=await build({entryPoints:['src/lib/session-validation.ts'],bundle:tr
 const mod=new Module(import.meta.filename);mod._compile(built.outputFiles[0].text,import.meta.filename);const {SessionValidation}=mod.exports;
 const session=(id='fictional-a',csrf='a')=>({account:{userId:id,nickname:'Fictional',memberNumber:'1'},csrfToken:csrf.repeat(64),emailVerified:true});
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}};
-const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const tick=()=>new Promise(resolve=>{ setImmediate(resolve); });
 function fixture(){const calls=[],states=[];const transport=(path,options)=>{const d=deferred();calls.push({path,options,...d});return d.promise};const model=new SessionValidation(s=>states.push(s),transport,true);return{model,calls,states};}
 async function ready(f,sections=['users','roles','events']){const p=f.model.refresh();f.calls.at(-1).resolve(Response.json(session()));await tick();f.calls.at(-1).resolve(Response.json({sections,authorization:'a'.repeat(64)}));await p;}
 test('session then one capability request; overlapping navigation deduplicates and same-context hints never disappear',async()=>{

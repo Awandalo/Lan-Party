@@ -73,7 +73,7 @@ before(async()=>{
   }};`},bundle:true,write:false,format:'esm',platform:'browser'})).outputFiles[0].text;
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
-  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();
+  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replaceAll(/--[^\n]*/g,'').trim();
   const parts=[];
   while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete migration');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
@@ -160,7 +160,7 @@ test('pending challenges cannot authorize security methods, management, logout, 
 test('MFA disable preserves account identity, credentials, roles and member history while revoking MFA and sessions',()=>local(async fixture=>{
  const {db,request,call}=fixture,m=await managementFixture(fixture);
  await db.prepare('INSERT INTO registration_rate_limits(key_hash,hits,expires_at) VALUES (?,7,?)').bind('fa'.repeat(32),m.c.now+900).run();
- await db.prepare('INSERT INTO auth_email_daily_budget(utc_day,attempts) VALUES (?,12)').bind(Math.floor(m.c.now/86400)*86400).run();
+ await db.prepare('INSERT INTO auth_email_daily_budget(utc_day,attempts) VALUES (?,12)').bind(Math.floor(m.c.now/86_400)*86_400).run();
  await db.prepare("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,? FROM roles WHERE code='admin'").bind(m.c.userId,m.c.now).run();
  const tables=['user_password_credentials','user_nicknames','member_numbers','user_roles','registration_rate_limits','auth_email_daily_budget'];
  const before={};for(const table of tables.filter(t=>t!=='registration_rate_limits')){before[table]=(await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results;}
@@ -441,10 +441,10 @@ async function local(run,{legacy=false,regeneration=true,cleanup=true}={}){
 
 test('MFA crypto uses RFC SHA1 vectors and enforces six digits, clock window and replay cutoff in workerd',()=>local(async({call})=>{
  const secret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
- for(const [time,eight] of [[59,'94287082'],[1111111109,'07081804'],[1111111111,'14050471'],[1234567890,'89005924'],[2000000000,'69279037'],[20000000000,'65353130']]){
+ for(const [time,eight] of [[59,'94287082'],[1_111_111_109,'07081804'],[1_111_111_111,'14050471'],[1_234_567_890,'89005924'],[2_000_000_000,'69279037'],[20_000_000_000,'65353130']]){
   assert.equal(await call('verifyTotp',secret,eight.slice(-6),time),Math.floor(time/30));
  }
- const epoch=1234567890,code='005924',step=Math.floor(epoch/30);
+ const epoch=1_234_567_890,code='005924',step=Math.floor(epoch/30);
  assert.equal(await call('verifyTotp',secret,code,epoch+30),step);
  assert.equal(await call('verifyTotp',secret,code,epoch-30),step);
  for(const time of [epoch-60,epoch+60]){assert.equal(await call('verifyTotp',secret,code,time),null);}
@@ -613,7 +613,7 @@ test('session resolution rejects unassured MFA sessions even when inserted outsi
  const {c,token}=await seed(),{setup,codes}=await stage(c);await call('activate',c,setup.token,codes.acknowledgment,keyConfig,'local');
  assert.equal(await call('resolve',token,c.now),null);
  const rawToken='cc'.repeat(32),digest=createHash('sha256').update('lan-party:session:v1:'+rawToken).digest('hex');
- await db.prepare('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,1,?,?)').bind(randomUUID(),c.userId,digest,c.now,c.now+604800).run();
+ await db.prepare('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,1,?,?)').bind(randomUUID(),c.userId,digest,c.now,c.now+604_800).run();
  assert.equal(await call('resolve',rawToken,c.now),null);
  const factor=await db.prepare('SELECT factor_id FROM auth_totp_factors').first('factor_id');
  await assert.rejects(()=>db.prepare(`INSERT INTO auth_session_mfa(session_digest,user_id,auth_version,factor_id,method,verified_at,primary_method,primary_authenticated_at)
@@ -676,7 +676,7 @@ test('no regeneration-age deadline: an old pending set survives stale proof and 
  const {db,request,call}=fixture,m=await managementFixture(fixture),token='bc'.repeat(32),digest=await call('mfaDigest','regeneration',token);
  const factor=await db.prepare('SELECT factor_id,recovery_set_id FROM auth_totp_factors').first();
  // A valid, long-lived current session and an operation opened yesterday. No clock rewrite or disabled trigger.
- const created=m.c.now-86400;
+ const created=m.c.now-86_400;
  await db.prepare(`INSERT INTO auth_mfa_regeneration_operations(operation_digest,user_id,session_digest,auth_version,factor_id,old_set_id,phase,created_at,primary_method,primary_authenticated_at)
  VALUES(?,?,?,?,?,?,'prepared',?,'password',?)`).bind(digest,m.c.userId,m.c.sessionDigest,m.c.authVersion,factor.factor_id,factor.recovery_set_id,created,created).run();
  const proof=await request('mfa/manage/verify',{token,method:'recovery',code:m.codes.codes[0]},m.headers);assert.equal(proof.status,200);
@@ -907,7 +907,7 @@ test('0016 failure rolls schema, credentials, factors and session revocation bac
 },{cleanup:false}));
 
 async function resetStatements(db){
- const sql=(await readFile(new URL('../../scripts/sql/reset-dev-data.sql',import.meta.url),'utf8')).replace(/--[^\n]*/g,'');
+ const sql=(await readFile(new URL('../../scripts/sql/reset-dev-data.sql',import.meta.url),'utf8')).replaceAll(/--[^\n]*/g,'');
  assert.doesNotMatch(sql,/DROP|PRAGMA|sqlite_|_cf_|d1_migrations|member_numbers/i);
  return sql.split(';').map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s));
 }
@@ -915,7 +915,7 @@ test('DEV reset removes disposable accounts but retains migration history, ledge
  const {db,request}=fixture,m=await managementFixture(fixture);
  await db.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY,name TEXT); CREATE TABLE unrelated_fixture(value TEXT);');
  await db.prepare("INSERT INTO d1_migrations VALUES(1,'synthetic-history')").run();await db.prepare("INSERT INTO unrelated_fixture VALUES('keep')").run();
- await db.prepare('INSERT INTO auth_email_daily_budget VALUES(?,12)').bind(Math.floor(m.c.now/86400)*86400).run();
+ await db.prepare('INSERT INTO auth_email_daily_budget VALUES(?,12)').bind(Math.floor(m.c.now/86_400)*86_400).run();
  const retained=['d1_migrations','unrelated_fixture','member_numbers','sqlite_sequence','roles','permissions','role_permissions','registration_rate_limits','auth_email_daily_budget','auth_email_budget_extensions'];
  const before={};for(const t of retained){before[t]=(await db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()).results;}
  const deletedAccounts=await db.prepare('SELECT count(*) n FROM users').first('n');

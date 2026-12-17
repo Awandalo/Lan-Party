@@ -16,8 +16,8 @@ test('Netherlands event times round trip independent of browser zone, rejecting 
 });
 test('Events-only accounts reach central Logs; losing the permission clears private cached events and fences late responses',async()=>{
  assert.equal(logDestination('/manage/logs',['events']).path,'/manage/event-activity');assert.equal(logDestination('/manage/event-activity',[]),null);assert.ok(contextualNavigation('/manage/events',['events'],true).some(n=>n.href==='/manage/logs'));
- const cache=new RoleReadCache(),state={session:{account:{userId:'fictional'},csrfToken:'proof'},status:'ready',access:{status:'ready',sections:['events']}};cache.synchronize(state);cache.read('/api/manage/events','events',async()=>({data:{private:true},message:''}));await new Promise(r=>setImmediate(r));assert.equal(cache.get('/api/manage/events').data.private,true);
- let resolve;const wait=new Promise(r=>{resolve=r;});cache.read('/api/manage/event-activity','events',()=>wait);await new Promise(r=>setImmediate(r));cache.synchronize({...state,access:{status:'ready',sections:[]}});resolve({data:{private:true},message:''});await new Promise(r=>setImmediate(r));assert.equal(cache.get('/api/manage/events'),undefined);assert.equal(cache.get('/api/manage/event-activity'),undefined);
+ const cache=new RoleReadCache(),state={session:{account:{userId:'fictional'},csrfToken:'proof'},status:'ready',access:{status:'ready',sections:['events']}};cache.synchronize(state);cache.read('/api/manage/events','events',async()=>({data:{private:true},message:''}));await new Promise(r=>{ setImmediate(r); });assert.equal(cache.get('/api/manage/events').data.private,true);
+ let resolve;const wait=new Promise(r=>{resolve=r;});cache.read('/api/manage/event-activity','events',()=>wait);await new Promise(r=>{ setImmediate(r); });cache.synchronize({...state,access:{status:'ready',sections:[]}});resolve({data:{private:true},message:''});await new Promise(r=>{ setImmediate(r); });assert.equal(cache.get('/api/manage/events'),undefined);assert.equal(cache.get('/api/manage/event-activity'),undefined);
 });
 
 test('inclusive Netherlands days handle midnight, month/year boundaries and DST without fixed-hour stepping',()=>{
@@ -101,17 +101,17 @@ test('suggested end is two calendar days later across month/year, leap-day and D
 
 test('event rental entry supports free/decimal amounts and enforces exact nonnegative bounded cents',()=>{
  const {eventRentalCents}=mod.exports;
- for(const [value,cents]of [['0',0],['123,45',12345],['10.1',1010],['1000000.00',100000000]]){assert.equal(eventRentalCents(value),cents);}
+ for(const [value,cents]of [['0',0],['123,45',12_345],['10.1',1010],['1000000.00',100_000_000]]){assert.equal(eventRentalCents(value),cents);}
  for(const value of ['', '-1','1,001','NaN','Infinity','1e3','1000000.01']){assert.throws(()=>eventRentalCents(value));}
 });
 
 
 test('Dutch currency formatting and grouped input round-trip exact integer cents',()=>{
  const {euro,euroAmount,euroCents}=mod.exports;
- for(const [cents,amount]of [[0,'0,00'],[50,'0,50'],[123456,'1.234,56'],[100000000,'1.000.000,00']]){
+ for(const [cents,amount]of [[0,'0,00'],[50,'0,50'],[123_456,'1.234,56'],[100_000_000,'1.000.000,00']]){
   assert.equal(euro(cents),'€'+String.fromCharCode(160)+amount);assert.equal(euroAmount(cents),amount);assert.equal(euroCents(amount),cents);
  }
- assert.equal(euroCents('1.000'),100000);assert.equal(euroCents('1234.56'),123456);assert.equal(euroCents('1234,56'),123456);
+ assert.equal(euroCents('1.000'),100_000);assert.equal(euroCents('1234.56'),123_456);assert.equal(euroCents('1234,56'),123_456);
  for(const value of ['1.23.456,78','1,234.56','1234.567','1.234,567','1.000.000,01','-1,00']){assert.throws(()=>euroCents(value));}
 });
 

@@ -63,7 +63,7 @@ export function provisioningUri(secret:string,label:string){
 }
 export async function recoveryVerifier(userId:string,setId:string,code:string){
   accountId(userId);accountId(setId);
-  const normalized=code.toUpperCase().replace(/[ -]/g,'');
+  const normalized=code.toUpperCase().replaceAll(/[ -]/g,'');
   if(!/^[A-Z2-7]{26}$/.test(normalized)){return null;}
   return mfaDigest('recovery',JSON.stringify([userId,setId,normalized]));
 }

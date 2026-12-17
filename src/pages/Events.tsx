@@ -16,7 +16,7 @@ export default function Events() {
       <h1>Events</h1>
       <div className="events-management-slot">{access.sections.includes('events') && <Link className="button" to="/manage/events">Manage events</Link>}</div>
       <p className="page-intro">Find your next LAN or look back at past weekends.
-        Registration will be available from each event's own page.</p>
+        Registration will be available from each event&apos;s own page.</p>
       <div className="events-filters" role="group" aria-label="Filter events">
         <button type="button" aria-pressed={period === 'upcoming'} onClick={() => setPeriod('upcoming')}>Upcoming events</button>
         <button type="button" aria-pressed={period === 'past'} onClick={() => setPeriod('past')}>Past events</button>

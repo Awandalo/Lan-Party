@@ -15,7 +15,7 @@ export function useUserActivity(href:string){
 }
 export async function loadUserActivity(href:string,proof:string,signal:AbortSignal){
    try{
-    const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+    const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
     if([401,403,409].includes(response.status)){return {data:null,message:'Access is restricted. Reload to check your current session.'};}
     if(!response.ok){throw Error();}const data:unknown=await response.json();if(!validUserActivity(data)){throw Error();}
     return {data,message:''};

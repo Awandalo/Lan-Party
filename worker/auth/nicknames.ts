@@ -12,7 +12,7 @@ export function validateNickname(value: unknown): Nickname {
     throw new Error('Nickname must contain 3–24 allowed ASCII characters with unambiguous spacing');
   }
   const lookupKey = value.toLowerCase();
-  if (reserved.has(lookupKey.replace(/[ _-]/g, ''))) {
+  if (reserved.has(lookupKey.replaceAll(/[ _-]/g, ''))) {
     throw new Error('Nickname is reserved');
   }
   return { display: value, lookupKey };

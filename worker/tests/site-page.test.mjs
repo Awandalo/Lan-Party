@@ -10,12 +10,12 @@ const require = createRequire(import.meta.url);
 const wrangler = createRequire(require.resolve('wrangler/package.json'));
 const { Miniflare, convertV4MiniflareOptions } = wrangler('miniflare');
 const { build } = wrangler('esbuild');
-const config = JSON.parse((await readFile('wrangler.jsonc', 'utf8')).replace(/^\s*\/\/.*$/gm, ''));
+const config = JSON.parse((await readFile('wrangler.jsonc', 'utf8')).replaceAll(/^\s*\/\/.*$/gm, ''));
 const prod = 'https://www.lan-party.club';
 const dev = 'https://dev.lan-party.club';
 const visible = '10000000-0000-4000-8000-000000000034';
 const hidden = '20000000-0000-4000-8000-000000000034';
-const escaped = value => value.replace(/[.*+?^{}${}()|[\]\\]/g, String.raw`\$&`);
+const escaped = value => value.replaceAll(/[.*+?^{}${}()|[\]\\]/g, String.raw`\$&`);
 
 async function fixture(environment, run) {
   const directory = await mkdtemp(join(tmpdir(), 'lan-party-site-page-'));

@@ -16,7 +16,7 @@ export class FeedbackReadCache {
   const result=this.entries.get(path),data=result?.data as {request?:{closedAt:number|null};requests?:{closedAt:number|null}[]}|undefined;
   // A return visit must not resurrect a thread past its exact visibility cutoff.
   const items=data?.requests??(data?.request?[data.request]:[]);
-  return items.some(i=>i.closedAt!==null&&this.clock()>=i.closedAt*1000+2592000000)?undefined:result;
+  return items.some(i=>i.closedAt!==null&&this.clock()>=i.closedAt*1000+2_592_000_000)?undefined:result;
  };
  private publish(){for(const listener of this.listeners){listener();}}
  private cancel(){
