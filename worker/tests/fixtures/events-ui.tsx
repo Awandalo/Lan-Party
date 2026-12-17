@@ -7,8 +7,8 @@ import '../../../src/CSS/main.css';
 // Fictional browser fixture: intercept all API transport; never reach providers/D1.
 const template={id:'10000000-0000-4000-8000-000000000001',name:'Fictional LAN Hall',addressLine:'Example Street 1',postalCode:'0000 AA',city:'Example Town',countryCode:'NL',instructions:'Parking at side entrance',directionsUrl:'',capacity:32,rentalCents:15_000,revision:0,active:1};
 const sampleVenue=Object.fromEntries(['name','addressLine','postalCode','city','countryCode','instructions','directionsUrl'].map(k=>[k,template[k as keyof typeof template]]));
-let rows:Record<string,unknown>[]=[{id:'20000000-0000-4000-8000-000000000001',title:'Fictional weekend LAN',description:JSON.stringify({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Bring your setup and join a weekend of games.'}]}]}),startsAt:Date.parse('2030-11-01T17:00:00Z')/1000,endsAt:Date.parse('2030-11-03T19:00:00Z')/1000,days:[{date:'2030-11-01'},{date:'2030-11-02'},{date:'2030-11-03'}],status:'draft',registrationStatus:'closed',listed:0,templateActive:1,revision:0,registrationHistory:0,venue:sampleVenue,capacity:32,rentalCents:15_000,minimumParticipants:8,maxGuests:1,locationId:template.id}],denied=false;
-const entries:Record<string,unknown>[]=[];
+let rows:Array<Record<string,unknown>>=[{id:'20000000-0000-4000-8000-000000000001',title:'Fictional weekend LAN',description:JSON.stringify({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Bring your setup and join a weekend of games.'}]}]}),startsAt:Date.parse('2030-11-01T17:00:00Z')/1000,endsAt:Date.parse('2030-11-03T19:00:00Z')/1000,days:[{date:'2030-11-01'},{date:'2030-11-02'},{date:'2030-11-03'}],status:'draft',registrationStatus:'closed',listed:0,templateActive:1,revision:0,registrationHistory:0,venue:sampleVenue,capacity:32,rentalCents:15_000,minimumParticipants:8,maxGuests:1,locationId:template.id}],denied=false;
+const entries:Array<Record<string,unknown>>=[];
 const homePreview=new URLSearchParams(location.search).get('home');
 if(new URLSearchParams(location.search).get('legacy')==='1'){rows[0].endsAt=Date.parse('2030-11-03T19:32:17Z')/1000;}
 if(new URLSearchParams(location.search).get('history')==='anonymous'){rows[0].registrationHistory=1;}
@@ -29,7 +29,7 @@ window.fetch=async(input,options)=>{
   entries.unshift({sequence:String(entries.length+1),occurredAt:1_793_500_000,operation:'event.update',fields:'["registration"]',title:event.title,actorName:null});return Response.json({revision:event.revision});
  }
  if(url.pathname==='/api/events'||url.pathname.startsWith('/api/events/')){
-  const published=rows.filter(r=>r.status==='published'&&r.listed===1).map(r=>({id:r.id,title:r.title,description:r.description,startsAt:r.startsAt,endsAt:r.endsAt,registrationStatus:r.registrationStatus,venue:r.venue,days:(r.days as {date:string}[]).map(d=>({...d,remaining:32}))}));
+  const published=rows.filter(r=>r.status==='published'&&r.listed===1).map(r=>({id:r.id,title:r.title,description:r.description,startsAt:r.startsAt,endsAt:r.endsAt,registrationStatus:r.registrationStatus,venue:r.venue,days:(r.days as Array<{date:string}>).map(d=>({...d,remaining:32}))}));
   const event=published.find(r=>url.pathname.endsWith(String(r.id)));
   return url.pathname==='/api/events'?Response.json({events:published}):event?Response.json({event}):Response.json({error:'Not found'},{status:404});
  }

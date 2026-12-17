@@ -12,6 +12,6 @@ export async function updateBillPayment(db:D1Database,id:string,userId:string,di
   db.prepare('INSERT INTO event_bill_payment_activity(operation_id,event_id,bill_id,actor_id,was_paid,paid,occurred_at) SELECT ?,event_id,id,?,paid,?,unixepoch() FROM event_bills WHERE id=? AND event_id=?').bind(raw.operationId,userId,paid,raw.billId,id),
   db.prepare('UPDATE event_bills SET paid=? WHERE id=? AND event_id=?').bind(paid,raw.billId,id),
   db.prepare(`INSERT INTO event_activity(operation_id,occurred_at,actor_id,event_id,event_reference,event_title,operation,fields) SELECT ?,unixepoch(),?,id,id,title,'event.update','["payment"]' FROM events WHERE id=?`).bind(raw.operationId,userId,id)
- ]);}catch(e){if(/malformed JSON|UNIQUE constraint|Payment conflict/i.test(String(e))){throw new EventError(409,'Bill or permissions changed. Reload before changing payment status');}throw e;}
+ ]);}catch(error){if(/malformed JSON|UNIQUE constraint|Payment conflict/i.test(String(error))){throw new EventError(409,'Bill or permissions changed. Reload before changing payment status');}throw error;}
  return {revision:Number(raw.revision)+1};
 }

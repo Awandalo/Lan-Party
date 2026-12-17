@@ -8,7 +8,7 @@ export interface NewsComment {
   author: string | null;
   own: boolean;
   state: 'visible' | 'deleted' | 'removed';
-  parts: CommentPart[];
+  parts: Array<CommentPart>;
   reason: string | null;
   revision: number;
   createdAt: number;
@@ -21,7 +21,7 @@ export interface NewsCommentPage {
   revision: number;
   moderator: boolean;
   canManageThread: boolean;
-  comments: NewsComment[];
+  comments: Array<NewsComment>;
   next: string | null;
 }
 
@@ -29,7 +29,7 @@ type CommentReference = { id: string; revision: number };
 export type NewsCommentAction =
   | { action: 'thread'; open: boolean; revision: number }
   | { action: 'post'; id: string; text: string }
-  | (CommentReference & { action: 'edit'; parts: string[] })
+  | (CommentReference & { action: 'edit'; parts: Array<string> })
   | (CommentReference & { action: 'delete' | 'restore' })
   | (CommentReference & { action: 'remove'; reason: string })
   | (CommentReference & { action: 'redact'; part: number; start: number; end: number; reason: string });

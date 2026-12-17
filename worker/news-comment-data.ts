@@ -43,7 +43,7 @@ export async function readCommentPage(db: D1Database, articleId: string, viewer:
   if (!first) {return null;}
   const comments = results.slice(0, PAGE_SIZE).flatMap(row => {
     if (!row.id) {return [];}
-    const parts: StoredCommentPart[] = row.body ? JSON.parse(row.body) : [];
+    const parts: Array<StoredCommentPart> = row.body ? JSON.parse(row.body) : [];
     return [{ id: row.id, author: row.author, own: !!row.own, state: row.state,
       parts: parts.map(part => 'text' in part ? { text: part.text } : { note: part.note }),
       reason: row.reason, revision: row.revision, createdAt: row.createdAt, edited: !!row.edited, recoverable: !!row.recoverable }];

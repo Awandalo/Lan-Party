@@ -14,5 +14,5 @@ export async function memberAttendance(db:D1Database,userId:string):Promise<Memb
  AND m.ends_at<=unixepoch() AND f.closed_at<=unixepoch()
  AND e.publication_status IN ('published','archived')
  GROUP BY e.id ORDER BY m.starts_at DESC,e.id LIMIT 101`).bind(userId).all<{id:string;title:string;venue:string|null;achievementsEnabled:number;days:string}>()).results;
- return {available:true,hasMore:rows.length>100,events:rows.slice(0,100).map(row=>({...row,achievementsEnabled:row.achievementsEnabled===1,days:(JSON.parse(row.days) as string[]).sort()}))};
+ return {available:true,hasMore:rows.length>100,events:rows.slice(0,100).map(row=>({...row,achievementsEnabled:row.achievementsEnabled===1,days:(JSON.parse(row.days) as Array<string>).sort()}))};
 }

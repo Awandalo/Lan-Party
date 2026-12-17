@@ -9,8 +9,9 @@ import {isAdministrator} from './role-administration';
 import {FeedbackError,feedbackReady,purgeFeedback,feedbackUUID} from './feedback-data';
 import {feedbackRead,feedbackUnread} from './feedback-read';
 import {feedbackWrite} from './feedback-write';
+const reply=(status:number,data:object)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+
 export async function feedback(request:Request,env:AuthenticationEnvironment,ctx:ExecutionContext){
- const reply=(status:number,data:object)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
  const url=new URL(request.url),admin=url.pathname.startsWith('/api/manage/');
  if(!(loopback(url)||hosted(request,env))||!authRouteEnabled(request,env,env.AUTH_SESSION_MODE)){return reply(404,{error:'Not found'});}
  const prefix=admin?'/api/manage/feedback':'/api/feedback/requests',tail=url.pathname.slice(prefix.length),parts=tail.split('/').filter(Boolean);
@@ -40,7 +41,7 @@ export async function feedback(request:Request,env:AuthenticationEnvironment,ctx
   let raw:unknown;try{raw=JSON.parse(text+decoder.decode());}catch{throw new FeedbackError(400,'Invalid request');}
   if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new FeedbackError(400,'Invalid request');}
   return reply(200,await feedbackWrite(env.DB,c,admin,parts[0]??null,parts[1]??'create',raw as Record<string,unknown>));
- }catch(e){return e instanceof FeedbackError?reply(e.status,{error:e.message}):reply(503,{error:'Feedback is unavailable. Reload to check the current state.'});}
+ }catch(error){return error instanceof FeedbackError?reply(error.status,{error:error.message}):reply(503,{error:'Feedback is unavailable. Reload to check the current state.'});}
  finally{
   // Start maintenance after foreground queries, without awaiting physical purge.
   // Exact expiry stays enforced by SQL; the daily job remains the backstop.

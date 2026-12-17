@@ -6,7 +6,7 @@ import {NAME_PREFIXES} from '../lib/name-prefixes';
 import '../CSS/Profile_style.css';
 
 interface Details {nickname:string;firstName:string;lastName:string;prefixId:string|null}
-interface Snapshot {profile:Details;revision:string;canChangeNickname:boolean;nicknameAvailableAt:number|null;prefixes:{id:string;label:string;active:boolean}[]}
+interface Snapshot {profile:Details;revision:string;canChangeNickname:boolean;nicknameAvailableAt:number|null;prefixes:Array<{id:string;label:string;active:boolean}>}
 function validSnapshot(data:Snapshot):boolean{return !!data?.profile&&typeof data.profile.nickname==='string'&&typeof data.profile.firstName==='string'&&typeof data.profile.lastName==='string'&&(data.profile.prefixId===null||typeof data.profile.prefixId==='string')&&typeof data.revision==='string'&&/^[a-f0-9]{64}$/.test(data.revision)&&typeof data.canChangeNickname==='boolean'&&(data.nicknameAvailableAt===null||Number.isSafeInteger(data.nicknameAvailableAt))&&Array.isArray(data.prefixes)&&data.prefixes.every(p=>typeof p.id==='string'&&typeof p.label==='string'&&typeof p.active==='boolean');}
 export default function Profile(){
  const auth=useAuth();

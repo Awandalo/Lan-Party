@@ -11,7 +11,7 @@ type Props={csrf:string;open:boolean;disabled:boolean;methods:{password:boolean}
 type Operation={token:string;acknowledgment?:string};
 export default function MfaRegeneration(props:Props){
  const [engaged,setEngaged]=useState(false);
- const [operation,setOperation]=useState<Operation|null>(null),[codes,setCodes]=useState<string[]>([]),[saved,setSaved]=useState(false);
+ const [operation,setOperation]=useState<Operation|null>(null),[codes,setCodes]=useState<Array<string>>([]),[saved,setSaved]=useState(false);
  const [primaryRequired,setPrimaryRequired]=useState(false),[mfaRequired,setMfaRequired]=useState(true),[verified,setVerified]=useState(false);
  const method='totp' as const;
  const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState('');

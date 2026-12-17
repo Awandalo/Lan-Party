@@ -1,6 +1,6 @@
 import type {Section} from './session-validation';
 export const publicNavigation=[{href:'/',label:'Home',icon:'home'},{href:'/events',label:'Events',icon:'calendar'},{href:'/news',label:'News',icon:'news'}] as const;
-export const administrationNavigation:{href:string;label:string;icon:string;section?:Section}[]=[
+export const administrationNavigation:Array<{href:string;label:string;icon:string;section?:Section}>=[
  {href:'/manage',label:'Overview',icon:'grid'},
  {href:'/manage/news',label:'News',icon:'news',section:'news'},
  {href:'/manage/events',label:'Events',icon:'calendar',section:'events'},
@@ -14,7 +14,7 @@ export const accountNavigation=[{href:'/account',label:'My account',icon:'users'
 export function mainArea(path:string){return /^\/manage(?:\/|$)/.test(path)?'administration':/^\/account\/feedback(?:\/|$)/.test(path)?null:/^\/account(?:\/|$)/.test(path)?'account':null;}
 export function isLogs(path:string){return ['/manage/logs','/manage/activity','/manage/user-activity','/manage/location-activity','/manage/event-activity'].includes(path);}
 // Match the Logs landing redirect, including accounts allowed only User Log.
-export function logDestination(path:string,sections:Section[]){
+export function logDestination(path:string,sections:Array<Section>){
  if(path==='/manage/logs'){path=sections.includes('activity')?'/manage/activity':sections.includes('userActivity')?'/manage/user-activity':sections.includes('locations')?'/manage/location-activity':'/manage/event-activity';}
  if(path==='/manage/activity'&&sections.includes('activity')){return {path,api:'/api/manage/role-activity',section:'activity' as const};}
  if(path==='/manage/user-activity'&&sections.includes('userActivity')){return {path,api:'/api/manage/user-activity',section:'userActivity' as const};}
@@ -23,7 +23,7 @@ export function logDestination(path:string,sections:Section[]){
  return null;
 }
 export interface ContextNavigationItem {href:string;label:string;icon:string;section?:Section;disabled?:boolean}
-export function contextualNavigation(path:string,sections:Section[],signedIn:boolean):ContextNavigationItem[]{
+export function contextualNavigation(path:string,sections:Array<Section>,signedIn:boolean):Array<ContextNavigationItem>{
  if(!signedIn){return [];}
  if(path==='/events'){return [{href:'/events',label:'Event details',icon:'calendar',disabled:true},{href:'/events',label:'Your registration & crew',icon:'users',disabled:true}];}
  const event=/^(\/events\/[^/]+)(?:\/registration)?$/.exec(path);

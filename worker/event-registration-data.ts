@@ -10,7 +10,7 @@ import {emailAddress} from './auth/accounts';
 export async function registrationReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_registration_notifications'").first();}
 export async function registrationCapacityReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM pragma_table_info('event_registration_control') WHERE name='capacity'").first();}
 import {NAME_PREFIXES} from '../src/lib/name-prefixes';
-export interface RegistrationSnapshot {state:PreviewRegistrationState;meta:Record<string,unknown>;members:{id:string;name:string;prefix?:string}[]}
+export interface RegistrationSnapshot {state:PreviewRegistrationState;meta:Record<string,unknown>;members:Array<{id:string;name:string;prefix?:string}>}
 export async function registrationSnapshot(db:D1Database,id:string):Promise<RegistrationSnapshot>{
  const configurableCapacity=await registrationCapacityReady(db);
  const result=await db.batch<Record<string,unknown>>([
@@ -23,8 +23,8 @@ export async function registrationSnapshot(db:D1Database,id:string):Promise<Regi
  meta.configurableCapacity=configurableCapacity;
  meta.anonymousDays=Object.fromEntries(result[3].results.map(d=>[String(d.day),Number(d.anonymous)]));
  if(result[1].results.some(p=>p.draft===null)){throw new EventError(503,'Registration history needs review before activation');}
- const parties:Party[]=result[1].results.map(p=>({...JSON.parse(String(p.draft)),owner:String(p.user_id),active:p.status==='registered'}));
- const confirmed:Group[]=[],waiting:Group[]=[];
+ const parties:Array<Party>=result[1].results.map(p=>({...JSON.parse(String(p.draft)),owner:String(p.user_id),active:p.status==='registered'}));
+ const confirmed:Array<Group>=[],waiting:Array<Group>=[];
  for(const row of result[2].results){const list=row.state==='confirmed'?confirmed:waiting;let group=list.find(g=>g.owner===row.user_id&&g.day===row.day&&g.sequence===row.queue_sequence);if(!group){group={owner:String(row.user_id),day:String(row.day),sequence:Number(row.queue_sequence),people:[]};list.push(group);}group.people.push(String(row.person_id));}
  const state:PreviewRegistrationState={revision:Number(meta.revision),sequence:Number(meta.sequence),open:meta.registration_status==='open',ended:Number(meta.ends_at)<=Number(meta.now),cancelled:meta.publication_status==='cancelled',capacity:Number(meta.registrationCapacity),days:result[3].results.map(r=>String(r.day)),maxGuests:Number(meta.max_guests),parties,confirmed,waiting,notices:[]};
  return {meta,state,members:result[1].results.map(p=>({id:String(p.user_id),name:String(p.name),...(p.prefix?{prefix:String(p.prefix)}:{})}))};
@@ -62,7 +62,7 @@ export async function mutateRegistration(db:D1Database,id:string,userId:string,d
  if(state.parties.length>=1000&&!state.parties.some(p=>p.owner===userId)&&action==='save'){throw new EventError(409,'Contact the organizer to register');}
  if(action==='capacity'&&!Number.isSafeInteger(raw.capacity)){throw new EventError(400,'Use a whole-number capacity');}
  const command:PreviewCommand=action==='save'?{action,owner:userId,draft:draftInput(raw.draft)}:action==='cancel'?{action,owner:userId}:action==='capacity'?{action,capacity:Number(raw.capacity)}:{action:action as 'open'|'close'|'cancel-event'};
- let next:PreviewRegistrationState;try{next=changeRegistration(state,Number(raw.revision),command);}catch(e){throw new EventError(state.revision!==raw.revision?409:400,(e as Error).message);}
+ let next:PreviewRegistrationState;try{next=changeRegistration(state,Number(raw.revision),command);}catch(error){throw new EventError(state.revision!==raw.revision?409:400,(error as Error).message);}
  if(action==='capacity'&&!meta.configurableCapacity){throw new EventError(503,'Capacity changes are awaiting their database migration');}
  const payload=JSON.stringify(next.parties.map(p=>({...p,id:crypto.randomUUID()}))),groups=JSON.stringify([...next.confirmed.map(g=>({...g,status:'confirmed'})),...next.waiting.map(g=>({...g,status:'waitlisted'}))]);
  const sessionGuard=manager?eventActor(action==='cancel-event'?'events.cancel':'events.manage_registrations'):memberActor;
@@ -81,7 +81,7 @@ export async function mutateRegistration(db:D1Database,id:string,userId:string,d
  ];
  for(const owner of new Set(next.notices.map(n=>n.owner))){statements.push(db.prepare('INSERT INTO event_registration_notifications(id,operation_id,user_id,event_id,created_at) VALUES (?,?,?,?,unixepoch())').bind(crypto.randomUUID(),raw.operationId,owner,id));}
  if(manager){statements.push(db.prepare('INSERT INTO event_activity(operation_id,occurred_at,actor_id,event_id,event_reference,event_title,operation,fields) VALUES (?,unixepoch(),?,?,?,?,?,?)').bind(raw.operationId,userId,id,id,String(meta.title),action==='cancel-event'?'event.cancel':'event.update',JSON.stringify([action==='capacity'?'capacity':'registration.'+action])));}
- try{await db.batch(statements);}catch(e){if(/malformed JSON|Registration conflict|UNIQUE constraint/i.test(String(e))){throw new EventError(409,'Event, session or registration changed, request already processed, or change limit reached. Reload before trying again; allow ten minutes after repeated changes.');}throw e;}
+ try{await db.batch(statements);}catch(error){if(/malformed JSON|Registration conflict|UNIQUE constraint/i.test(String(error))){throw new EventError(409,'Event, session or registration changed, request already processed, or change limit reached. Reload before trying again; allow ten minutes after repeated changes.');}throw error;}
  return {revision:next.revision};
 }
 
@@ -100,7 +100,7 @@ export async function effectiveRegisteredAttendance(db:D1Database,id:string,snap
  const people=[...new Map(activePeople.map(person=>[person.owner+':'+person.id,person])).values()].map(person=>{
   const confirmedDays=new Set(state.days.filter(day=>state.confirmed.some(g=>g.owner===person.owner&&g.day===day&&g.people.includes(person.id))));
   const correction=corrections.find(c=>c.user_id===person.owner&&c.person_id===person.id);
-  const removed=correction?JSON.parse(correction.removed_days) as string[]:[],added=correction?JSON.parse(correction.added_days) as string[]:[];
+  const removed=correction?JSON.parse(correction.removed_days) as Array<string>:[],added=correction?JSON.parse(correction.added_days) as Array<string>:[];
   return {...person,days:state.days.filter(day=>confirmedDays.has(day)&&!removed.includes(day)||added.includes(day))};
  });
  const count=(day?:string)=>{const present=people.filter(p=>day?p.days.includes(day):p.days.length>0),memberCount=present.filter(p=>p.member).length;return {members:memberCount,guests:present.length-memberCount,total:present.length};};

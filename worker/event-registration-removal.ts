@@ -3,7 +3,7 @@ import {registrationReady,registrationSnapshot} from './event-registration-data'
 // Called inside the existing account-deletion transaction. Removing a member's
 // private party also frees guest places; promotions use the same queue policy.
 export async function registrationRemoval(db:D1Database,userId:string){
- const statements:D1PreparedStatement[]=[],operations:string[]=[];
+ const statements:Array<D1PreparedStatement>=[],operations:Array<string>=[];
  if(!await registrationReady(db)){return {statements,operations};}
  const events=(await db.prepare('SELECT DISTINCT event_id FROM registrations WHERE user_id=?').bind(userId).all<{event_id:string}>()).results;
  for(const {event_id:id} of events){

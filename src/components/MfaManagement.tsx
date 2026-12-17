@@ -11,7 +11,7 @@ import {securityRequest} from '../lib/account-security';
 import '../CSS/MfaEnrollment_style.css';
 
 type Purpose='disable'|'regenerate';
-type Pending={token:string;expiresAt:number;acknowledgment?:string;codes?:string[]};
+type Pending={token:string;expiresAt:number;acknowledgment?:string;codes?:Array<string>};
 export default function MfaManagement({csrf,open,disabled,onOpen,onBusy,onActivated,methods,onToggle}:{csrf:string;open:boolean;disabled:boolean;onOpen:()=>void;onToggle?:()=>void;onBusy:(busy:boolean)=>void;onActivated:()=>Promise<unknown>;methods:{password:boolean}}){
  const [expanded,setExpanded]=useState(open);
  const [regenerationActive,setRegenerationActive]=useState(false),[replacementActive,setReplacementActive]=useState(false);

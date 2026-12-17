@@ -35,7 +35,7 @@ export async function initiateReactivation(db:D1Database,actor:string,version:nu
  RETURNING email_normalized,expires_at`).bind(digest,...(audited?[c.operationId]:[]),userId,userId,c.version,c.issuedAt,c.issuedAt,...guard.values),assertChanged(db),
  ...(audited?[commandReceipt(db,actor,c,'pending'),userEvent(db,'invitation.prepared',actor,userId,c.operationId)]:[]),
  ]);
- const row=results.flatMap(r=>r.results as {email_normalized?:string;expires_at?:number}[]).find(r=>typeof r.email_normalized==='string') as {email_normalized:string;expires_at:number}|undefined;
+ const row=results.flatMap(r=>r.results as Array<{email_normalized?:string;expires_at?:number}>).find(r=>typeof r.email_normalized==='string') as {email_normalized:string;expires_at:number}|undefined;
  if(!row){throw new LifecycleDenied();}
  return {token,digest,email:row.email_normalized,expiresAt:row.expires_at,operationId:c.operationId};
 }
@@ -111,7 +111,7 @@ export async function finishReactivation(db:D1Database,row:NonNullable<Awaited<R
  const values=[row.context_digest,row.user_id,row.auth_version,row.password_hash,verifiedAt,verifiedAt+120,...lease.values,
  ...(factor?[row.user_id,factor,row.recovery_set_id]:[row.user_id])];
  const token=generateToken(),sessionDigest=await digestToken(token,'session');
- const statements:D1PreparedStatement[]=[];
+ const statements:Array<D1PreparedStatement>=[];
  if(factor){
  if(input.method==='totp'){
  const secret=await decryptTotpSecret({ciphertext:row.secret_ciphertext,nonce:row.secret_nonce,keyId:row.key_id},keys,

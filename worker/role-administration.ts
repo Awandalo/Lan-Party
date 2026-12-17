@@ -61,16 +61,16 @@ export async function roleCatalogue(db:D1Database,userId:string,includeMemberCou
    AND NOT EXISTS(SELECT 1 FROM account_lifecycle al WHERE al.user_id=u.id)
    GROUP BY ur.role_id`)]:[]),
  ]);
- const roles=snapshot[1].results as unknown as RoleRow[];
+ const roles=snapshot[1].results as unknown as Array<RoleRow>;
  if(roles.length>200){throw Error('Role catalogue exceeds bound');}
- const permissions=snapshot[2].results as unknown as {id:string;code:string;description:string}[];
+ const permissions=snapshot[2].results as unknown as Array<{id:string;code:string;description:string}>;
  if(permissions.length>100||snapshot[3].results.length>20_000){throw Error('Permission catalogue exceeds bound');}
  const revision=(snapshot[0].results[0] as {revision?:unknown}|undefined)?.revision;
- const memberCounts=includeMemberCounts?snapshot[5].results as unknown as {roleId:string;count:number}[]:[];
+ const memberCounts=includeMemberCounts?snapshot[5].results as unknown as Array<{roleId:string;count:number}>:[];
  if(typeof revision!=='number'||!Number.isSafeInteger(revision)){throw Error('Role revision unavailable');}
  return {revision,administrator:snapshot[4].results.length===1,deletionAvailable:await roleDeletionReady(db),
   roles:includeMemberCounts?roles.map(role=>({...role,assignedMemberCount:Number(memberCounts.find(row=>row.roleId===role.id)?.count??0)})):roles,
-  mappings:snapshot[3].results as unknown as {roleId:string;permissionId:string;grantedAt:number}[],permissions:permissions.map(p=>({...p,protected:PROTECTED_PERMISSIONS.includes(p.code as typeof PROTECTED_PERMISSIONS[number])}))};
+  mappings:snapshot[3].results as unknown as Array<{roleId:string;permissionId:string;grantedAt:number}>,permissions:permissions.map(p=>({...p,protected:PROTECTED_PERMISSIONS.includes(p.code as typeof PROTECTED_PERMISSIONS[number])}))};
 }
 export async function roleActivity(db:D1Database,before:string|null,filters:{date?:string;operation?:string;search?:string;includeNames?:boolean}={}) {
  if(before!==null && (!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n)){throw new RoleInvalid();}
@@ -118,7 +118,7 @@ export async function mutateRole(db:D1Database,userId:string,digest:string,raw:u
  const previous=catalogue.mappings.filter(m=>m.roleId===id).map(m=>m.permissionId).sort();
  const privileged=old?.isProtected===1 || id===ADMIN_ROLE_ID || previous.some(p=>protectedIds.has(p));
  if(!admin && privileged){throw new RoleDenied();}
- const statements:D1PreparedStatement[]=[];
+ const statements:Array<D1PreparedStatement>=[];
  let delta:object,accountId:string|null=null,operation:string;
  if(action==='delete') {
   if(body.confirmed!==true){throw new RoleInvalid();}
@@ -150,7 +150,7 @@ export async function mutateRole(db:D1Database,userId:string,digest:string,raw:u
   if(typeof body.active!=='boolean' || typeof body.protected!=='boolean' || !Array.isArray(body.permissionIds)
    || body.permissionIds.length>100 || new Set(body.permissionIds).size!==body.permissionIds.length
    || body.permissionIds.some(p=>typeof p!=='string'||!catalogue.permissions.some(x=>x.id===p))){throw new RoleInvalid();}
-  const next=(body.permissionIds as string[]).slice().sort();
+  const next=(body.permissionIds as Array<string>).slice().sort();
   if(!admin && (body.protected || old?.isProtected!==undefined && body.protected!==!!old.isProtected || next.some(p=>protectedIds.has(p)))){throw new RoleDenied();}
   const securityChange=!old || old.isActive!==Number(body.active)||old.isProtected!==Number(body.protected)||JSON.stringify(previous)!==JSON.stringify(next);
   if(old && securityChange && await db.prepare('SELECT 1 FROM user_roles WHERE user_id=? AND role_id=?').bind(userId,id).first()){throw new RoleDenied();}

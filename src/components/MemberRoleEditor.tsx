@@ -9,14 +9,14 @@ import {useMemberLifecycle} from '../lib/use-member-lifecycle';
 import {saveMemberChanges,toggleRoleChange} from '../lib/member-save';
 import type {AccountCommand,RoleChange} from '../lib/member-save';
 import MemberAccountControl from './MemberAccountControl';
-function ReviewMember({identity,summary,onConfirm,onClose}:{identity:string;summary:string[];onConfirm:()=>void;onClose:()=>void}){
+function ReviewMember({identity,summary,onConfirm,onClose}:{identity:string;summary:Array<string>;onConfirm:()=>void;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),[checked,setChecked]=useState(false);
  useEffect(()=>{dialog.current?.showModal();},[]);
  return <dialog className="role-wizard member-review" ref={dialog} aria-label="Review member changes" onClose={onClose}><h2>Review member changes</h2><p>{identity}</p><ul>{summary.map((line,index)=><li key={index}>{line}</li>)}</ul><p>Role changes save individually, removals first. If any step fails, remaining changes stop. Saved changes are not automatically undone. Invitation delivery is separate from recipient activation.</p><button type="button" className="member-state-switch" role="switch" aria-checked={checked} onClick={()=>setChecked(value=>!value)}><span aria-hidden="true"/><span>I reviewed these member changes</span></button><div className="wizard-actions"><button className="button button-secondary" onClick={()=>dialog.current?.close()}>Back to editing</button><button className="button" disabled={!checked} onClick={()=>{onConfirm();dialog.current?.close();}}>Confirm review</button></div></dialog>;
 }
 export default function MemberRoleEditor({userId,eligible,fallback,memberLabel='',children}:{userId:string;eligible:boolean;fallback:ReactNode;memberLabel?:string;children:(editor:ReactNode,actions:ReactNode,accountEditor?:ReactNode)=>ReactNode}){
  const auth=useAuth(),read=useRoleRead<Catalogue>('/api/manage/users/'+userId+'/roles'),lifecycle=useMemberLifecycle(userId);
- const [changes,setChanges]=useState<RoleChange[]>([]),[intent,setIntent]=useState<AccountCommand|null>(null),[query,setQuery]=useState(''),[active,setActive]=useState(-1);
+ const [changes,setChanges]=useState<Array<RoleChange>>([]),[intent,setIntent]=useState<AccountCommand|null>(null),[query,setQuery]=useState(''),[active,setActive]=useState(-1);
  const [pending,setPending]=useState(false),[feedback,setFeedback]=useState(''),[accountFeedback,setAccountFeedback]=useState(''),[blocked,setBlocked]=useState(false),[review,setReview]=useState(false),[reviewOpen,setReviewOpen]=useState(false),[message,setMessage]=useState('');
  const id=useId(),saving=useRef(false),context=auth.session?.account.userId+':'+auth.session?.csrfToken,currentContext=useRef(context);currentContext.current=context;
  useEffect(()=>{currentContext.current=context;setChanges([]);setIntent(null);setReview(false);setReviewOpen(false);setFeedback('');setAccountFeedback('');setBlocked(false);return()=>{currentContext.current='';};},[context]);

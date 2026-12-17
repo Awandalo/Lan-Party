@@ -36,7 +36,7 @@ export default {
           new Request('https://example.test/api/change', { method, headers: { ...base, ...overrides } });
         check(await isValidMutationRequest(make(), 'https://example.test', digest, secret), 'Valid mutation');
         for (const method of ['GET', 'HEAD', 'OPTIONS']) {check(!await isValidMutationRequest(make({}, method), 'https://example.test', digest, secret), 'No mutation through GET');}
-        const invalidHeaders: Record<string, string>[] = [{ Origin: '' }, { Origin: 'null' }, { Origin: 'https://evil.test' },
+        const invalidHeaders: Array<Record<string, string>> = [{ Origin: '' }, { Origin: 'null' }, { Origin: 'https://evil.test' },
           { Origin: 'https://example.test.evil.test' }, { 'Content-Type': 'text/plain' },
           { 'Content-Type': 'application/x-www-form-urlencoded' }, { 'X-LAN-Request': '' },
           { 'X-CSRF-Token': '' }, { 'X-CSRF-Token': '00'.repeat(32) }];

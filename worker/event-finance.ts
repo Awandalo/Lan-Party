@@ -33,7 +33,7 @@ export async function eventFinance(request:Request,env:AuthenticationEnvironment
   if(request.method==='POST'){
    if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
    const reader=request.body?.getReader();if(!reader){throw new EventError(400,'Invalid request');}
-   const chunks:Uint8Array[]=[];let size=0;for(;;){const part=await reader.read();if(part.done){break;}size+=part.value.byteLength;if(size>4096){await reader.cancel();throw new EventError(413,'Request too large');}chunks.push(part.value);}
+   const chunks:Array<Uint8Array>=[];let size=0;for(;;){const part=await reader.read();if(part.done){break;}size+=part.value.byteLength;if(size>4096){await reader.cancel();throw new EventError(413,'Request too large');}chunks.push(part.value);}
    let raw:unknown;try{const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}raw=JSON.parse(new TextDecoder('utf-8',{fatal:true,ignoreBOM:false}).decode(bytes));}catch{throw new EventError(400,'Invalid request');}
    if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Invalid request');}
    if(['payment-info-preview','send-payment-info'].includes(String((raw as Record<string,unknown>).action))){
@@ -58,5 +58,5 @@ export async function eventFinance(request:Request,env:AuthenticationEnvironment
   const valid=revision===undefined?await env.DB.prepare(`SELECT 1 WHERE ${guard}`).bind(account.userId,digest).first():await env.DB.prepare(`SELECT 1 FROM event_management WHERE event_id=? AND revision=? AND ${guard}`).bind(match[1],revision,account.userId,digest,...canManagePayments?[account.userId,digest]:[]).first();
   if(!valid){return reply(409,{error:'Event or session changed. Reload before continuing'});}
   return reply(200,data);
- }catch(e){if(e instanceof EventError){return reply(e.status,{error:e.message});}return reply(503,{error:'Finalization could not be confirmed. Reload and check the event before trying again'});}
+ }catch(error){if(error instanceof EventError){return reply(error.status,{error:error.message});}return reply(503,{error:'Finalization could not be confirmed. Reload and check the event before trying again'});}
 }

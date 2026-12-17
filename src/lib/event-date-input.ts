@@ -40,9 +40,9 @@ export function eventInputErrors(value:EventDateInput,original?:number){
  if(!/^(?:[01]\d|2[0-3])$/.test(value.hour)){errors.hour='Choose an hour from 00 to 23.';}
  if(!/^\d{2}$/.test(value.minute)||Number(value.minute)>59){errors.minute='Choose minutes 00, 15, 30 or 45.';}
  if(!Object.values(errors).some(Boolean)){
-  try{resolveEventInput(value,original);}catch(e){
-   if(!['00','15','30','45'].includes(value.minute)){errors.minute=(e as Error).message;}
-   else {errors.hour=errors.minute=(e as Error).message;}
+  try{resolveEventInput(value,original);}catch(error){
+   if(!['00','15','30','45'].includes(value.minute)){errors.minute=(error as Error).message;}
+   else {errors.hour=errors.minute=(error as Error).message;}
   }
  }
  return errors;

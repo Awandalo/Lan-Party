@@ -17,7 +17,7 @@ export default function NewFeedbackDialog({onClose,onCreated}:{onClose:(attempte
    const result=await request<{requestId:string}>('/api/feedback/requests',{operationId:operation.current,kind,title,description});
    if(!active.current){return;}
    refresh();onCreated(result.requestId);
-  }catch(e){if(active.current){setError((e as Error).message);setUncertain(e instanceof FeedbackFailure&&e.uncertain);}}
+  }catch(error_){if(active.current){setError((error_ as Error).message);setUncertain(error_ instanceof FeedbackFailure&&error_.uncertain);}}
   finally{sending.current=false;if(active.current){setPending(false);}}
  }
  return <dialog ref={dialog} className="role-wizard feedback-dialog" aria-labelledby="feedback-create-heading"

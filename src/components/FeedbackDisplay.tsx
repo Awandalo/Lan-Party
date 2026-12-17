@@ -7,7 +7,7 @@ export function FeedbackDelta({text}:{text:string}){
  try{
   const delta:unknown=JSON.parse(text);
   if(!delta||typeof delta!=='object'||Array.isArray(delta)){throw Error('Invalid change details');}
-  const pairs=Object.entries(delta) as [string,{before:unknown;after:unknown}][];
+  const pairs=Object.entries(delta) as Array<[string,{before:unknown;after:unknown}]>;
   if(pairs.some(([,value])=>!value||typeof value!=='object'||Array.isArray(value)||!Object.hasOwn(value,'before')||!Object.hasOwn(value,'after'))){throw Error('Invalid field details');}
   // Older records include both triage fields even when just one changed.
   // Filter presentation only; retain the original event and independent values.

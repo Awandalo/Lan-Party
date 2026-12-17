@@ -19,8 +19,8 @@ export async function reviewSnapshot(db:D1Database,id:string,userId:string){
  const people=(projection.participants??[]).map(p=>{
   const registrationId=String(rows[1].results.find(r=>r.user_id===p.owner)!.id);
   const review=rows[0].results.find(r=>r.registration_id===registrationId&&r.person_id===p.id);
-  const removed:string[]=review?JSON.parse(String(review.removed_days)):[];
-  const added:string[]=review?JSON.parse(String(review.added_days)):[];
+  const removed:Array<string>=review?JSON.parse(String(review.removed_days)):[];
+  const added:Array<string>=review?JSON.parse(String(review.added_days)):[];
   const confirmed=p.places.filter(d=>d.status==='confirmed').map(d=>d.day);
   return {registrationId,owner:p.owner,id:p.id,name:p.name,kind:p.kind,confirmed,days:snapshot.state.days.filter(d=>confirmed.includes(d)&&!removed.includes(d)||added.includes(d)),complimentary:review?.complimentary===1};
  });
@@ -41,10 +41,10 @@ export async function writeReview(db:D1Database,id:string,userId:string,digest:s
  if(snapshot.meta.publication_status!=='published'){throw new EventError(409,'This event cannot be reviewed');}
  const person=people.find(p=>p.registrationId===raw.registrationId&&p.id===raw.personId);
  if(action!=='instructions'&&!person){throw new EventError(400,'Participant not found');}
- let removed:string[]=[],added:string[]=[],detail:object,paymentUrl='',instructions='';
+ let removed:Array<string>=[],added:Array<string>=[],detail:object,paymentUrl='',instructions='';
  if(action==='attendance'){
   if(!Array.isArray(raw.days)||raw.days.length>31||new Set(raw.days).size!==raw.days.length||!raw.days.every(d=>typeof d==='string'&&snapshot.state.days.includes(d))){throw new EventError(400,'Choose only valid event days');}
-  removed=person!.confirmed.filter(d=>!(raw.days as string[]).includes(d));added=(raw.days as string[]).filter(d=>!person!.confirmed.includes(d));detail={before:person!.days,after:raw.days};
+  removed=person!.confirmed.filter(d=>!(raw.days as Array<string>).includes(d));added=(raw.days as Array<string>).filter(d=>!person!.confirmed.includes(d));detail={before:person!.days,after:raw.days};
  }else if(action==='complimentary'){
   if(typeof raw.complimentary!=='boolean'){throw new EventError(400,'Choose Pay or Free');}
   detail={before:person!.complimentary,after:raw.complimentary};
@@ -53,13 +53,13 @@ export async function writeReview(db:D1Database,id:string,userId:string,digest:s
   if(paymentUrl&&!validPaymentRequestUrl(paymentUrl)){throw new EventError(400,'Use a full HTTPS payment request link from '+paymentRequestProviders);}
   detail={fields:['payment instructions']};
  }
- const values:unknown[]=[id,raw.revision,userId,digest];if(finance){values.push(userId,digest);}
+ const values:Array<unknown>=[id,raw.revision,userId,digest];if(finance){values.push(userId,digest);}
  const guard=db.prepare(`UPDATE event_management SET revision=revision+1 WHERE event_id=? AND revision=? AND ${eventActor('events.manage_registrations')} ${finance?'AND '+eventActor('finance.manage'):''} AND EXISTS(SELECT 1 FROM events e WHERE e.id=event_id AND e.publication_status='published') AND (SELECT count(*) FROM event_review_activity WHERE actor_id=? AND occurred_at>unixepoch()-600)<40`).bind(...values,userId);
  const statements=[guard,db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('Review conflict') END")];
  if(action==='attendance'){statements.push(db.prepare(`INSERT INTO event_attendance_review(registration_id,person_id,removed_days,added_days) VALUES (?,?,?,?) ON CONFLICT(registration_id,person_id) DO UPDATE SET removed_days=excluded.removed_days,added_days=excluded.added_days`).bind(person!.registrationId,person!.id,JSON.stringify(removed),JSON.stringify(added)));}
  if(action==='complimentary'){statements.push(db.prepare(`INSERT INTO event_attendance_review(registration_id,person_id,complimentary) VALUES (?,?,?) ON CONFLICT(registration_id,person_id) DO UPDATE SET complimentary=excluded.complimentary`).bind(person!.registrationId,person!.id,raw.complimentary?1:0));}
  if(action==='instructions'){statements.push(db.prepare(`INSERT INTO event_payment_instructions(event_id,payment_url,instructions) VALUES (?,?,?) ON CONFLICT(event_id) DO UPDATE SET payment_url=excluded.payment_url,instructions=excluded.instructions`).bind(id,paymentUrl,instructions));}
  statements.push(db.prepare('INSERT INTO event_review_activity(operation_id,event_id,actor_id,registration_id,person_id,person_name,action,reason,detail,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,unixepoch())').bind(raw.operationId,id,userId,person?.registrationId??null,person?.id??null,person?.name??null,action,reason,JSON.stringify(detail)));
- try{await db.batch(statements);}catch(e){if(/malformed JSON|UNIQUE constraint/i.test(String(e))){throw new EventError(409,'Event or permission changed, change already saved, or review limit reached. Reload before trying again.');}throw e;}
+ try{await db.batch(statements);}catch(error){if(/malformed JSON|UNIQUE constraint/i.test(String(error))){throw new EventError(409,'Event or permission changed, change already saved, or review limit reached. Reload before trying again.');}throw error;}
  return {revision:Number(raw.revision)+1};
 }

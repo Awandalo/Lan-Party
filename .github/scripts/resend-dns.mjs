@@ -110,14 +110,15 @@ export async function publishResendDNS({ token, fetcher = fetch, report = () => 
   return results;
 }
 
+const report = line => {
+  console.log(line);
+  if (process.env.GITHUB_STEP_SUMMARY) {appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`);}
+};
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     if (process.argv.length !== 2) {throw new Error('This workflow accepts no command-line inputs.');}
     assertTrustedRun(process.env);
-    const report = line => {
-      console.log(line);
-      if (process.env.GITHUB_STEP_SUMMARY) {appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`);}
-    };
     await publishResendDNS({ token: process.env.CLOUDFLARE_DNS_API_TOKEN, report });
   } catch (error) {
     console.error(error instanceof Error ? error.message : 'DNS operation failed; inspect the run.');

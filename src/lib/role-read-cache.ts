@@ -5,7 +5,7 @@ export interface RoleReadResult {data: unknown; message: string; loading: boolea
 // IDs; never persist them or carry them across session/authorization boundaries.
 export class RoleReadCache {
  private context = '';
- private sections: Section[] = [];
+ private sections: Array<Section> = [];
  private generation = 0;
  private revision = 0;
  private entries = new Map<string, RoleReadResult>();

@@ -2,7 +2,7 @@ import {useId} from 'react';
 import {ACHIEVEMENTS} from '../lib/achievements';
 import type {AchievementAward,AchievementTitleChoice} from '../lib/achievements';
 
-export default function AchievementTitlePicker({awards,choice,available,busy,onChange}:{awards:AchievementAward[];choice:AchievementTitleChoice;available:boolean;busy:boolean;onChange:(choice:AchievementTitleChoice)=>void}){
+export default function AchievementTitlePicker({awards,choice,available,busy,onChange}:{awards:Array<AchievementAward>;choice:AchievementTitleChoice;available:boolean;busy:boolean;onChange:(choice:AchievementTitleChoice)=>void}){
  const id=useId(),help=id+'-help';
  return <div className="display-case-title-choice">
   <label htmlFor={id}>Achievement title</label>

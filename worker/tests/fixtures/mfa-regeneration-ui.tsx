@@ -18,7 +18,7 @@ const originalNow=Date.now.bind(Date),nativeSetTimeout=window.setTimeout.bind(wi
 let offset=0;
 Date.now=()=>originalNow()+offset;
 const timers=new Map<number,{at:number;run:()=>void}>();
-window.setTimeout=((handler:TimerHandler,delay=0,...args:unknown[])=>{
+window.setTimeout=((handler:TimerHandler,delay=0,...args:Array<unknown>)=>{
  if(typeof handler!=='function'){throw Error('String timer forbidden in fixture');}
  const run=()=>handler(...args),id=nativeSetTimeout(()=>{timers.delete(id);run();},delay);
  timers.set(id,{at:Date.now()+delay,run});return id;
@@ -29,10 +29,11 @@ const perfDelay=Number(fixtureParams.get('delay')??0);
 if(fixtureParams.has('stale-primary')){primary=false;}
 if(fixtureParams.has('pending-enrollment')){operation=true;}
 const perfStarted=performance.now(),perfCounts:Record<string,number>={},perfTimes:Record<string,number>={};
-let clickAt=0;const cardHeights:number[]=[],panelHeights:number[]=[];
+let clickAt=0;const cardHeights:Array<number>=[],panelHeights:Array<number>=[];
 const meter=document.createElement('pre');meter.style.whiteSpace='pre-wrap';meter.style.overflowWrap='anywhere';meter.setAttribute('aria-label','Safe performance measurements');document.body.append(meter);
+const elapsed=()=>Math.round(performance.now()-perfStarted);
+
 function measure(){
- const elapsed=()=>Math.round(performance.now()-perfStarted);
  const panel=document.querySelector('[aria-label="Recovery code regeneration"]');if(panel){const height=Math.round(panel.getBoundingClientRect().height);if(panelHeights.at(-1)!==height){panelHeights.push(height);}}
  const card=document.querySelector('.account-security-page .account-security-card');if(card){const height=Math.round(card.getBoundingClientRect().height);if(cardHeights.at(-1)!==height){cardHeights.push(height);}}
  if(Array.from(document.querySelectorAll('h1')).some(h=>h.textContent==='Account security')&&!('shell' in perfTimes)){perfTimes.shell=elapsed();}

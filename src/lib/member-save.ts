@@ -2,13 +2,13 @@ export interface AccountSnapshot {version:number;issuedAt:number;status:string;o
 export interface AccountCommand {operationId:string;userId:string;action:'invite'|'disable'|'cancel';version:number;issuedAt:number;invitationId:string|null}
 export interface RoleChange {roleId:string;action:'assign'|'remove'}
 export interface RoleCommand extends RoleChange {operationId:string;accountId:string;revision:number}
-export interface MemberSaveResult {roleSaved:boolean;savedRoleIds:string[];accountSaved:boolean;accountOutcome?:string;message:string;uncertain:boolean}
-export function toggleRoleChange(changes:RoleChange[],roleId:string,assigned:boolean):RoleChange[] {
+export interface MemberSaveResult {roleSaved:boolean;savedRoleIds:Array<string>;accountSaved:boolean;accountOutcome?:string;message:string;uncertain:boolean}
+export function toggleRoleChange(changes:Array<RoleChange>,roleId:string,assigned:boolean):Array<RoleChange> {
  return changes.some(c=>c.roleId===roleId)?changes.filter(c=>c.roleId!==roleId):[...changes,{roleId,action:assigned?'remove':'assign'}];
 }
 export const accountOutcomeLabels:Record<string,string>={accepted:'Invitation requested; account remains disabled until recipient verification.',disabled:'Account disabled. Sessions and pending operations revoked.',cancelled:'Pending invitation cancelled. Account remains disabled.',completed:'Recipient already completed reactivation. Account is active.',superseded:'This invitation was replaced by a newer request.',unconfirmed:'Email delivery was not confirmed. This unfinished attempt was cancelled.',pending:'Invitation result is pending or unknown. No automatic resend was made.'};
-export async function saveMemberChanges(transport:typeof fetch,csrf:string,userId:string,roles:RoleCommand[],account:AccountCommand|null,current:()=>boolean):Promise<MemberSaveResult> {
- const savedRoleIds:string[]=[];
+export async function saveMemberChanges(transport:typeof fetch,csrf:string,userId:string,roles:Array<RoleCommand>,account:AccountCommand|null,current:()=>boolean):Promise<MemberSaveResult> {
+ const savedRoleIds:Array<string>=[];
  const summary=()=>savedRoleIds.length===1&&roles.length===1?'Role change saved. ':savedRoleIds.length?savedRoleIds.length+' of '+roles.length+' role changes saved. ':'';
  const result=(message:string,uncertain=false,accountSaved=false,accountOutcome?:string)=>({roleSaved:savedRoleIds.length>0,savedRoleIds:[...savedRoleIds],accountSaved,accountOutcome,message:summary()+message,uncertain});
  if(new Set(roles.map(r=>r.roleId)).size!==roles.length){return result('Duplicate role changes rejected. Review before saving.');}

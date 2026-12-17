@@ -3,7 +3,7 @@ import type {CrewCounts} from '../lib/event-registration-api';
 import RegistrationPersonCard from './RegistrationPersonCard';
 import {useEffect,useState} from 'react';
 import {registrationDate} from '../lib/event-registration';
-export default function RegistrationCrew({members,day,onReset,filters,counts}:{members:{id:string;name:string;prefix?:string;badgeCode?:string|null;rankCode?:string|null;days:string[]}[];day:string|null;onReset:()=>void;filters?:ReactNode;counts?:CrewCounts}){
+export default function RegistrationCrew({members,day,onReset,filters,counts}:{members:Array<{id:string;name:string;prefix?:string;badgeCode?:string|null;rankCode?:string|null;days:Array<string>}>;day:string|null;onReset:()=>void;filters?:ReactNode;counts?:CrewCounts}){
  const [visible,setVisible]=useState(24);
  useEffect(()=>setVisible(24),[day]);
  const roster=members.map(m=>({...m,days:m.days.filter(d=>!day||d===day)})).filter(m=>m.days.length);

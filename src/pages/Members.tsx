@@ -15,7 +15,7 @@ function date(value:number){const d=new Date(value*1000);return Number.isFinite(
 export default function Members(){
  const {userId}=useParams();
  const [search,setSearch]=useState(''),[status,setStatus]=useState('active');
- const [criteria,setCriteria]=useState({search:'',status:'active'}),[cursors,setCursors]=useState<string[]>([]);
+ const [criteria,setCriteria]=useState({search:'',status:'active'}),[cursors,setCursors]=useState<Array<string>>([]);
  const params=new URLSearchParams({...criteria,limit:'20'}),cursor=cursors.at(-1);
  if(cursor!==undefined){params.set('cursor',cursor);}
  const href=userId?'/api/manage/users/'+encodeURIComponent(userId):'/api/manage/users?'+params.toString();

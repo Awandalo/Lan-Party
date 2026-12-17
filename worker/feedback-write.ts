@@ -7,7 +7,7 @@ async function rateStatements(db:D1Database,c:FeedbackContext,kind:'create'|'rep
  const key=await crypto.subtle.importKey('raw',bytes,{name:'HMAC',hash:'SHA-256'},false,['sign']);
  const now=(await db.prepare('SELECT unixepoch() n').first<number>('n'))!;
  await db.prepare('DELETE FROM registration_rate_limits WHERE key_hash IN (SELECT key_hash FROM registration_rate_limits WHERE expires_at<=? ORDER BY expires_at LIMIT 100)').bind(now).run();
- const statements:D1PreparedStatement[]=[];
+ const statements:Array<D1PreparedStatement>=[];
  for(const [scope,identity,seconds,limit] of [['account',c.userId,kind==='create'?86_400:3600,kind==='create'?5:10],['ip',c.ip,3600,kind==='create'?20:60],['global','all',3600,kind==='create'?100:500]] as const){
   const window=Math.floor(now/seconds)*seconds,digest=toHex(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(JSON.stringify(['lan-party:feedback:v1',kind,scope,window,identity])))));
   if((await db.prepare('SELECT hits FROM registration_rate_limits WHERE key_hash=?').bind(digest).first<number>('hits')??0)>=limit){throw new FeedbackError(429,'Feedback limit reached. Please try later.');}
@@ -15,7 +15,7 @@ async function rateStatements(db:D1Database,c:FeedbackContext,kind:'create'|'rep
  }
  return statements;
 }
-function input(raw:Record<string,unknown>,fields:string[]){if(Object.keys(raw).some(k=>!fields.includes(k))){throw new FeedbackError(400,'Unexpected field');}}
+function input(raw:Record<string,unknown>,fields:Array<string>){if(Object.keys(raw).some(k=>!fields.includes(k))){throw new FeedbackError(400,'Unexpected field');}}
 function operation(raw:Record<string,unknown>){if(!feedbackUUID.test(String(raw.operationId))){throw new FeedbackError(400,'Invalid operation');}return String(raw.operationId);}
 export async function feedbackWrite(db:D1Database,c:FeedbackContext,admin:boolean,id:string|null,action:string,raw:Record<string,unknown>){
  if(!id){
@@ -46,7 +46,7 @@ export async function feedbackWrite(db:D1Database,c:FeedbackContext,admin:boolea
  const replay=await db.prepare('SELECT actor_id,operation_hash FROM feedback_events WHERE request_id=? AND operation_id=?').bind(id,op).first<{actor_id:string;operation_hash:string}>();
  if(replay){if(replay.actor_id!==c.userId||replay.operation_hash!==hash){throw new FeedbackError(409,'Operation content changed');}return {requestId:id};}
  let eventKind:string,notification='none',body:string|null=null,delta:object|null=null;
- const edits:D1PreparedStatement[]=[],limits:D1PreparedStatement[]=[];
+ const edits:Array<D1PreparedStatement>=[],limits:Array<D1PreparedStatement>=[];
  if(action==='replies'){
   input(raw,['operationId','body']);body=feedbackText(raw.body,2000,true);
   if(!admin&&closed(old.progress)){throw new FeedbackError(409,'This request is read-only. An administrator can reopen it.');}

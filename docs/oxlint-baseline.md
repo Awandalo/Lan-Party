@@ -108,5 +108,10 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 - `react/no-unescaped-entities` escapes JSX apostrophes without changing the displayed text.
 - `unicorn/numeric-separators-style` groups digits in numeric literals while preserving their values.
 - `unicorn/prefer-string-replace-all` uses explicit replace-all calls for global substitutions.
+- `typescript/array-type` uses the preset's generic array spelling.
+- `unicorn/catch-error-name` standardizes catch binding names.
+- `unicorn/consistent-function-scoping` moves helpers to the smallest scope that contains the values they use.
+- `preserve-caught-error` retains the cause of Event Editor date errors. The email adapter's scoped exception preserves its sanitized provider-error boundary.
+- `react/purity` moves the registration deadline clock into an external store that updates the menu when the event ends.
 
 Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.

@@ -16,7 +16,7 @@ import {eventDocument,validateEventDocument} from '../lib/event-document';
 import EventDescription from './EventDescription';
 const RichTextEditor=lazy(()=>import('./EventRichTextEditor'));
 
-export default function EventEditor({row,duplicate,templates,pending,message,onSave,onCancel,achievementsAvailable=false}:{row:ManagedEvent|null;duplicate:boolean;achievementsAvailable?:boolean;templates:LocationRow[];pending:boolean;message:string;onSave:(body:object)=>Promise<void>;onCancel:()=>void}){
+export default function EventEditor({row,duplicate,templates,pending,message,onSave,onCancel,achievementsAvailable=false}:{row:ManagedEvent|null;duplicate:boolean;achievementsAvailable?:boolean;templates:Array<LocationRow>;pending:boolean;message:string;onSave:(body:object)=>Promise<void>;onCancel:()=>void}){
  const creating=!row||duplicate,access=useAdministration(),dialog=useRef<HTMLDialogElement>(null),form=useRef<HTMLFormElement>(null),stepHeading=useRef<HTMLHeadingElement>(null),heading=useId();
  const [step,setStep]=useState(0),[title,setTitle]=useState(duplicate?'':row?.title??''),[description,setDescription]=useState(()=>eventDocument(row?.description??''));
  const originalStart=!duplicate?row?.startsAt??undefined:undefined,originalEnd=!duplicate?row?.endsAt??undefined:undefined;
@@ -37,9 +37,9 @@ export default function EventEditor({row,duplicate,templates,pending,message,onS
  const [rentalInput,setRentalInput]=useState<string|null>(null);
  const template=templates.find(t=>t.id===locationId),snapshot=row?.venue??template,capacity=row?.capacity??template?.capacity,copiedRental=row?.rentalCents??template?.rentalCents,rentalText=rentalInput??euroAmount(copiedRental??0);
  let rental=copiedRental??0;try{rental=eventRentalCents(rentalText);}catch{/* Explain invalid amounts before advancing. */}
- function times(){let starts:number,ends:number;try{starts=resolveEventInput(start,originalStart);}catch(e){throw Error('Start: '+(e as Error).message);}try{ends=resolveEventInput(end,originalEnd);}catch(e){throw Error('End: '+(e as Error).message);}return {starts,ends};}
+ function times(){let starts:number,ends:number;try{starts=resolveEventInput(start,originalStart);}catch(error){throw Error('Start: '+(error as Error).message,{cause:error});}try{ends=resolveEventInput(end,originalEnd);}catch(error){throw Error('End: '+(error as Error).message,{cause:error});}return {starts,ends};}
  let starts:number|null=null,ends:number|null=null;try{({starts,ends}=times());}catch{/* Show field errors before advancing. */}
- let dates:string[]=[];try{if(starts!==null&&ends!==null){dates=eventDates(starts,ends);}}catch{/* Explain invalid ranges before advancing. */}
+ let dates:Array<string>=[];try{if(starts!==null&&ends!==null){dates=eventDates(starts,ends);}}catch{/* Explain invalid ranges before advancing. */}
  useEffect(()=>{const trigger=document.activeElement;dialog.current?.showModal();return()=>{if(trigger instanceof HTMLElement&&trigger.isConnected){trigger.focus();}};},[]);
  useEffect(()=>{stepHeading.current?.focus();},[step]);
  function payload(){

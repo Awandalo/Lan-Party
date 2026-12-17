@@ -9,8 +9,8 @@ const params=new URLSearchParams(location.search);
 if(params.has('mode')){sessionStorage.setItem('locations-fixture-mode',params.get('mode')!);}
 const allSections=sessionStorage.getItem('locations-fixture-mode')==='admin';
 let denied=false;
-const rows:LocationRow[]=[{id:'10000000-0000-4000-8000-000000000001',name:'Fictional LAN Hall',addressLine:'Example Street 1',postalCode:'0000 AA',city:'Example Town',countryCode:'NL',instructions:'Parking at the side entrance.\nBring a power strip.',capacity:32,rentalCents:15_000,directionsUrl:null,active:1,revision:0}];
-const entries:object[]=[];
+const rows:Array<LocationRow>=[{id:'10000000-0000-4000-8000-000000000001',name:'Fictional LAN Hall',addressLine:'Example Street 1',postalCode:'0000 AA',city:'Example Town',countryCode:'NL',instructions:'Parking at the side entrance.\nBring a power strip.',capacity:32,rentalCents:15_000,directionsUrl:null,active:1,revision:0}];
+const entries:Array<object>=[];
 window.fetch=async(input,options)=>{
  const url=new URL(String(input),location.origin);
  if(url.pathname==='/api/auth/session'){return Response.json({account:{userId:'fictional-viewer',nickname:'Fictional manager',memberNumber:'11'},csrfToken:'a'.repeat(64),emailVerified:true});}

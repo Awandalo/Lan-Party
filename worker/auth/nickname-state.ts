@@ -24,9 +24,9 @@ export async function changeParticipantNickname(db: D1Database, userId: string,
   return record.nickname === nickname ? 'unchanged' : 'cooldown';
 }
 
-export function inspectLegacyNicknames(records: readonly { userId: string; nickname: unknown }[]) {
-  const issues: { userId: string; reason: 'missing' | 'invalid' | 'duplicate' }[] = [];
-  const keys = new Map<string, string[]>();
+export function inspectLegacyNicknames(records: ReadonlyArray<{ userId: string; nickname: unknown }>) {
+  const issues: Array<{ userId: string; reason: 'missing' | 'invalid' | 'duplicate' }> = [];
+  const keys = new Map<string, Array<string>>();
   for (const record of records) {
     if (record.nickname === null || record.nickname === undefined) {
       issues.push({ userId: record.userId, reason: 'missing' });
