@@ -17,7 +17,7 @@ const accepted = { message: 'If an eligible unverified account exists, a verific
 const badToken = { error: 'This verification link is invalid, expired or already used. Request a new email.' };
 function reply(status: number, body: object) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
-    ...(status === 429 ? { 'Retry-After': '3600' } : {}) } });
+    ...(status === 429 && { 'Retry-After': '3600' }) } });
 }
 export async function verification(request: Request, env: AuthenticationEnvironment): Promise<Response> {
   const url = new URL(request.url), action = url.pathname.split('/').pop();

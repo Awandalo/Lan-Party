@@ -44,7 +44,7 @@ async function local(run, overrides = {}) {
     for (const statements of migrations) {await db.batch(statements.map(s => db.prepare(s)));}
     let ordinal = 0;
     const request = (action, input, headers = {}, options = {}) => instance.dispatchFetch(base + action, {
-      method: input === undefined ? 'GET' : 'POST', ...(input === undefined ? {} : { body: JSON.stringify(input) }), ...options,
+      method: input === undefined ? 'GET' : 'POST', ...(input !== undefined && { body: JSON.stringify(input) }), ...options,
       headers: { Origin: origin, 'X-LAN-Request': '1', 'Content-Type': 'application/json',
         'CF-Connecting-IP': `203.0.113.${++ordinal}`, ...headers } });
     const register = async (input = profile) => {

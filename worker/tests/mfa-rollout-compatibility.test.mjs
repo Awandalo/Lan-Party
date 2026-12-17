@@ -25,7 +25,7 @@ test('password-only Worker supports retained schema and reviewed migrations with
    while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete fixture SQL');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
   }
   assert.equal(migrations.length,expectedHistory.length);for(const parts of migrations.slice(0,12)){await db.batch(parts.map(s=>db.prepare(s)));}
-  const request=(action,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+action,{method:input===undefined?'GET':'POST',headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json',...headers},...(input===undefined?{}:{body:JSON.stringify(input)})});
+  const request=(action,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+action,{method:input===undefined?'GET':'POST',headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json',...headers},...(input!==undefined && {body:JSON.stringify(input)})});
   const profile={email:'rollout@example.test',nickname:'Rollout Fixture',firstName:'Fictional',lastName:'Tester',password:'fictional rollout password'};
   assert.equal((await request('register',profile)).status,202);
   const link=new URL((await(await instance.dispatchFetch(origin+'/fixture')).json()).url),proof=new URLSearchParams(link.hash.slice(1));

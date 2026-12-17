@@ -53,7 +53,7 @@ export async function verifyTotp(secret:string,token:string,now:number,afterStep
   serverTime(now);if(!Number.isSafeInteger(afterStep)||afterStep< -1){throw Error('MFA step unavailable');}
   if(!/^\d{6}$/.test(token)){return null;}
   const result=await verify({secret:secretBytes(secret),token,crypto:otpCrypto,algorithm:'sha1',digits:6,period:30,
-    epoch:now,epochTolerance:30,...(afterStep>=0?{afterTimeStep:afterStep}:{})});
+    epoch:now,epochTolerance:30,...(afterStep>=0 && {afterTimeStep:afterStep})});
   return result.valid?result.timeStep:null;
 }
 export function provisioningUri(secret:string,label:string){

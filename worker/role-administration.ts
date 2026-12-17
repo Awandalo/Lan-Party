@@ -44,11 +44,14 @@ const actorSql=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u
  AND ${mfaSessionCondition} AND (${administratorPredicate()} OR ${grantSql}))`;
 const assertOne=(db:D1Database)=>db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('RBAC conflict') END");
 interface RoleRow {id:string;code:string;name:string;description:string|null;isActive:number;isProtected:number}
+interface PermissionRow {id:string;code:string;description:string}
+interface MappingRow {roleId:string;permissionId:string;grantedAt:number}
+interface MemberCountRow {roleId:string;count:number}
 const roleColumns='id,code,name,description,is_active AS isActive,is_protected AS isProtected';
 export async function roleCatalogue(db:D1Database,userId:string,includeMemberCounts=false) {
  // A version must describe these exact rows. Separate reads could attach a newer
  // revision to stale definitions and allow a subsequent editor to lose a change.
- const snapshot=await db.batch([
+ const snapshot=await db.batch<RoleRow|PermissionRow|MappingRow|MemberCountRow|{revision:number}|{allowed:number}>([
   db.prepare('SELECT revision FROM rbac_state WHERE id=1'),
   db.prepare(`SELECT ${roleColumns} FROM roles ORDER BY code LIMIT 201`),
   db.prepare('SELECT id,code,description FROM permissions ORDER BY code LIMIT 101'),
@@ -61,16 +64,16 @@ export async function roleCatalogue(db:D1Database,userId:string,includeMemberCou
    AND NOT EXISTS(SELECT 1 FROM account_lifecycle al WHERE al.user_id=u.id)
    GROUP BY ur.role_id`)]:[]),
  ]);
- const roles=snapshot[1].results as unknown as Array<RoleRow>;
+ const roles=snapshot[1].results as Array<RoleRow>;
  if(roles.length>200){throw Error('Role catalogue exceeds bound');}
- const permissions=snapshot[2].results as unknown as Array<{id:string;code:string;description:string}>;
+ const permissions=snapshot[2].results as Array<PermissionRow>;
  if(permissions.length>100||snapshot[3].results.length>20_000){throw Error('Permission catalogue exceeds bound');}
  const revision=(snapshot[0].results[0] as {revision?:unknown}|undefined)?.revision;
- const memberCounts=includeMemberCounts?snapshot[5].results as unknown as Array<{roleId:string;count:number}>:[];
+ const memberCounts=includeMemberCounts?snapshot[5].results as Array<MemberCountRow>:[];
  if(typeof revision!=='number'||!Number.isSafeInteger(revision)){throw Error('Role revision unavailable');}
  return {revision,administrator:snapshot[4].results.length===1,deletionAvailable:await roleDeletionReady(db),
   roles:includeMemberCounts?roles.map(role=>({...role,assignedMemberCount:Number(memberCounts.find(row=>row.roleId===role.id)?.count??0)})):roles,
-  mappings:snapshot[3].results as unknown as Array<{roleId:string;permissionId:string;grantedAt:number}>,permissions:permissions.map(p=>({...p,protected:PROTECTED_PERMISSIONS.includes(p.code as typeof PROTECTED_PERMISSIONS[number])}))};
+  mappings:snapshot[3].results as Array<MappingRow>,permissions:permissions.map(p=>({...p,protected:PROTECTED_PERMISSIONS.includes(p.code as typeof PROTECTED_PERMISSIONS[number])}))};
 }
 export async function roleActivity(db:D1Database,before:string|null,filters:{date?:string;operation?:string;search?:string;includeNames?:boolean}={}) {
  if(before!==null && (!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n)){throw new RoleInvalid();}

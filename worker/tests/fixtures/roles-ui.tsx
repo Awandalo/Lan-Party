@@ -29,7 +29,7 @@ const entries:Array<{sequence:string;operationId:string;occurredAt:number;actorI
  {sequence:'2',operationId:'40000000-0000-4000-8000-000000000002',occurredAt:1_793_361_600,actorId:actor,operation:'membership.add',roleId:roles[1].id,accountId:target,delta:JSON.stringify({assigned:{before:false,after:true}})},
  {sequence:'1',operationId:'40000000-0000-4000-8000-000000000001',occurredAt:1_793_300_000,actorId:actor,operation:'role.update',roleId:roles[2].id,accountId:null,delta:JSON.stringify({fields:['description'],active:{before:1,after:1},protected:{before:0,after:0},permissions:{before:[],after:[permissions[0].id]}})}
 ];
-const catalogue=()=>({deletionAvailable:params.get('deletion')!=='unavailable',roles:roles.map((role,index)=>({...role,...(mode==='delegated'?{}:{assignedMemberCount:[1,8,3][index]??0})})),permissions,mappings,revision,administrator:!['delegated','member','guest'].includes(mode)});
+const catalogue=()=>({deletionAvailable:params.get('deletion')!=='unavailable',roles:roles.map((role,index)=>({...role,...(!(mode==='delegated') && {assignedMemberCount:[1,8,3][index]??0})})),permissions,mappings,revision,administrator:!['delegated','member','guest'].includes(mode)});
 if(params.get('log')==='multi'){for(let n=25;n>2;n--){entries.push({...entries[0],sequence:String(n)});}}
 if(params.get('log')==='empty'){entries.length=0;}
 const feedbackTransport=feedbackFixture(params);
@@ -99,7 +99,7 @@ window.fetch=async(input,init)=>{
    entries.unshift({sequence:String(entries.length+1),operationId:body.operationId,occurredAt:Math.floor(Date.now()/1000),actorId:actor,operation:({create:'role.create',update:'role.update',delete:'role.delete',assign:'membership.add',remove:'membership.remove'} as Record<string,string>)[body.action],roleId:body.roleId??roles.at(-1)!.id,accountId:body.accountId??null,delta:JSON.stringify(body.action==='assign'||body.action==='remove'?{assigned:{before:body.action==='remove',after:body.action==='assign'}}:{fields:['name','description']})});
    return Response.json({revision});
   }
-  return Response.json({...catalogue(),...(url.pathname.includes('/users/')?{assignments,effectivePermissions:['news.create']}: {})});
+  return Response.json({...catalogue(),...(url.pathname.includes('/users/') && {assignments,effectivePermissions:['news.create']})});
  }
  if(url.pathname==='/api/manage/users/'+target){return Response.json({member:{userId:target,nickname:'Fictional Participant',memberNumber:'11',status:memberState,roles:assignments.map(a=>roles.find(r=>r.id===a.roleId)!).map(r=>({code:r.code,name:r.name,active:!!r.isActive})),email:'fictional@example.test',firstName:memberState==='deactivated'?null:'Fictional',lastName:memberState==='deactivated'?null:'Tester',prefix:null,verified:true,createdAt:1_790_000_000}});}
  if(url.pathname==='/api/manage/users'){

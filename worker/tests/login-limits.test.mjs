@@ -32,7 +32,7 @@ async function local(run){
   }}));
  try{
   const db=await instance.getD1Database('DB');for(const statements of migrations){await db.batch(statements.map(s=>db.prepare(s)));}
-  const request=(action,input,ip='203.0.113.9')=>instance.dispatchFetch('http://127.0.0.1:8787/api/auth/'+action,{method:input===undefined?'GET':'POST',...(input===undefined?{}:{body:JSON.stringify(input)}),headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json','CF-Connecting-IP':ip}});
+  const request=(action,input,ip='203.0.113.9')=>instance.dispatchFetch('http://127.0.0.1:8787/api/auth/'+action,{method:input===undefined?'GET':'POST',...(input!==undefined && {body:JSON.stringify(input)}),headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json','CF-Connecting-IP':ip}});
   const register=async()=>{assert.equal((await request('register',{nickname:'Fixture Player',firstName:'Fictional',lastName:'Tester',email,password})).status,202);await db.prepare('UPDATE users SET email_verified_at=unixepoch()').run();};
   const login=(options={},ip)=>request('login',{email,password,...options},ip);
   const limiter=(clock=()=>Math.floor(Date.now()/1000),ip='203.0.113.9')=>LoginLimiter.create(db,'22'.repeat(32),ip,clock);

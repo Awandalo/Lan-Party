@@ -106,7 +106,7 @@ export async function proveManagement(db:D1Database,c:EnrollmentContext,token:st
    .bind(c.userId,set,v,c.now,digest,ackDigest)):[]),
  ]);
  if(result[1].results.length!==1){return null;}
- return {acknowledgment:ack,...(recovery?{codes:recovery.codes}:{})};
+ return {acknowledgment:ack,...(recovery && {codes:recovery.codes})};
 }
 export async function finishManagement(db:D1Database,c:EnrollmentContext,token:string,ack:string,keys:MfaKeys,environment:'local'|'dev'|'prod'){
  const row=await transaction(db,c,token,'verified');await checkKey(row,keys,environment);

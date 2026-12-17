@@ -16,7 +16,7 @@ async function article(f, status = 'published') {
 
 const read = (f, id, user) => f.request('news-reactions/' + id, user, undefined, user ? proof(user) : {});
 const write = (f, id, user, reaction, headers = {}) =>
-  f.request('news-reactions/' + id, user, { reaction }, { ...(user ? proof(user) : {}), ...headers });
+  f.request('news-reactions/' + id, user, { reaction }, { ...(user && proof(user)), ...headers });
 
 async function state(response, expected) {
   assert.equal(response.status, 200, await response.clone().text());

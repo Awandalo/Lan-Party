@@ -29,7 +29,7 @@ export function FeedbackProvider({children}:{children:ReactNode}){
   if(!proof||!FEEDBACK_UI_AVAILABLE){throw new FeedbackFailure('Please log in.');}
   if(body&&!path.endsWith('/read')){reads.invalidate();}
   let response:Response;
-  try{response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof,...(body?{'Content-Type':'application/json','X-CSRF-Token':proof}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(15_000)])});}
+  try{response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof,...(body && {'Content-Type':'application/json','X-CSRF-Token':proof})},...(body && {body:JSON.stringify(body)}),signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(15_000)])});}
   catch{throw new FeedbackFailure(body?'The outcome could not be confirmed. Retry the same operation or check the saved state before changing it.':'Feedback could not be loaded.',!!body);}
   const data=await response.json().catch(()=>null);
   if(!response.ok){const message=typeof data?.error==='string'?data.error:'Feedback is unavailable. Reload to check the current state.';if([401,403,409].includes(response.status)){reads.fail(path,message);void auth.refresh();}throw new FeedbackFailure(message);}
@@ -41,7 +41,8 @@ export function FeedbackProvider({children}:{children:ReactNode}){
  },[context,pathname,version,request]);
  useEffect(()=>{const focus=()=>{if(Date.now()-lastFocus.current<5000||document.visibilityState==='hidden'){return;}lastFocus.current=Date.now();refresh();};window.addEventListener('focus',focus);return()=>window.removeEventListener('focus',focus);},[refresh]);
  const current=context&&counts.context===context?counts:{memberUnread:0,adminUnread:0};
- const prefetch=useCallback((path:string)=>{if(!context||!FEEDBACK_UI_AVAILABLE||path.startsWith('/api/manage/')&&!auth.administration?.sections.includes('feedback')){return;}reads.read(path,async signal=>{const data=await request(path,undefined,signal);if(!validFeedbackRead(data)){throw new FeedbackFailure('Invalid feedback response.');}return data;});},[context,reads,request,auth.administration?.sections]);
+ const sections=auth.administration?.sections;
+ const prefetch=useCallback((path:string)=>{if(!context||!FEEDBACK_UI_AVAILABLE||path.startsWith('/api/manage/')&&!sections?.includes('feedback')){return;}reads.read(path,async signal=>{const data=await request(path,undefined,signal);if(!validFeedbackRead(data)){throw new FeedbackFailure('Invalid feedback response.');}return data;});},[context,reads,request,sections]);
  return <Context value={{...current,refresh,request,context,reads,prefetch}}>{children}</Context>;
 }
 export function useFeedback(){const value=useContext(Context);if(!value){throw Error('Missing FeedbackProvider');}return value;}

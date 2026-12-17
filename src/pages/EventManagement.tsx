@@ -27,7 +27,7 @@ export default function EventManagement(){
  const [section,setSection]=useState<'overview'|'participants'|'finance'>('overview');
  const [finishing,setFinishing]=useState<string|null>(null);
  const [deleting,setDeleting]=useState<ManagedEvent|null>(null);
- const read=useEventRead<EventCatalogue>('/api/manage/events?'+new URLSearchParams({status,...query?{search:query}:{}})),mutation=useEventMutation();
+ const read=useEventRead<EventCatalogue>('/api/manage/events?'+new URLSearchParams({status,...(query && {search:query})})),mutation=useEventMutation();
  const row=read.data?.events.find(e=>e.id===selected),directions=row?.venue?locationDirections(row.venue):null;
  const auth=useAuth(),proof=auth.status==='ready'&&auth.administration?.status==='ready'?auth.session?.csrfToken:undefined;
  const context=proof&&row&&read.data?.canManageRegistrations?JSON.stringify([row.id,row.revision,auth.session?.account.userId,proof,auth.administration?.revision,auth.administration?.authorization,auth.administration?.sections]):'';

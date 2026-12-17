@@ -103,7 +103,7 @@ async function local(run,{mfa=true,credential=true,age=0,legacy=false}={}){
    await db.prepare(`INSERT INTO auth_session_mfa(session_digest,user_id,auth_version,factor_id,method,verified_at,primary_method,primary_authenticated_at) VALUES (?,?,0,?,'totp',?,?,?)`).bind(source,id,factor,time-age,primary,time).run();
    await db.prepare('INSERT INTO auth_mfa_recovery_codes(user_id,set_id,verifier,created_at) VALUES (?,?,?,?)').bind(id,set,await call('verifier',id,set,recovery),time-600).run();
   }
-  const request=(path,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+path,{method:input===undefined?'GET':'POST',...(input===undefined?{}:{body:JSON.stringify(input)}),headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json',...headers}});
+  const request=(path,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+path,{method:input===undefined?'GET':'POST',...(input!==undefined && {body:JSON.stringify(input)}),headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json',...headers}});
   const Cookie='__Host-lan_session='+token,session=await(await request('session',undefined,{Cookie})).json(),headers={Cookie,'X-CSRF-Token':session.csrfToken};
   const account={userId:id,authVersion:0,status:'active',emailVerifiedAt:time-600};
   await run({db,request,call,headers,account,source,time,instance});

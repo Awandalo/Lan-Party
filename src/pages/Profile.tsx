@@ -41,7 +41,7 @@ export function ProfileEditor({proof,refresh}:{proof:string;refresh:()=>Promise<
  return <section className="page-section profile-page"><div className="panel profile-card"><h1>Your profile</h1>
   <p>Your display name and optional prefix are visible to signed-in members in Who is coming. Your first and last names stay private.</p>
   <p className="profile-status" role="status" aria-live="polite">{message||(!snapshot?'Loading your profile…':'')}</p>
-  {snapshot&&draft&&<form onSubmit={save}><fieldset disabled={busy}><legend className="visually-hidden">Profile details</legend>
+  {snapshot&&draft&&<form onSubmit={event=>void save(event)}><fieldset disabled={busy}><legend className="visually-hidden">Profile details</legend>
    <div className="profile-fields"><label>Preferred prefix<select value={draft.prefixId??''} onChange={e=>setDraft({...draft,prefixId:e.target.value||null})}><option value="">None</option>{snapshot.prefixes.map(p=><option key={p.id} value={p.id} disabled={!p.active}>{p.label}{p.active?'':' (no longer available)'}</option>)}</select></label>
     <label>Display name<input value={draft.nickname} onChange={e=>setDraft({...draft,nickname:e.target.value})} required minLength={3} maxLength={24} autoComplete="nickname" readOnly={!snapshot.canChangeNickname} aria-describedby="profile-nickname-help"/></label>
     <label>First name<input value={draft.firstName} onChange={e=>setDraft({...draft,firstName:e.target.value})} required maxLength={100} autoComplete="given-name"/></label>

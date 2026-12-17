@@ -23,7 +23,7 @@ export default function Registration() {
       const response = await fetch('/api/auth/register', {
         method: 'POST', credentials: 'same-origin', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1',
-          ...(ownerSetup ? { 'X-LAN-Owner-Bootstrap': String(data.get('ownerSetupCode') ?? '') } : {}) },
+          ...(ownerSetup && { 'X-LAN-Owner-Bootstrap': String(data.get('ownerSetupCode') ?? '') }) },
         body: JSON.stringify(input), signal: AbortSignal.timeout(15_000),
       });
       if (response.status === 202) {
@@ -61,7 +61,7 @@ export default function Registration() {
         {!successful && <>
         <p>Choose a public nickname. Your first name, last name and email stay private.</p>
         <p className="registration-local-notice">{import.meta.env.DEV ? 'Use fictional .test details and a disposable password. ' : import.meta.env.VITE_AUTH_MODE === 'hosted-dev' ? 'DEV testing is limited to approved test addresses. ' : ''}Verify your email before logging in.</p>
-        <form onSubmit={submit} aria-busy={busy}>
+        <form onSubmit={event=>void submit(event)} aria-busy={busy}>
           <fieldset disabled={busy}>
             <legend className="registration-legend">All five fields are required</legend>
             <label htmlFor="registration-nickname">Nickname <span>(public)</span></label>

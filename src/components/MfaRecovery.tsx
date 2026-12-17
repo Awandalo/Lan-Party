@@ -37,7 +37,7 @@ export default function MfaRecovery(){
  });},[busy,status?.phase,status?.primaryRequired,setup,codes.length,uncertain]);
  async function post(action:string,input:object,current:Status){
   return fetch('/api/auth/mfa/recovery/'+action,{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15_000),
-   headers:{'X-LAN-Request':'1','Content-Type':'application/json','X-CSRF-Token':current.csrfToken},body:JSON.stringify({...input,...(proof?{turnstileToken:proof}:{})})});
+   headers:{'X-LAN-Request':'1','Content-Type':'application/json','X-CSRF-Token':current.csrfToken},body:JSON.stringify({...input,...(proof && {turnstileToken:proof})})});
  }
  async function showSetup(current:Status){
   // A confirmed primary response may continue to this read-only setup request;

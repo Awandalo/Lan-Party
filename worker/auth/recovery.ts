@@ -17,7 +17,7 @@ const generic = { message: 'If an eligible account exists, a password-reset emai
 const invalid = { error: 'This reset link is invalid, expired or already used. Request a new password reset.' };
 function reply(status: number, body: object, headers: Record<string, string> = {}) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
-    ...(status === 429 ? { 'Retry-After': '3600' } : {}), ...headers } });
+    ...(status === 429 && { 'Retry-After': '3600' }), ...headers } });
 }
 export async function passwordRecovery(request: Request, env: AuthenticationEnvironment): Promise<Response> {
   const url = new URL(request.url), reset = url.pathname === '/api/auth/reset-password';

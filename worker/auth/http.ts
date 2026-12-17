@@ -115,7 +115,7 @@ export async function authentication(request: Request, env: AuthenticationEnviro
       if(result&&Number.isSafeInteger(result.remaining)&&result.remaining>=0&&result.remaining<=10){recoveryCodesRemaining=result.remaining;}
     }}catch{/* Login remains valid; warning metadata can be refreshed later. */}
     return reply(200, { account: publicAccount({ userId: account.userId, nickname, memberNumber }), emailVerified: account.emailVerifiedAt !== null,
-      csrfToken: await sessionCsrfToken(digest, env.AUTH_RATE_LIMIT_SECRET),...(recoveryCodesRemaining===undefined?{}:{recoveryCodesRemaining}) });
+      csrfToken: await sessionCsrfToken(digest, env.AUTH_RATE_LIMIT_SECRET),...(recoveryCodesRemaining!==undefined && {recoveryCodesRemaining}) });
   } catch (error) {
     if (error instanceof LoginLimited) {return reply(429,
       { error: 'Too many login attempts. Please wait before trying again.' }, { 'Retry-After': String(error.retryAfter) });}

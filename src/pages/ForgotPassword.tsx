@@ -28,7 +28,7 @@ export default function ForgotPassword() {
     {complete ? <><p>If an eligible email/password account matches that address, a password-reset email was requested.</p><p>Follow the link to choose a new password and get back into the game. The link expires after 30 minutes.</p><p>No message yet? Check your spam folder. Delivery may be unavailable; contact the organizers if you need help.</p></> : <>
     <p>Enter your account email address to request a password-reset link.</p>
     <p className="recovery-hint">Reset links expire in 30 minutes and work once.</p>
-    <form onSubmit={submit}><fieldset disabled={busy} aria-label="Password recovery">
+    <form onSubmit={event=>void submit(event)}><fieldset disabled={busy} aria-label="Password recovery">
       <label htmlFor="forgot-email">Email address</label>
       <input id="forgot-email" name="email" type="email" required maxLength={254} autoComplete="email" autoCapitalize="none" />
       <button className="button" type="submit">{busy ? 'Requesting…' : 'Send reset link'}</button>

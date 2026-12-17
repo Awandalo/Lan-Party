@@ -82,7 +82,7 @@ async function local(run,{upgrade=false}={}){
   const raw=(action,...args)=>instance.dispatchFetch(origin+'/fixture',{method:'POST',body:JSON.stringify({action,args})});
   const call=async(action,...args)=>{const r=await raw(action,...args);assert.equal(r.status,200,action);return r.json();};
   let ordinal=0;
-  const request=(path,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+path,{method:input===undefined?'GET':'POST',...(input===undefined?{}:{body:JSON.stringify(input)}),headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json','CF-Connecting-IP':`203.0.113.${++ordinal}`,...headers}});
+  const request=(path,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+path,{method:input===undefined?'GET':'POST',...(input!==undefined && {body:JSON.stringify(input)}),headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json','CF-Connecting-IP':`203.0.113.${++ordinal}`,...headers}});
   assert.equal((await request('register',profile)).status,202);
   const link=new URL((await call('mail')).url),proof=new URLSearchParams(link.hash.slice(1));
   assert.equal((await request('verify-email',{userId:proof.get('user'),token:proof.get('token')})).status,200);
@@ -383,7 +383,7 @@ test('expired redemption lease rolls back the last code and creates no restricte
 
 test('conditional Turnstile is server-validated before recovery redemption',()=>local(async f=>{
  await f.call('signals','loopback');
- const attempt=token=>f.request('mfa/recovery/start',{code:f.codes[0],confirmed:true,...(token?{turnstileToken:token}:{})},f.h);
+ const attempt=token=>f.request('mfa/recovery/start',{code:f.codes[0],confirmed:true,...(token && {turnstileToken:token})},f.h);
  const denied=await attempt();assert.equal(denied.status,403);assert.equal((await denied.json()).code,'challenge_required');
  assert.equal((await attempt('invalid-fixture')).status,403);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NOT NULL').first('n'),0);

@@ -27,29 +27,35 @@ export async function registrationSnapshot(db:D1Database,id:string):Promise<Regi
  const confirmed:Array<Group>=[],waiting:Array<Group>=[];
  for(const row of result[2].results){const list=row.state==='confirmed'?confirmed:waiting;let group=list.find(g=>g.owner===row.user_id&&g.day===row.day&&g.sequence===row.queue_sequence);if(!group){group={owner:String(row.user_id),day:String(row.day),sequence:Number(row.queue_sequence),people:[]};list.push(group);}group.people.push(String(row.person_id));}
  const state:PreviewRegistrationState={revision:Number(meta.revision),sequence:Number(meta.sequence),open:meta.registration_status==='open',ended:Number(meta.ends_at)<=Number(meta.now),cancelled:meta.publication_status==='cancelled',capacity:Number(meta.registrationCapacity),days:result[3].results.map(r=>String(r.day)),maxGuests:Number(meta.max_guests),parties,confirmed,waiting,notices:[]};
- return {meta,state,members:result[1].results.map(p=>({id:String(p.user_id),name:String(p.name),...(p.prefix?{prefix:String(p.prefix)}:{})}))};
+ return {meta,state,members:result[1].results.map(p=>({id:String(p.user_id),name:String(p.name),...(Boolean(p.prefix) && {prefix:String(p.prefix)})}))};
 }
 export function registrationProjection(snapshot:RegistrationSnapshot,userId:string,manager=false){
  const {state,meta,members}=snapshot,party=state.parties.find(p=>p.owner===userId),places=ownPlaces(state,userId);
  const crew=members.flatMap(m=>{const days=state.days.filter(day=>state.confirmed.some(g=>g.owner===m.id&&g.day===day&&g.people.includes(m.id)));return days.length?[{...m,days}]:[];});
  // Anonymous attendance is historical evidence, not an occupied seat.
  const daily=state.days.map(day=>({date:day,confirmed:state.confirmed.filter(g=>g.day===day).reduce((n,g)=>n+g.people.length,0),waiting:state.waiting.filter(g=>g.day===day).reduce((n,g)=>n+g.people.length,0),capacity:state.capacity}));
- return {revision:state.revision,open:state.open&&!state.ended&&!state.cancelled,ended:state.ended,cancelled:state.cancelled,maxGuests:state.maxGuests,startsAt:Number(meta.starts_at),endsAt:Number(meta.ends_at),days:daily,own:party?{days:party.days,guests:party.guests,active:party.active,places}:null,crew,...manager?{
+ return {revision:state.revision,open:state.open&&!state.ended&&!state.cancelled,ended:state.ended,cancelled:state.cancelled,maxGuests:state.maxGuests,startsAt:Number(meta.starts_at),endsAt:Number(meta.ends_at),days:daily,own:party?{days:party.days,guests:party.guests,active:party.active,places}:null,crew,...(manager && {
   participants:state.parties.flatMap(p=>p.active?[
    {id:p.owner,name:members.find(m=>m.id===p.owner)?.name??'Member',kind:'Member',owner:p.owner,places:ownPlaces(state,p.owner).filter(x=>x.personId===p.owner)},
    ...p.guests.map(g=>({id:g.id,name:g.name,kind:'Invited guest',owner:p.owner,places:ownPlaces(state,p.owner).filter(x=>x.personId===g.id)})),
   ]:[]),
   total:new Set(state.confirmed.flatMap(g=>g.people.map(person=>g.owner+':'+person))).size,
- }:{} };
+ }) };
 }
 export const memberActor=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id WHERE u.id=? AND s.token_digest=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND u.updated_at<=unixepoch() AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.created_at<=unixepoch() AND s.expires_at>unixepoch() AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) AND ${mfaSessionCondition})`;
 function draftInput(raw:unknown):RegistrationDraft{
  if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Check registration fields');}
  const value=raw as Record<string,unknown>;
- if(Object.keys(value).some(k=>!['days','guests'].includes(k))||!Array.isArray(value.days)||!Array.isArray(value.guests)||value.guests.length>20||value.days.length>31||!value.days.every(d=>typeof d==='string')){throw new EventError(400,'Check registration fields');}
- for(const g of value.guests){if(!g||typeof g!=='object'||Array.isArray(g)||Object.keys(g).some(k=>!['id','name','email','days'].includes(k))||typeof g.id!=='string'||!UUID.test(g.id)||typeof g.name!=='string'||typeof g.email!=='string'||/[\u0000-\u001f\u007f]/.test(g.name+g.email)||!Array.isArray(g.days)||g.days.length>31||!g.days.every((d:unknown)=>typeof d==='string')){throw new EventError(400,'Check guest details');}}
- try{for(const g of value.guests){emailAddress(g.email.trim());}}catch{throw new EventError(400,'Check guest email');}
- return value as unknown as RegistrationDraft;
+ const {days,guests:guestInputs}=value;
+ if(Object.keys(value).some(k=>!['days','guests'].includes(k))||!Array.isArray(days)||!Array.isArray(guestInputs)||guestInputs.length>20||days.length>31||!days.every((day):day is string=>typeof day==='string')){throw new EventError(400,'Check registration fields');}
+ const guests=guestInputs.map((input:unknown)=>{
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['id','name','email','days'].includes(k))){throw new EventError(400,'Check guest details');}
+  const {id,name,email,days}=input as Record<string,unknown>;
+  if(typeof id!=='string'||!UUID.test(id)||typeof name!=='string'||typeof email!=='string'||/[\u0000-\u001f\u007f]/.test(name+email)||!Array.isArray(days)||days.length>31||!days.every((day):day is string=>typeof day==='string')){throw new EventError(400,'Check guest details');}
+  return {id,name,email,days};
+ });
+ try{for(const guest of guests){emailAddress(guest.email.trim());}}catch{throw new EventError(400,'Check guest email');}
+ return {days,guests};
 }
 export async function mutateRegistration(db:D1Database,id:string,userId:string,digest:string,raw:Record<string,unknown>,manager:boolean){
  const action=String(raw.action),allowed=manager?['open','close','capacity','cancel-event']:['save','cancel'];

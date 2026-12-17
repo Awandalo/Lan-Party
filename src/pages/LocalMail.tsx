@@ -32,7 +32,7 @@ export default function LocalMail() {
   return <section className="page-section local-mail-page"><div className="panel local-mail-card">
     <p className="eyebrow">Development tool</p><h1>Restricted local mailbox</h1>
     <p>Fictional .test accounts only. A separate disposable mailbox secret is required. No real email is sent; messages are lost when the local Worker restarts.</p>
-    <form onSubmit={retrieve}><fieldset disabled={busy}>
+    <form onSubmit={event=>void retrieve(event)}><fieldset disabled={busy}>
       <legend>Retrieve one test message</legend>
       <label htmlFor="mail-email">Fictional email address</label>
       <input id="mail-email" name="email" type="email" autoComplete="off" required maxLength={254} />

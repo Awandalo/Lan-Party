@@ -59,7 +59,7 @@ export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=f
     if(action==='start'){restartIntent.current=restart;setNoticeOpen(true);setReauth(false);setNeedsLogin(false);}
     if(action==='cancel'){setEnrollment(null);setCodes(null);setSaved(false);}
     try{
-      const result=await request(action,action==='start'?(restart?{restart:true,confirmed:true}:{}):{token,...(code?{code}:{}),...(action==='activate'?{acknowledgment:codes?.acknowledgment}:{})});
+      const result=await request(action,action==='start'?(restart?{restart:true,confirmed:true}:{}):{token,...(code && {code}),...(action==='activate' && {acknowledgment:codes?.acknowledgment})});
       if(!mounted.current){return;}
       if(action==='start'){
         const value=result as Enrollment,uri=new URL(value.uri);
@@ -98,7 +98,7 @@ export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=f
   }
   async function confirmPrimary(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(pending.current){return;}const form=event.currentTarget,password=String(new FormData(form).get('password')??'');form.reset();pending.current=true;setBusy(true);onBusy?.(true);let confirmed=false;
-    try{const response=await securityRequest('reauth-password',{password,...(proof?{turnstileToken:proof}:{})},csrf),body=await response.json();
+    try{const response=await securityRequest('reauth-password',{password,...(proof && {turnstileToken:proof})},csrf),body=await response.json();
       if(!mounted.current){return;}
       if(response.ok){confirmed=true;setReauth(false);}
       else if(response.status===403&&body.siteKey){setSiteKey(body.siteKey);setFeedback('Complete the security check, then confirm your password again.');}
@@ -120,7 +120,7 @@ export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=f
     {!enabled&&<p>An authenticator adds a second sign-in check to protect your LAN Party account.</p>}
     {open&&noticeOpen&&!enrollment&&<div>
       {reauth&&<><p>Confirm your sign-in method. The two-minute security requirement still applies.</p>
-        {methods?.password&&<form onSubmit={confirmPrimary}><fieldset disabled={busy}><label htmlFor="enrollment-password">Current password</label><PasswordInput id="enrollment-password" name="password" autoComplete="current-password" required/>
+        {methods?.password&&<form onSubmit={event=>void confirmPrimary(event)}><fieldset disabled={busy}><label htmlFor="enrollment-password">Current password</label><PasswordInput id="enrollment-password" name="password" autoComplete="current-password" required/>
           <button className="button" disabled={!!siteKey&&!proof}>{busy?'Confirming…':'Confirm and continue'}</button></fieldset></form>}
         {siteKey&&<LoginChallenge key={attempt} siteKey={siteKey} onToken={setProof}/>}
         {!methods&&<a href="/login">Sign in again</a>}

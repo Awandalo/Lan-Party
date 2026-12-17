@@ -53,7 +53,7 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  if(!body||Array.isArray(body)||Object.keys(body).length!==1||typeof body.token!=='string'){return reply(400,{error:'Invalid request'});}
  const checked=await inspectReactivation(env.DB,body.token,readContext(request));
  if(!checked){return reply(200,{available:false});}
- return reply(200,{available:true,claimed:checked.claimed,origin:checked.origin,...(checked.claimed&&'contextDigest' in checked?{mfa:checked.mfa,csrfToken:await sessionCsrfToken(checked.contextDigest!,secret)}:{})});
+ return reply(200,{available:true,claimed:checked.claimed,origin:checked.origin,...(checked.claimed&&'contextDigest' in checked && {mfa:checked.mfa,csrfToken:await sessionCsrfToken(checked.contextDigest!,secret)})});
  }
  if(path==='reactivation/claim'){
  if(request.headers.get('Origin')!==origin.origin||request.headers.get('Content-Type')!=='application/json'){return reply(403,{error:'Request rejected'});}
@@ -120,10 +120,11 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  if(Object.keys(body).length!==1||typeof body.userId!=='string'||!commandUuid.test(body.userId)){return reply(400,{error:'Invalid member request'});}
  const member=await memberLifecycle(env.DB,body.userId);return member?reply(200,{member}):reply(404,{error:'Member not found'});
  }
- if(Object.keys(body).sort().join(',')!=='action,invitationId,issuedAt,operationId,userId,version'||typeof body.userId!=='string'||!commandUuid.test(body.userId)||typeof body.operationId!=='string'||!commandUuid.test(body.operationId)
- ||!Number.isSafeInteger(body.version)||(body.version as number)<0||!Number.isSafeInteger(body.issuedAt)||(body.issuedAt as number)>time||(body.issuedAt as number)<=time-86_400
- ||!['invite','disable','cancel'].includes(String(body.action))||!(body.invitationId===null||typeof body.invitationId==='string'&&commandUuid.test(body.invitationId))){return reply(400,{error:'Invalid or expired member command'});}
- const c=body as unknown as LifecycleCommand;
+ const {action,invitationId,issuedAt,operationId,userId,version}=body;
+ if(Object.keys(body).sort().join(',')!=='action,invitationId,issuedAt,operationId,userId,version'||typeof userId!=='string'||!commandUuid.test(userId)||typeof operationId!=='string'||!commandUuid.test(operationId)
+ ||typeof version!=='number'||!Number.isSafeInteger(version)||version<0||typeof issuedAt!=='number'||!Number.isSafeInteger(issuedAt)||issuedAt>time||issuedAt<=time-86_400
+ ||(action!=='invite'&&action!=='disable'&&action!=='cancel')||!(invitationId===null||typeof invitationId==='string'&&commandUuid.test(invitationId))){return reply(400,{error:'Invalid or expired member command'});}
+ const c:LifecycleCommand={action,invitationId,issuedAt,operationId,userId,version};
  const replay=await commandReplay(env.DB,account.userId,c);if(replay){return reply(200,replay);}
  if(c.action!=='invite'){return reply(200,await changeAccountState(env.DB,account.userId,account.authVersion,digest,c));}
  const recipient=await env.DB.prepare('SELECT email FROM users WHERE id=?').bind(c.userId).first<string>('email');

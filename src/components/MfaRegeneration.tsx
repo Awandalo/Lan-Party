@@ -45,7 +45,7 @@ export default function MfaRegeneration(props:Props){
   if(pending.current){return;}
   const old=receipt.current;pending.current=action;if(action==='reveal'){setRevealAttempted(true);}setBusy(true);callbacks.current.onBusy(true);setFeedback('');
   try{
-   const {response,body}=await request(action,{...(old?{token:old.token,regeneration:true}:{}),...input});
+   const {response,body}=await request(action,{...(old && {token:old.token,regeneration:true}),...input});
    if(!mounted.current){return;}
    if(response.status===401&&body.code==='session_required'){clear();await callbacks.current.onActivated();setFeedback('Your session ended. Sign in again.');return;}
    if(response.status===410&&body.code==='regeneration_ended'){clear();await callbacks.current.onActivated();setFeedback(body.error);return;}
@@ -74,7 +74,7 @@ export default function MfaRegeneration(props:Props){
  async function primary(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(pending.current){return;}const form=event.currentTarget,password=String(new FormData(form).get('password')??'');form.reset();
   let confirmed=false;pending.current='primary';setBusy(true);callbacks.current.onBusy(true);
-  try{const response=await securityRequest('reauth-password',{password,...(challenge?{turnstileToken:challenge}:{})},props.csrf),body=await response.json();
+  try{const response=await securityRequest('reauth-password',{password,...(challenge && {turnstileToken:challenge})},props.csrf),body=await response.json();
    if(!mounted.current){return;}
    if(response.ok){confirmed=true;setPrimaryRequired(false);setMfaRequired(true);setVerified(false);setFeedback(receipt.current?'Sign-in method confirmed. Confirm your authenticator next.':'Sign-in method confirmed. Continue to your authenticator.');}
    else if(response.status===403&&body.siteKey){setSiteKey(body.siteKey);setFeedback('Complete the security check, then confirm your password again.');}
@@ -84,7 +84,7 @@ export default function MfaRegeneration(props:Props){
   finally{pending.current=null;callbacks.current.onBusy(false);if(mounted.current){setBusy(false);setChallenge(null);setAttempt(n=>n+1);}}
   if(confirmed&&!receipt.current&&mounted.current){await run('start',{purpose:'regenerate'});}
  }
- function verify(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget,code=String(new FormData(form).get('code')??'');form.reset();void run('verify',{method,code,...(challenge?{turnstileToken:challenge}:{})});}
+ function verify(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget,code=String(new FormData(form).get('code')??'');form.reset();void run('verify',{method,code,...(challenge && {turnstileToken:challenge})});}
  async function copy(){try{await navigator.clipboard.writeText(codes.join('\n'));setFeedback('Codes copied. Save them privately, then acknowledge and activate.');}catch{setFeedback('Clipboard access was unavailable. Select and copy the codes manually.');}}
  function begin(){
   if(pending.current||props.disabled){return;}
@@ -94,7 +94,7 @@ export default function MfaRegeneration(props:Props){
  function cancel(){if(receipt.current){void run('cancel');}else{clear();setFeedback('No regeneration was started.');}}
  const primaryControls=<div className="mfa-regeneration-primary">
   <p>{codes.length?'Confirm your identity to activate this same saved set.':'Confirm your sign-in method to continue.'}</p>
-  <form onSubmit={primary}><fieldset disabled={busy}>
+  <form onSubmit={event=>void primary(event)}><fieldset disabled={busy}>
    {props.methods.password&&<><label htmlFor="regeneration-password">Current password</label><PasswordInput id="regeneration-password" name="password" autoComplete="current-password" required/></>}
    <div className="mfa-actions">
     {props.methods.password&&<button className="button" disabled={!!siteKey&&!challenge}>{busy?'Confirming…':'Confirm'}</button>}

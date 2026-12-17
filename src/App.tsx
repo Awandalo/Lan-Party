@@ -36,7 +36,8 @@ const Feedback=lazy(()=>import('./pages/Feedback'));
 function feedbackPage(admin=false){return <Suspense fallback={<section className="page-section"><h1>Feedback</h1><p role="status">Loading feedback…</p></section>}><Feedback admin={admin}/></Suspense>;}
 
 export default function App() {
-  const [menuOpen,setMenuOpen]=useState(false),closeMenu=useCallback(()=>setMenuOpen(false),[]);
+  const [menuOpen,setMenuOpen]=useState(false);
+  const closeMenu=useCallback(()=>setMenuOpen(false),[setMenuOpen]);
   return (
     <AuthProvider><FeedbackProvider><AdministrationProvider><div className="site-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>

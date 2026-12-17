@@ -35,7 +35,7 @@ export class SessionValidation {
     this.abort = abort;
     const current = () => generation === this.generation;
     const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(15_000)]);
-    const read = (path: string, proof?: string) => this.transport(path, {credentials: 'same-origin', redirect: 'error', headers: {'X-LAN-Request': '1', ...(proof ? {'X-LAN-Session-Proof': proof} : {})}, signal});
+    const read = (path: string, proof?: string) => this.transport(path, {credentials: 'same-origin', redirect: 'error', headers: {'X-LAN-Request': '1', ...(proof && {'X-LAN-Session-Proof': proof})}, signal});
     this.set({...this.state, access: {...this.state.access, revalidating: true, revision}});
     const operation = async () => {
       let session: Session | null = null;

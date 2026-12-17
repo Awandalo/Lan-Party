@@ -415,7 +415,7 @@ async function local(run,{legacy=false,regeneration=true,cleanup=true}={}){
   const db=await instance.getD1Database('DB');const apply=n=>db.batch(migrations[n-1].map(s=>db.prepare(s)));
   for(let n=1;n<=12;n++){await apply(n);}if(!legacy){for(let n=13;n<=(regeneration?(cleanup?migrations.length:15):14);n++){await apply(n);}}
   let ordinal=0;
-  const request=(path,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+path,{method:input===undefined?'GET':'POST',...(input===undefined?{}:{body:JSON.stringify(input)}),headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json','CF-Connecting-IP':`203.0.113.${++ordinal}`,...headers}});
+  const request=(path,input,headers={})=>instance.dispatchFetch(origin+'/api/auth/'+path,{method:input===undefined?'GET':'POST',...(input!==undefined && {body:JSON.stringify(input)}),headers:{Origin:origin,'X-LAN-Request':'1','Content-Type':'application/json','CF-Connecting-IP':`203.0.113.${++ordinal}`,...headers}});
   const raw=(action,...args)=>instance.dispatchFetch(origin+'/fixture',{method:'POST',body:JSON.stringify({action,args})});
   const call=async(action,...args)=>{const r=await raw(action,...args);assert.equal(r.status,200,action+' rejected');return r.json();};
   const seed=async()=>{

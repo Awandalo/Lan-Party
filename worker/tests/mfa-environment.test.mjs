@@ -108,7 +108,7 @@ async function local(run,{bundle='dev',overrides={},enabled=false}={}){
  const instance=new Miniflare(convertV4MiniflareOptions({modules:true,script:scripts[bundle],cf:false,compatibilityDate:'2026-10-11',d1Databases:{DB:randomUUID()},bindings:{...config,
   REGISTRATION_MODE:'hosted-dev',PASSWORD_PEPPER:'11'.repeat(32),AUTH_RATE_LIMIT_SECRET:'22'.repeat(32),
   AUTH_TURNSTILE_SITE_KEY:'fixture-site-key',TURNSTILE_SECRET_KEY:'fictional-turnstile-secret',
-  AUTH_DEV_RECIPIENT_ALLOWLIST:'["r3@example.test"]',RESEND_API_KEY:'fictional',AUTH_EMAIL_PROVIDER_DAILY_LIMIT:'100',AUTH_EMAIL_PROVIDER_MONTHLY_LIMIT:'3000',...(production?{AUTH_ENVIRONMENT:'prod',AUTH_PUBLIC_ORIGIN:origin,AUTH_SESSION_MODE:'hosted-prod',REGISTRATION_MODE:'hosted-prod',AUTH_PROD_EMAIL_DAILY_LIMIT:'60',AUTH_PROD_EMAIL_MONTHLY_LIMIT:'1000'}:{}),...overrides}}));
+  AUTH_DEV_RECIPIENT_ALLOWLIST:'["r3@example.test"]',RESEND_API_KEY:'fictional',AUTH_EMAIL_PROVIDER_DAILY_LIMIT:'100',AUTH_EMAIL_PROVIDER_MONTHLY_LIMIT:'3000',...(production && {AUTH_ENVIRONMENT:'prod',AUTH_PUBLIC_ORIGIN:origin,AUTH_SESSION_MODE:'hosted-prod',REGISTRATION_MODE:'hosted-prod',AUTH_PROD_EMAIL_DAILY_LIMIT:'60',AUTH_PROD_EMAIL_MONTHLY_LIMIT:'1000'}),...overrides}}));
  try{
   const db=await instance.getD1Database('DB');for(const part of migrations){await db.batch(part.map(s=>db.prepare(s)));}
   const call=async(action,...args)=>{const r=await instance.dispatchFetch(origin+'/fixture',{method:'POST',body:JSON.stringify({action,args})});assert.equal(r.status,200);return r.json();};
@@ -121,7 +121,7 @@ async function local(run,{bundle='dev',overrides={},enabled=false}={}){
    await db.prepare('INSERT INTO auth_mfa_recovery_codes(user_id,set_id,verifier,created_at) VALUES (?,?,?,?)').bind(id,set,await call('verifier',id,set,recovery),time-600).run();
   }
   let ordinal=0;
-  const request=(path,input,headers={},host=origin)=>instance.dispatchFetch(host+'/api/auth/'+path,{method:input===undefined?'GET':'POST',...(input===undefined?{}:{body:JSON.stringify(input)}),headers:{'X-Fixture-Host':headers.Host??new URL(host).host,Origin:host,'X-LAN-Request':'1','Content-Type':'application/json','CF-Connecting-IP':`203.0.113.${++ordinal}`,...headers}});
+  const request=(path,input,headers={},host=origin)=>instance.dispatchFetch(host+'/api/auth/'+path,{method:input===undefined?'GET':'POST',...(input!==undefined && {body:JSON.stringify(input)}),headers:{'X-Fixture-Host':headers.Host??new URL(host).host,Origin:host,'X-LAN-Request':'1','Content-Type':'application/json','CF-Connecting-IP':`203.0.113.${++ordinal}`,...headers}});
   async function session(r){assert.equal(r.status===200||r.status===303,true,JSON.stringify(await r.clone().text()));const Cookie=cookieJar(r),response=await request('session',undefined,{Cookie});assert.equal(response.status,200,JSON.stringify(await response.clone().json()));return {Cookie,'X-CSRF-Token':(await response.json()).csrfToken};}
   async function finish(r,code,method='recovery'){const Cookie=cookieJar(r),challenge=await request('mfa/challenge',undefined,{Cookie});assert.equal(challenge.status,200);
    return request('mfa/complete',{code,method},{Cookie,'X-CSRF-Token':(await challenge.json()).csrfToken});}

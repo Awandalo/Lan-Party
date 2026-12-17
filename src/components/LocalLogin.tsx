@@ -22,7 +22,7 @@ export default function LocalLogin() {
     if (siteKey && !challengeToken) { setFeedback('Complete the security check before signing in.'); return; }
     const form = event.currentTarget, data = new FormData(form);
     const input = { email: String(data.get('email') ?? ''), password: String(data.get('password') ?? ''),
-      ...(challengeToken ? { turnstileToken: challengeToken } : {}) };
+      ...(challengeToken && { turnstileToken: challengeToken }) };
     pending.current=true;setBusy(true); setFeedback(''); setVerificationRequired(false);
     try {
       const response = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', redirect: 'error',
@@ -65,7 +65,7 @@ export default function LocalLogin() {
     <p>Sign in to your LAN Party account.</p>
     {params.get('password')==='updated'&&<p role="status">Password updated. Sign in again. {params.get('notice')==='unconfirmed'?'Security notification delivery could not be confirmed.':'A security notification was requested; inbox delivery is not confirmed.'}</p>}
     {status === 'error' && <p role="status">Session service unavailable. Please reload and try again.</p>}
-    <form onSubmit={submit} aria-busy={busy}>
+    <form onSubmit={event=>void submit(event)} aria-busy={busy}>
       <fieldset className="login-fields" disabled={busy || status === 'loading'} aria-label="Login credentials">
         <div className="login-floating-field">
           <input id="login-email" name="email" type="email" required maxLength={254} autoComplete="username" autoCapitalize="none" placeholder=" " />
