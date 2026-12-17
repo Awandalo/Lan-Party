@@ -14,7 +14,7 @@ function validRead(value:unknown,activity:boolean):boolean {
   &&data.roles.every(r=>r.assignedMemberCount===undefined||Number.isSafeInteger(r.assignedMemberCount)&&r.assignedMemberCount>=0)
   &&data.roles.every(r=>r&&['id','code','name'].every(k=>typeof r[k as 'id'|'code'|'name']==='string')&&(r.description===null||typeof r.description==='string')&&[0,1].includes(r.isActive)&&[0,1].includes(r.isProtected))
   &&Array.isArray(data.permissions)&&data.permissions.length<=100&&data.permissions.every(p=>p&&typeof p.id==='string'&&typeof p.code==='string'&&typeof p.description==='string'&&typeof p.protected==='boolean')
-  &&Array.isArray(data.mappings)&&data.mappings.length<=20000&&data.mappings.every(m=>m&&typeof m.roleId==='string'&&typeof m.permissionId==='string'&&Number.isSafeInteger(m.grantedAt))
+  &&Array.isArray(data.mappings)&&data.mappings.length<=20_000&&data.mappings.every(m=>m&&typeof m.roleId==='string'&&typeof m.permissionId==='string'&&Number.isSafeInteger(m.grantedAt))
   &&(data.assignments===undefined||Array.isArray(data.assignments)&&data.assignments.every(a=>a&&typeof a.roleId==='string'&&Number.isSafeInteger(a.assignedAt)))
   &&(data.effectivePermissions===undefined||Array.isArray(data.effectivePermissions)&&data.effectivePermissions.every(p=>typeof p==='string'));
 }
@@ -37,7 +37,7 @@ export function useRoleMutation(){
  async function save(href:string,body:object,successMessage='Change saved.'){
   if(pending||!auth.session){return false;}setPending(true);setMessage('');
   try{
-   const response=await fetch(href,{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':auth.session.csrfToken,'X-CSRF-Token':auth.session.csrfToken},body:JSON.stringify({...body,operationId:crypto.randomUUID()}),signal:AbortSignal.timeout(15000)});
+   const response=await fetch(href,{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':auth.session.csrfToken,'X-CSRF-Token':auth.session.csrfToken},body:JSON.stringify({...body,operationId:crypto.randomUUID()}),signal:AbortSignal.timeout(15_000)});
    if(!response.ok){const result=await response.json().catch(()=>null);setMessage(response.status===409&&result?.code==='role_assigned'?'Unassign this role from every member before deleting it, including inactive accounts.':response.status===409?'The state changed or this operation was processed. Reload and review before submitting again.':response.status===403?'This change is restricted.':'The change could not be confirmed. Reload and inspect the activity log before submitting again.');return false;}
    setMessage(successMessage);return true;
   }catch{setMessage('The outcome is unknown. Reload and inspect the activity log before submitting again.');return false;}
@@ -49,7 +49,7 @@ export function useRoleMutation(){
 export async function loadRoleRead(href:string,section:'roles'|'activity',proof:string,signal:AbortSignal) {
    let data:unknown=null,message='';
    try{
-    const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+    const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
     if(response.ok){const value:unknown=await response.json();if(!validRead(value,section==='activity')){throw Error('Invalid role response');}data=value;}
     else {message=[401,403].includes(response.status)?'Access is restricted.':'Role information is unavailable. Reload to check the current state.';}
    }catch{message='Role information is unavailable. Reload to check the current state.';}

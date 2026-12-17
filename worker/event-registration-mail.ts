@@ -7,7 +7,7 @@ export async function deliverRegistrationNotifications(request:Request,env:Authe
  for(const row of rows){
   const claimed=await env.DB.prepare("UPDATE event_registration_notifications SET state='attempting' WHERE id=? AND state='pending' RETURNING id").bind(row.id).first();if(!claimed){continue;}
   let state='failed';
-  try{await emailTransport(request,env).send({purpose:'event-registration',to:row.email,url:authOrigin(request,env).origin+'/events/'+row.event_id,expiresAt:Math.floor(Date.now()/1000)+604800,idempotencyKey:row.id});state='sent';}catch{/* Keep sanitized failure state; no provider/recipient data in logs. */}
+  try{await emailTransport(request,env).send({purpose:'event-registration',to:row.email,url:authOrigin(request,env).origin+'/events/'+row.event_id,expiresAt:Math.floor(Date.now()/1000)+604_800,idempotencyKey:row.id});state='sent';}catch{/* Keep sanitized failure state; no provider/recipient data in logs. */}
   await env.DB.prepare("UPDATE event_registration_notifications SET state=? WHERE id=? AND state='attempting'").bind(state,row.id).run();
  }
 }

@@ -16,7 +16,7 @@ export default function MfaRecovery(){
  const lock=useRef(false),mounted=useRef(true),panel=useRef<HTMLDivElement>(null);
  function clearSecrets(){setSetup(null);setQr('');setCodes([]);setCopied(false);}
  async function refresh(signal?:AbortSignal):Promise<Status>{
-  const r=await fetch('/api/auth/mfa/recovery/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:signal??AbortSignal.timeout(15000)});
+  const r=await fetch('/api/auth/mfa/recovery/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:signal??AbortSignal.timeout(15_000)});
   if(!r.ok){throw Error();}const value=await r.json();
   if(!['initial','pending','committed','acknowledged'].includes(value.phase)||!Number.isSafeInteger(value.expiresAt)||value.expiresAt<=Date.now()/1000
    ||!/^[a-f0-9]{64}$/.test(value.csrfToken)||typeof value.password!=='boolean'||typeof value.primaryRequired!=='boolean'){throw Error();}
@@ -32,7 +32,7 @@ export default function MfaRecovery(){
   if(id){document.getElementById(id)?.focus();}else {panel.current?.focus();}
  });},[busy,status?.phase,status?.primaryRequired,setup,codes.length,uncertain]);
  async function post(action:string,input:object,current:Status){
-  return fetch('/api/auth/mfa/recovery/'+action,{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000),
+  return fetch('/api/auth/mfa/recovery/'+action,{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15_000),
    headers:{'X-LAN-Request':'1','Content-Type':'application/json','X-CSRF-Token':current.csrfToken},body:JSON.stringify({...input,...(proof?{turnstileToken:proof}:{})})});
  }
  async function showSetup(current:Status){

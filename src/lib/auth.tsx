@@ -61,7 +61,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
     try {
       const response = await fetch('/api/auth/logout', {method: 'POST', credentials: 'same-origin', redirect: 'error',
         headers: {'Content-Type': 'application/json', 'X-LAN-Request': '1', 'X-CSRF-Token': session.csrfToken},
-        body: '{}', signal: AbortSignal.timeout(15000)});
+        body: '{}', signal: AbortSignal.timeout(15_000)});
       if (response.ok || response.status === 401) {
         channel.current?.postMessage('invalidate');
         // Invalidate again: an overlapping route/focus read must not revive logout.

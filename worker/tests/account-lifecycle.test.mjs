@@ -45,7 +45,7 @@ before(async()=>{
  }};`},bundle:true,write:false,format:'esm',platform:'browser'})).outputFiles[0].text;
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
- let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();
+ let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replaceAll(/--[^\n]*/g,'').trim();
  const parts=[];
  while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL '+name);}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}
  migrations.push(parts);
@@ -71,7 +71,7 @@ async function local(run,count=18){
  codes=await value('codes',id,set);
  for(const verifier of codes.verifiers){await sql('INSERT INTO auth_mfa_recovery_codes(user_id,set_id,verifier,created_at) VALUES (?,?,?,?)',id,set,verifier,time-10).run();}
  }
- await sql('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,0,?,?)',randomUUID(),id,session.digest,time,time+604800).run();
+ await sql('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,0,?,?)',randomUUID(),id,session.digest,time,time+604_800).run();
  await sql("INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,'password',?,?)",session.digest,id,time,time+300).run();
  if(mfa){await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',?,'password',?)",session.digest,id,factor,time,time).run();}
  return {id,...session,time,secret,factor,codes};
@@ -507,7 +507,7 @@ test('concurrent duplicate Save issues one invitation; changed replay payload is
  assert.equal(await f.sql('SELECT count(*) n FROM account_reactivation WHERE user_id=?',u.id).first('n'),1);
  assert.equal(await f.sql("SELECT count(*) n FROM user_activity WHERE event='invitation.prepared'").first('n'),1);
  assert.equal((await f.request('command',a,{...c,version:c.version+1})).status,409);
- assert.equal((await f.request('command',a,{...c,issuedAt:c.issuedAt-86400})).status,400);
+ assert.equal((await f.request('command',a,{...c,issuedAt:c.issuedAt-86_400})).status,400);
 },21));
 test('audit failure rolls back state and receipt; missing migration blocks new commands',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();const c=await memberCommand(f,a,u,'disable');
@@ -526,7 +526,7 @@ test('deletion removes actor, target and operation links while retaining anonymo
  await f.sql('DELETE FROM lifecycle_commands').run();
  await f.value('deleteAccount',a.id,0,a.digest);
  const events=(await f.sql("SELECT * FROM user_activity WHERE event LIKE 'invitation.%'").all()).results;
- assert.ok(events.length>=2);for(const e of events){assert.equal(e.actor_id,null);assert.equal(e.target_id,null);assert.equal(e.operation_id,null);assert.equal(e.actor_kind,'anonymous');assert.equal(e.occurred_at%86400,0);}
+ assert.ok(events.length>=2);for(const e of events){assert.equal(e.actor_id,null);assert.equal(e.target_id,null);assert.equal(e.operation_id,null);assert.equal(e.actor_kind,'anonymous');assert.equal(e.occurred_at%86_400,0);}
  assert.equal(await f.sql('SELECT count(*) n FROM lifecycle_commands WHERE actor_id=? OR target_id=?',a.id,a.id).first('n'),0);
  assert.equal(await f.sql("SELECT count(*) n FROM user_activity WHERE event='account.deleted'").first('n'),1);
  assert.equal(await f.sql('SELECT status FROM users WHERE id=?',other.id).first('status'),'active');

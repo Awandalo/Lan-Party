@@ -20,7 +20,7 @@ test('password-only Worker supports retained schema and reviewed migrations with
   const names=(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort();
   assert.deepEqual(names,expectedHistory);
   for(const name of names){
-   let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();
+   let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replaceAll(/--[^\n]*/g,'').trim();
    const parts=[];
    while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete fixture SQL');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
   }

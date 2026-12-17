@@ -13,7 +13,7 @@ const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(pro
 const {prefetchLog,logDestination,loadRoleRead,loadUserActivity,RoleReadCache}=mod.exports;
 const proof='a'.repeat(64),sections=['activity','userActivity'];
 const state=(allowed=sections,id='fictional')=>({session:{account:{userId:id},csrfToken:proof},status:'ready',access:{sections:allowed,status:'ready',authorization:'b'.repeat(64)}});
-const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const tick=()=>new Promise(resolve=>{ setImmediate(resolve); });
 const page={entries:[],nextBefore:null};
 async function transport(run){const original=globalThis.fetch,calls=[];globalThis.fetch=async(path,options)=>{calls.push({path,options});return Response.json(page);};try{await run(calls);}finally{globalThis.fetch=original;}}
 
@@ -26,7 +26,7 @@ test('Logs intent resolves the same landing destination and independently gates 
  assert.equal(logDestination('/manage/users',sections),null);
 });
 test('prefetch and mount share one authorized request for each log and retain data during stale refresh',()=>transport(async calls=>{
- let now=10000;const c=new RoleReadCache(()=>now);c.synchronize(state());
+ let now=10_000;const c=new RoleReadCache(()=>now);c.synchronize(state());
  for(const [path,api,section,load] of [['/manage/logs','/api/manage/role-activity','activity',s=>loadRoleRead('/api/manage/role-activity','activity',proof,s)],['/manage/user-activity','/api/manage/user-activity','userActivity',s=>loadUserActivity('/api/manage/user-activity',proof,s)]]){
   const before=calls.length;prefetchLog(path,sections,c,proof);prefetchLog(path,sections,c,proof);await tick();
   assert.deepEqual(c.get(api).data,page);c.read(api,section,load,5000);await tick();assert.equal(calls.length,before+1);

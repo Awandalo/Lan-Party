@@ -9,7 +9,7 @@ export function publicShareLinks(title:string,url:string){
   {label:'X',href:'https://twitter.com/intent/tweet?text='+encodeURIComponent(title)+'&url='+encodeURIComponent(url)},
   {label:'Bluesky',href:'https://bsky.app/intent/compose?text='+encodeURIComponent(text)},
   {label:'LinkedIn',href:'https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(url)},
-  {label:'E-mail',href:'mailto:?subject='+encodeURIComponent(title.replace(/[\r\n]/g,' '))+'&body='+encodeURIComponent(text)},
+  {label:'E-mail',href:'mailto:?subject='+encodeURIComponent(title.replaceAll(/[\r\n]/g,' '))+'&body='+encodeURIComponent(text)},
  ];
 }
 

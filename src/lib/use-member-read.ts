@@ -39,7 +39,7 @@ export function useMemberRead(href: string, detail: boolean) {
 export async function loadMemberRead(href:string,detail:boolean,proof:string,signal:AbortSignal) {
    let data:MemberPage|{member:MemberDetail}|null=null,message='';
    try {
-    const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+    const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
     if ([401,403].includes(response.status)) {message='Member access is restricted. Your account is not allowed to view members.';}
     else if (response.status===404) {message='Member not found.';}
     else if (response.status===400) {message='Invalid search or page. Check the search input and start from the first page.';}

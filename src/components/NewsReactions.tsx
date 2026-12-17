@@ -42,7 +42,7 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
 
   useEffect(() => {
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
     void newsRequest<NewsReactionState>(endpoint, proof, undefined, signal).then(state => {
       if (!controller.signal.aborted) {setData(state);}
     }).catch(() => {
@@ -82,7 +82,7 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
     setResult(null);
     const reaction = data.reaction === choice ? null : choice;
     try {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
       const next = await newsRequest<NewsReactionState>(endpoint, proof, { reaction }, signal);
       if (!controller.signal.aborted) {
         setData(next);

@@ -18,7 +18,7 @@ export default function VerifyEmail() {
     try {
       const response = await fetch('/api/auth/verify-email', { method: 'POST', credentials: 'same-origin', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1' }, body: JSON.stringify(proof),
-        signal: AbortSignal.timeout(15000) });
+        signal: AbortSignal.timeout(15_000) });
       if (response.ok) {
         setVerified(true); setFeedback('');
         await refresh();
@@ -39,7 +39,7 @@ export default function VerifyEmail() {
     try {
       const response = await fetch('/api/auth/resend-verification', { method: 'POST', credentials: 'same-origin', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1' }, body: JSON.stringify({ email }),
-        signal: AbortSignal.timeout(15000) });
+        signal: AbortSignal.timeout(15_000) });
       setFeedback(response.status === 202 ? 'If an eligible unverified account exists, a verification email was requested. Check your email messages. Delivery may be unavailable; try again later if needed.'
         : response.status === 429 ? 'Too many requests. Please wait up to one hour.'
           : 'Request unavailable. Check the email address and service availability.');

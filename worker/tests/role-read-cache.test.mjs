@@ -6,7 +6,7 @@ const built=await build({entryPoints:['src/lib/role-read-cache.ts'],bundle:true,
 const mod=new Module(import.meta.filename);mod._compile(built.outputFiles[0].text,import.meta.filename);const {RoleReadCache}=mod.exports;
 const state=(id='fictional-a',proof='a',sections=['users','roles','activity'])=>({session:{account:{userId:id},csrfToken:proof.repeat(64)},status:'ready',access:{status:'ready',sections}});
 const result=name=>({data:{name},message:''});
-const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const tick=()=>new Promise(resolve=>{ setImmediate(resolve); });
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return{promise,resolve};};
 test('return navigation reads synchronously and background refresh deduplicates without blanking data',async()=>{
  const c=new RoleReadCache();c.synchronize(state());c.read('roles','roles',async()=>result('Displayed'));await tick();
@@ -52,7 +52,7 @@ test('bounded cache and endpoint section gates preserve users.view and administr
 });
 
 test('five-second intent reuse avoids duplicate transport and explicit reload/invalidation bypasses freshness',async()=>{
- let now=10000,reads=0;const c=new RoleReadCache(()=>now);c.synchronize(state());const load=async()=>{reads++;return result('Fictional');};
+ let now=10_000,reads=0;const c=new RoleReadCache(()=>now);c.synchronize(state());const load=async()=>{reads++;return result('Fictional');};
  c.read('roles','roles',load,5000);await tick();c.read('roles','roles',load,5000);await tick();assert.equal(reads,1);
  now+=5000;c.read('roles','roles',load,5000);await tick();assert.equal(reads,2);
  c.expire('roles');c.read('roles','roles',load,5000);await tick();assert.equal(reads,3);

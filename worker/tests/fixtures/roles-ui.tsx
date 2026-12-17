@@ -26,15 +26,15 @@ roles.push({id:'20000000-0000-4000-8000-000000000002',code:'fictional_events',na
 mappings.push({roleId:roles[3].id,permissionId:permissions.find(p=>p.code==='events.create')!.id,grantedAt:0});
 const assignments=[{roleId:roles[1].id,assignedAt:0}];
 const entries:{sequence:string;operationId:string;occurredAt:number;actorId:string;operation:string;roleId:string;accountId:string|null;delta:string}[]=[
- {sequence:'2',operationId:'40000000-0000-4000-8000-000000000002',occurredAt:1793361600,actorId:actor,operation:'membership.add',roleId:roles[1].id,accountId:target,delta:JSON.stringify({assigned:{before:false,after:true}})},
- {sequence:'1',operationId:'40000000-0000-4000-8000-000000000001',occurredAt:1793300000,actorId:actor,operation:'role.update',roleId:roles[2].id,accountId:null,delta:JSON.stringify({fields:['description'],active:{before:1,after:1},protected:{before:0,after:0},permissions:{before:[],after:[permissions[0].id]}})}
+ {sequence:'2',operationId:'40000000-0000-4000-8000-000000000002',occurredAt:1_793_361_600,actorId:actor,operation:'membership.add',roleId:roles[1].id,accountId:target,delta:JSON.stringify({assigned:{before:false,after:true}})},
+ {sequence:'1',operationId:'40000000-0000-4000-8000-000000000001',occurredAt:1_793_300_000,actorId:actor,operation:'role.update',roleId:roles[2].id,accountId:null,delta:JSON.stringify({fields:['description'],active:{before:1,after:1},protected:{before:0,after:0},permissions:{before:[],after:[permissions[0].id]}})}
 ];
 const catalogue=()=>({deletionAvailable:params.get('deletion')!=='unavailable',roles:roles.map((role,index)=>({...role,...(mode==='delegated'?{}:{assignedMemberCount:[1,8,3][index]??0})})),permissions,mappings,revision,administrator:!['delegated','member','guest'].includes(mode)});
 if(params.get('log')==='multi'){for(let n=25;n>2;n--){entries.push({...entries[0],sequence:String(n)});}}
 if(params.get('log')==='empty'){entries.length=0;}
 const feedbackTransport=feedbackFixture(params);
 window.fetch=async(input,init)=>{
- const url=new URL(String(input),location.origin),request={path:url.pathname,start:Math.round(performance.now())} as typeof requests[number];requests.push(request);await new Promise(resolve=>setTimeout(resolve,delay));request.end=Math.round(performance.now());
+ const url=new URL(String(input),location.origin),request={path:url.pathname,start:Math.round(performance.now())} as typeof requests[number];requests.push(request);await new Promise(resolve=>{ setTimeout(resolve,delay); });request.end=Math.round(performance.now());
  if(recipientScenario&&url.pathname==='/api/auth/session'){return recipientVerified?Response.json({account:{userId:target,nickname:'Fictional Participant',memberNumber:'11'},csrfToken:'d'.repeat(64),emailVerified:true}):recipientScenario==='switch-account'?Response.json({account:{userId:actor,nickname:'Fictional Administrator',memberNumber:'1'},csrfToken:'a'.repeat(64),emailVerified:true}):Response.json({},{status:401});}
  if(recipientScenario&&url.pathname==='/api/manage/capabilities'){return Response.json({sections:recipientScenario==='switch-account'&&!recipientVerified?['users','roles','activity']:[]});}
  if(recipientScenario&&url.pathname.startsWith('/api/auth/lifecycle/reactivation/')){
@@ -57,8 +57,8 @@ window.fetch=async(input,init)=>{
  if(url.pathname==='/api/manage/user-activity'){
   if(mode!=='admin'||revoked||signedOut){return Response.json({},{status:403});}
   let rows=[
-  {sequence:'2',occurredAt:1793390400,event:'invitation.accepted',actorKind:'system',dateOnly:0,actorId:null,targetId:target,operationId:'fictional-reference',actorName:null,targetName:'Fictional Participant'},
-  {sequence:'1',occurredAt:1793318400,event:'account.deleted',actorKind:'anonymous',dateOnly:1,actorId:null,targetId:null,operationId:null,actorName:null,targetName:null},
+  {sequence:'2',occurredAt:1_793_390_400,event:'invitation.accepted',actorKind:'system',dateOnly:0,actorId:null,targetId:target,operationId:'fictional-reference',actorName:null,targetName:'Fictional Participant'},
+  {sequence:'1',occurredAt:1_793_318_400,event:'account.deleted',actorKind:'anonymous',dateOnly:1,actorId:null,targetId:null,operationId:null,actorName:null,targetName:null},
   ];
   if(params.get('log')==='multi'){rows=Array.from({length:25},(_,i)=>({...rows[0],sequence:String(25-i)}));}
   if(params.get('log')==='empty'){rows=[];}
@@ -80,7 +80,11 @@ window.fetch=async(input,init)=>{
  if(/^\/api\/manage\/roles\/[^/]+\/deletion$/.test(url.pathname)){if(params.get('deletion')==='error'){return Response.json({},{status:503});}const roleId=url.pathname.split('/')[4],assigned=params.get('deletion')==='assigned'||[roles[0]?.id,roles[1]?.id,roles[2]?.id].includes(roleId);return Response.json({state:params.get('deletion')==='unavailable'?'unavailable':assigned?'assigned':'available'});}
  if(url.pathname==='/api/manage/role-activity'){
   const start=url.searchParams.get('date')?Date.parse(url.searchParams.get('date')+'T00:00:00Z')/1000:null,action=url.searchParams.get('operation'),search=(url.searchParams.get('search')??'').toLowerCase(),before=BigInt(url.searchParams.get('before')??'9223372036854775807');
-  const projected=entries.map(entry=>({...entry,actorName:'Fictional Administrator',accountName:entry.accountId?'Fictional Participant':null,roleName:roles.find(role=>role.id===entry.roleId)?.name??null})).filter(entry=>BigInt(entry.sequence)<before&&(!action||entry.operation===action)&&(start===null||entry.occurredAt>=start&&entry.occurredAt<start+86400)&&JSON.stringify(entry).toLowerCase().includes(search)).sort((a,b)=>Number(BigInt(b.sequence)-BigInt(a.sequence)));
+  const projected=entries.flatMap(entry=>{
+   const projected={...entry,actorName:'Fictional Administrator',accountName:entry.accountId?'Fictional Participant':null,roleName:roles.find(role=>role.id===entry.roleId)?.name??null};
+   const matches=BigInt(projected.sequence)<before&&(!action||projected.operation===action)&&(start===null||projected.occurredAt>=start&&projected.occurredAt<start+86_400)&&JSON.stringify(projected).toLowerCase().includes(search);
+   return matches?[projected]:[];
+  }).sort((a,b)=>Number(BigInt(b.sequence)-BigInt(a.sequence)));
   return Response.json({entries:projected.slice(0,20),nextBefore:projected.length>20?projected[19].sequence:null,permissions:permissions.map(({id,code})=>({id,code}))});
  }
  if(url.pathname.endsWith('/roles')){
@@ -97,7 +101,7 @@ window.fetch=async(input,init)=>{
   }
   return Response.json({...catalogue(),...(url.pathname.includes('/users/')?{assignments,effectivePermissions:['news.create']}: {})});
  }
- if(url.pathname==='/api/manage/users/'+target){return Response.json({member:{userId:target,nickname:'Fictional Participant',memberNumber:'11',status:memberState,roles:assignments.map(a=>roles.find(r=>r.id===a.roleId)!).map(r=>({code:r.code,name:r.name,active:!!r.isActive})),email:'fictional@example.test',firstName:memberState==='deactivated'?null:'Fictional',lastName:memberState==='deactivated'?null:'Tester',prefix:null,verified:true,createdAt:1790000000}});}
+ if(url.pathname==='/api/manage/users/'+target){return Response.json({member:{userId:target,nickname:'Fictional Participant',memberNumber:'11',status:memberState,roles:assignments.map(a=>roles.find(r=>r.id===a.roleId)!).map(r=>({code:r.code,name:r.name,active:!!r.isActive})),email:'fictional@example.test',firstName:memberState==='deactivated'?null:'Fictional',lastName:memberState==='deactivated'?null:'Tester',prefix:null,verified:true,createdAt:1_790_000_000}});}
  if(url.pathname==='/api/manage/users'){
   const empty=params.get('members')==='empty'||url.searchParams.get('roleId')===roles[3]?.id&&params.get('deletion')!=='assigned';
   return Response.json({members:empty?[]:[{userId:target,nickname:'Fictional Participant',memberNumber:'11',status:'active',roles:[]}],nextCursor:!empty&&params.get('members')==='multi'&&!url.searchParams.has('cursor')?'fictional-next':null});

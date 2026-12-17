@@ -21,7 +21,7 @@ const privatePages = new Set([
   '/manage/user-activity', '/manage/locations', '/manage/logs', '/manage/event-activity', '/manage/location-activity',
 ]);
 const articleSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const xml = (value: string) => value.replace(/[&<>"']/g, char => ({
+const xml = (value: string) => value.replaceAll(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
 })[char]!);
 

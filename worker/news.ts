@@ -22,7 +22,7 @@ export async function news(request:Request,env:AuthenticationEnvironment){
    if(url.pathname==='/api/news'){
     if([...url.searchParams.keys()].some(k=>!['limit','offset','polls'].includes(k)||url.searchParams.getAll(k).length!==1)){throw new NewsError(400,'Invalid News query');}
     const limit=Number(url.searchParams.get('limit')??12),offset=Number(url.searchParams.get('offset')??0);
-    if(!Number.isSafeInteger(limit)||limit<1||limit>20||!Number.isSafeInteger(offset)||offset<0||offset>10000){throw new NewsError(400,'Invalid News page');}
+    if(!Number.isSafeInteger(limit)||limit<1||limit>20||!Number.isSafeInteger(offset)||offset<0||offset>10_000){throw new NewsError(400,'Invalid News page');}
     if(url.searchParams.has('polls')&&url.searchParams.get('polls')!=='open'){throw new NewsError(400,'Invalid Poll filter');}
     return reply(200,await newsList(env.DB,true,limit,offset,url.searchParams.get('polls')==='open'));
    }
@@ -49,7 +49,7 @@ export async function news(request:Request,env:AuthenticationEnvironment){
   }
   if(url.search||!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET)){return reply(403,{error:'Request rejected'});}
   const reader=request.body?.getReader();if(!reader){throw new NewsError(400,'Invalid request');}let bytes=0,text='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
-  for(;;){const part=await reader.read();if(part.done){break;}bytes+=part.value.byteLength;if(bytes>65536){await reader.cancel();throw new NewsError(413,'Request too large');}text+=decoder.decode(part.value,{stream:true});}
+  for(;;){const part=await reader.read();if(part.done){break;}bytes+=part.value.byteLength;if(bytes>65_536){await reader.cancel();throw new NewsError(413,'Request too large');}text+=decoder.decode(part.value,{stream:true});}
   let raw:unknown;try{raw=JSON.parse(text+decoder.decode());}catch{throw new NewsError(400,'Invalid request');}
   if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new NewsError(400,'Invalid request');}
   return reply(200,await writeNews(env.DB,account.userId,digest,raw as Record<string,unknown>));

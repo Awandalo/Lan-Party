@@ -16,7 +16,7 @@ export default function EventDateTimeInput({label,value,original,onChange}:{labe
  });
  return <fieldset className="event-date-time"><legend>{label} (Netherlands time)</legend><div className="event-date-controls">
   <label className="event-date-text">Date (DD/MM/YYYY)<input {...props('date')} required type="text" inputMode="numeric" placeholder="DD/MM/YYYY" maxLength={10} pattern="[0-9]{2}/[0-9]{2}/20[0-9]{2}" value={value.date} onChange={e=>{
-   const input=e.currentTarget,raw=input.value,caret=input.selectionStart??raw.length,digitsBefore=raw.slice(0,caret).replace(/\D/g,'').length,date=formatEventDateEntry(raw);
+   const input=e.currentTarget,raw=input.value,caret=input.selectionStart??raw.length,digitsBefore=raw.slice(0,caret).replaceAll(/\D/g,'').length,date=formatEventDateEntry(raw);
    onChange({...value,date});
    // Preserve the caret when inserting/deleting within an already formatted date.
    const position=digitsBefore+(digitsBefore>2?1:0)+(digitsBefore>4?1:0);

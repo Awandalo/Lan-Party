@@ -3,7 +3,7 @@ import {memberAttendance} from './member-attendance';
 import {achievementsReady,memberAchievementRanks} from './achievement-data';
 // Read-only projections: never join authentication tables or expose SELECT *.
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const memberNumber = (value: string) => /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
+const memberNumber = (value: string) => /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9_223_372_036_854_775_807n;
 const joins = `FROM users u JOIN member_numbers m ON m.user_id=u.id AND m.registered=1
  LEFT JOIN user_nicknames n ON n.user_id=u.id LEFT JOIN account_lifecycle l ON l.user_id=u.id`;
 const memberColumns = `u.id AS userId,n.nickname,CAST(m.member_number AS TEXT) AS memberNumber,
@@ -66,7 +66,7 @@ export async function memberRead(db: D1Database, url: URL): Promise<{status: num
   }
   const filter=status==='all'?'1':status==='active'?"u.status='active' AND l.state IS NULL":status==='deactivated'?"u.status='disabled' AND l.state='deactivated'":"u.status='disabled' AND (l.state IS NULL OR l.state<>'deactivated')";
   const searchSql=!search?'1':String.raw`(n.nickname_key LIKE ? ESCAPE '\' OR m.member_number=CAST(? AS INTEGER))`;
-  const term='%'+search.replace(/[\\%_]/g,String.raw`\$&`)+'%';
+  const term='%'+search.replaceAll(/[\\%_]/g,String.raw`\$&`)+'%';
   const rows=await db.prepare(`SELECT ${columns} ${joins} WHERE ${filter} AND ${searchSql}
     ${roleId?'AND EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role_id=?)':''}
     AND (m.member_number>CAST(? AS INTEGER) OR (m.member_number=CAST(? AS INTEGER) AND u.id>?))

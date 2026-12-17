@@ -16,7 +16,7 @@ export default {
     try {
       const path = new URL(request.url).pathname;
       if (path === '/cookies') {
-        check(defaultAuthConfiguration('dev', 'https://example.test').sessionLifetimeSeconds === 604800, 'Seven-day default');
+        check(defaultAuthConfiguration('dev', 'https://example.test').sessionLifetimeSeconds === 604_800, 'Seven-day default');
         const cookie = sessionCookie(token);
         check(cookie === `__Host-lan_session=${token}; Max-Age=604800; Secure; HttpOnly; SameSite=Lax; Path=/`, 'Cookie attributes');
         check(!cookie.includes('Domain'), 'Host-only cookie');
@@ -63,18 +63,18 @@ export default {
         check(await changeParticipantNickname(env.DB, id, 'Initial Name', initial) === 'unchanged', 'Initial no-op');
         check(await changeParticipantNickname(env.DB, id, 'initial name', initial) === 'changed', 'Immediate first case-only change');
         check(await changeParticipantNickname(env.DB, id, 'Another Name', initial + 1) === 'cooldown', 'Cooldown enforced');
-        const boundary = initial + 14 * 86400;
+        const boundary = initial + 14 * 86_400;
         check(await changeParticipantNickname(env.DB, id, 'Another Name', boundary - 1) === 'cooldown', 'Before boundary');
         check(await changeParticipantNickname(env.DB, id, 'Another Name', boundary) === 'changed', 'At boundary');
         check(await changeParticipantNickname(env.DB, id, 'Another Name', boundary + 10) === 'unchanged', 'No-op during cooldown');
         await env.DB.prepare('UPDATE user_nicknames SET nickname=?,updated_at=? WHERE user_id=?').bind('Corrected Name', boundary + 20, id).run();
         check(await env.DB.prepare('SELECT nickname_changed_at FROM user_nicknames WHERE user_id=?').bind(id).first('nickname_changed_at') === boundary, 'Correction preserves state');
-        const next = boundary + 14 * 86400;
+        const next = boundary + 14 * 86_400;
         const outcomes = await Promise.all([changeParticipantNickname(env.DB, id, 'Race One', next), changeParticipantNickname(env.DB, id, 'Race Two', next)]);
         check(outcomes.filter((outcome) => outcome === 'changed').length === 1, 'One concurrent winner');
         check(outcomes.filter((outcome) => outcome === 'cooldown').length === 1, 'Second change blocked');
         await env.DB.prepare("UPDATE users SET status='disabled',updated_at=? WHERE id=?").bind(next, id).run();
-        check(await changeParticipantNickname(env.DB, id, 'Disabled Name', next + 14 * 86400) === 'account-unavailable', 'Disabled account');
+        check(await changeParticipantNickname(env.DB, id, 'Disabled Name', next + 14 * 86_400) === 'account-unavailable', 'Disabled account');
         check(await changeParticipantNickname(env.DB, crypto.randomUUID(), 'Other Name', next) === 'account-unavailable', 'Missing account');
       } else {return new Response('Unknown local test', { status: 404 });}
       return Response.json({ passed: true });

@@ -15,7 +15,7 @@ test('published/terminal states retain the correct public/edit hierarchy and lif
  const terminal=render({...row,status:'cancelled'},all);assert.equal((terminal.match(/role="menuitem"/g)??[]).length,2);for(const label of ['Cancel event','Publish','Edit event','View public page']){assert.equal(terminal.includes(label),false,label);}
 });
 test('registration menu follows current status, explicit permission, event lifecycle and pending state',()=>{
- const published={...row,status:'published',registrationStatus:'closed',endsAt:Date.now()/1000+86400},access={...none,canManageRegistrations:true};
+ const published={...row,status:'published',registrationStatus:'closed',endsAt:Date.now()/1000+86_400},access={...none,canManageRegistrations:true};
  assert.ok(render(published,access).includes('<span>Reopen registration</span>'));assert.equal((render(published,access).match(/role="menuitem"/g)??[]).length,1);
  assert.ok(render({...published,registrationStatus:'open'},access).includes('<span>Close registration</span>'));
  assert.ok(render(published,access,true).includes('A change is being saved.'));
@@ -44,7 +44,7 @@ test('Finish event sits beside Edit event and keeps its lifecycle and permission
  const html=render(event,access);
  assert.ok(html.includes('class="button button-secondary">Finish event</button><button class="button">Edit event</button>'));
  assert.equal(html.includes('finish-event-callout'),false);
- for(const endsAt of [null,Date.now()/1000+86400]){assert.ok(render({...event,endsAt},access).includes('class="button button-secondary">Finish event</button>'));}
+ for(const endsAt of [null,Date.now()/1000+86_400]){assert.ok(render({...event,endsAt},access).includes('class="button button-secondary">Finish event</button>'));}
  assert.ok(render(event,access,true).includes('disabled=""'));
  for(const changed of [{...event,finalized:1},{...event,status:'draft'},{...event,revision:null}]){assert.equal(render(changed,access).includes('Finish event'),false);}
  assert.equal(render(event,all).includes('Finish event'),false);

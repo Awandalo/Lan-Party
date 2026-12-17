@@ -11,7 +11,7 @@ const rows=Array.from({length:27},(_,i)=>({userId:'10000000-0000-4000-8000-'+Str
 window.fetch=async(input)=>{
  const url=new URL(String(input),location.origin),who=identity;requests++;pending++;
  const search=url.searchParams.get('search')??'';
- await new Promise(resolve=>setTimeout(resolve,search.toLowerCase()==='slow'?1200:200));
+ await new Promise(resolve=>{ setTimeout(resolve,search.toLowerCase()==='slow'?1200:200); });
  pending--;
  if(url.pathname==='/api/auth/session' && signedOut){return Response.json({},{status:401});}
  if(url.pathname==='/api/auth/session'){return Response.json({account:{userId:'fictional-'+who,nickname:'Viewer '+who,memberNumber:'1'},csrfToken:(who==='A'?'a':'b').repeat(64),emailVerified:true});}
@@ -21,7 +21,7 @@ window.fetch=async(input)=>{
   if(denied||readDenied||mode==='manage-only'){return Response.json({},{status:403});}
   if(fail){return Response.json({},{status:503});}
   const id=url.pathname.split('/')[4];
-  if(id){const row=rows.find(r=>r.userId===id);return row?Response.json({member:{...row,nickname:row.nickname+' '+who,email:'fictional-'+who.toLowerCase()+'@example.test',firstName:'Fictional '+who,lastName:'Tester',prefix:null,createdAt:1790000000,verified:true,achievementTitle:{available:true,code:null},attendance:{available:true,events:[],hasMore:false}}}):Response.json({},{status:404});}
+  if(id){const row=rows.find(r=>r.userId===id);return row?Response.json({member:{...row,nickname:row.nickname+' '+who,email:'fictional-'+who.toLowerCase()+'@example.test',firstName:'Fictional '+who,lastName:'Tester',prefix:null,createdAt:1_790_000_000,verified:true,achievementTitle:{available:true,code:null},attendance:{available:true,events:[],hasMore:false}}}):Response.json({},{status:404});}
  const state=url.searchParams.get('status')??'active';
  const filtered=rows.filter(r=>(state==='disabled'?['disabled','deleting'].includes(r.status):r.status===state) && (!search || r.memberNumber===search.replace(/^#/,'').replace(/^0+(?=\d)/,'') || r.nickname.toLowerCase().includes(search.toLowerCase())));
   const offset=url.searchParams.has('cursor')?20:0;

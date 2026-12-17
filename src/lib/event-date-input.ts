@@ -1,7 +1,7 @@
 import {eventInstant,eventLocalTime} from './event-time';
 export interface EventDateInput {date:string;hour:string;minute:string}
 export function formatEventDateEntry(raw:string){
- const digits=raw.replace(/\D/g,'').slice(0,8);
+ const digits=raw.replaceAll(/\D/g,'').slice(0,8);
  return [digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join('/');
 }
 export function eventInputFromInstant(value?:number):EventDateInput {

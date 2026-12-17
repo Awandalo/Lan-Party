@@ -15,7 +15,7 @@ export default function ForgotPassword() {
     try {
       const response = await fetch('/api/auth/forgot-password', { method: 'POST', credentials: 'omit', redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1' }, body: JSON.stringify({ email }),
-        signal: AbortSignal.timeout(15000) });
+        signal: AbortSignal.timeout(15_000) });
       if (response.status === 202) {setComplete(true);}
       setFeedback(response.status === 202 ? ''
         : response.status === 429 ? 'Too many requests. Please wait up to one hour.'

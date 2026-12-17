@@ -13,7 +13,7 @@ import '../CSS/AccountLifecycle_style.css';
 export async function lifecycleRequest(action:string,input:object,csrf:string){
  return fetch('/api/auth/lifecycle/'+action,{method:'POST',credentials:'same-origin',redirect:'error',
  headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-CSRF-Token':csrf},
- body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
+ body:JSON.stringify(input),signal:AbortSignal.timeout(15_000)});
 }
 export function LifecycleProof({csrf,onConfirmed,onBusy,onCancel}:{csrf:string;onConfirmed:()=>Promise<void>;onBusy?:(busy:boolean)=>void;onCancel?:()=>void}){
  const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState(''),[siteKey,setSiteKey]=useState(''),[token,setToken]=useState<string|null>(null);
@@ -68,7 +68,7 @@ export default function AccountLifecycle({expanded,disabled=false,onToggle,onBus
  try{
  // Step-up rotates the session. Preserve the selected action while reading its
  // new CSRF token; never substitute another account or automatically delete.
- const r=await fetch('/api/auth/session',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.timeout(15000)}),b=await r.json();
+ const r=await fetch('/api/auth/session',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.timeout(15_000)}),b=await r.json();
  if(!r.ok||b.account?.userId!==session?.account.userId||b.emailVerified!==true||typeof b.csrfToken!=='string'||!/^[0-9a-f]{64}$/.test(b.csrfToken)){throw Error('Session not confirmed');}
  currentCsrf.current=b.csrfToken;
  if(!await submit(b.csrfToken,false)){setNeedsMfa(false);await refresh();}

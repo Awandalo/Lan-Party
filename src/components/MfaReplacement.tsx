@@ -15,7 +15,7 @@ export default function MfaReplacement({csrf,open,disabled,methods,onOpen,onBusy
  async function start(proofCsrf=currentCsrf.current,renewed=false){
   if(lock.current||uncertain||mfaExpired&&!renewed){return;}lock.current=true;setBusy(true);onBusy(true);setMessage('');
   try{
-   const r=await fetch('/api/auth/mfa/recovery/from-session',{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'X-LAN-Request':'1','X-CSRF-Token':proofCsrf,'Content-Type':'application/json'},body:JSON.stringify({confirmed:true})});
+   const r=await fetch('/api/auth/mfa/recovery/from-session',{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15_000),headers:{'X-LAN-Request':'1','X-CSRF-Token':proofCsrf,'Content-Type':'application/json'},body:JSON.stringify({confirmed:true})});
    const b=await r.json();
    if(r.ok&&b.next==='/account/security?recovery=1'){window.location.assign(b.next);return;}
    if(r.status>=500){setUncertain(true);}
@@ -51,7 +51,7 @@ export default function MfaReplacement({csrf,open,disabled,methods,onOpen,onBusy
 function ReplacementProof({csrf,onBusy,onCancel,onConfirmed}:{csrf:string;onBusy:(busy:boolean)=>void;onCancel:()=>void;onConfirmed:(csrf:string)=>Promise<void>}){
  const {session}=useAuth();
  return <MfaStepUp hideCancel csrf={csrf} onBusy={onBusy} onCancel={onCancel} description="Confirm fresh MFA to continue replacement. An unused recovery code is consumed once." confirmationLabel="Confirm and continue" onVerified={async()=>{
- const r=await fetch('/api/auth/session',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.timeout(15000)}),b=await r.json();
+ const r=await fetch('/api/auth/session',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:AbortSignal.timeout(15_000)}),b=await r.json();
  if(!r.ok||!session||b.account?.userId!==session.account.userId||b.emailVerified!==true||typeof b.csrfToken!=='string'||!/^[a-f0-9]{64}$/.test(b.csrfToken)){throw Error('Session not confirmed');}
  await onConfirmed(b.csrfToken);
  }}/>;

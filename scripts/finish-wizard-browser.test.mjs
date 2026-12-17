@@ -120,7 +120,7 @@ before(async () => {
       return json(200, { revision: ++state.revision });
     }
     if (route[1] === 'review') {return json(200, {
-      revision: state.revision, ended: true, open: false, canFinance: true, rentalCents: 10000,
+      revision: state.revision, ended: true, open: false, canFinance: true, rentalCents: 10_000,
       days: [], people: [], anonymousDays: [], anonymousPeople: 0, deletedAccounts: 0, activity: [],
       settings: { payment_url: '', instructions: state.instructions },
     });}
@@ -129,12 +129,12 @@ before(async () => {
       return json(503, { error: 'Fictional bills refresh unavailable.' });
     }
     return json(200, {
-      revision: state.revision, ended: true, finalized: state.finalized, closedAt: 1760000000,
-      rentalCents: 10000, participantDays: state.revision, dailyRateCents: state.revision === 1 ? 10000 : 5000,
+      revision: state.revision, ended: true, finalized: state.finalized, closedAt: 1_760_000_000,
+      rentalCents: 10_000, participantDays: state.revision, dailyRateCents: state.revision === 1 ? 10_000 : 5000,
       bills: [], canSkipPaymentEmails: true,
     });
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise(resolve => { server.listen(0, '127.0.0.1', resolve); });
   origin = 'http://127.0.0.1:' + server.address().port;
   tempRoot = await realpath(tmpdir());
   profile = await mkdtemp(join(tempRoot, 'lan-party-finishing-'));
@@ -151,12 +151,12 @@ before(async () => {
     if (socket.readyState === WebSocket.CLOSED) {throw new Error('Browser debugger connection closed');}
     return socket.readyState === WebSocket.OPEN;
   }, 'browser debugger connection');
-}, { timeout: 25000 });
+}, { timeout: 25_000 });
 
 after(async () => {
   socket?.close();
   if (browser?.pid && browser.exitCode === null) {
-    const stopped = new Promise(resolve => browser.once('exit', resolve));
+    const stopped = new Promise(resolve => { browser.once('exit', resolve); });
     browser.kill();
     await Promise.race([stopped, delay(1200)]);
   }

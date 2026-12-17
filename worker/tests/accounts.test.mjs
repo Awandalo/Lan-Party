@@ -11,7 +11,7 @@ const { Miniflare, convertV4MiniflareOptions } = wranglerRequire('miniflare');
 let simulator;
 let db;
 let originalEventSchema;
-const timestamp = 1790000000;
+const timestamp = 1_790_000_000;
 const venueId = randomUUID();
 const eventId = randomUUID();
 const dayId = randomUUID();
@@ -19,7 +19,7 @@ const dayId = randomUUID();
 async function applyMigration(name) {
   const sql = await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8');
   // These migrations contain plain DDL with no semicolons in strings or comments.
-  const statements = sql.replace(/--[^\n]*/g, '').split(';').map((statement) => statement.trim()).filter(Boolean);
+  const statements = sql.replaceAll(/--[^\n]*/g, '').split(';').map((statement) => statement.trim()).filter(Boolean);
   await db.batch(statements.map((statement) => db.prepare(statement)));
 }
 
@@ -65,7 +65,7 @@ before(async () => {
   await insert('events', { id: eventId, location_id: venueId, slug: 'fictional-lan', title: 'Example LAN',
     description: 'Test fixture', publication_status: 'published', created_at: timestamp, updated_at: timestamp });
   await insert('event_days', { id: dayId, event_id: eventId, attendance_date: '2026-10-16',
-    starts_at: 1792173600, ends_at: 1792231200, created_at: timestamp, updated_at: timestamp });
+    starts_at: 1_792_173_600, ends_at: 1_792_231_200, created_at: timestamp, updated_at: timestamp });
   await applyMigration('0002_create_accounts.sql');
 });
 

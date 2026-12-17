@@ -22,7 +22,7 @@ export function ProfileEditor({proof,refresh}:{proof:string;refresh:()=>Promise<
  const headers={'X-LAN-Request':'1','X-LAN-Session-Proof':proof};
  useEffect(()=>{
   const controller=new AbortController();setSnapshot(null);setDraft(null);setMessage('');
-  void fetch('/api/auth/profile',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])})
+  void fetch('/api/auth/profile',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15_000)])})
   .then(async response=>{const data=await response.json();if(!response.ok){throw Error(data.error??'Profile unavailable.');}if(!validSnapshot(data)){throw Error('Profile unavailable. Reload to try again.');}if(!controller.signal.aborted){setSnapshot(data);setDraft(data.profile);}})
   .catch((error:unknown)=>{if(!controller.signal.aborted){setMessage(error instanceof Error?error.message:'Profile unavailable. Reload to try again.');}});
   return()=>controller.abort();
@@ -31,7 +31,7 @@ export function ProfileEditor({proof,refresh}:{proof:string;refresh:()=>Promise<
   event.preventDefault();if(pending.current||!snapshot||!draft){return;}
   pending.current=true;setBusy(true);setMessage('');
   try{
-   const response=await fetch('/api/auth/profile',{method:'POST',credentials:'same-origin',redirect:'error',headers:{...headers,'Content-Type':'application/json','X-CSRF-Token':proof},body:JSON.stringify({...draft,revision:snapshot.revision}),signal:AbortSignal.timeout(15000)});
+   const response=await fetch('/api/auth/profile',{method:'POST',credentials:'same-origin',redirect:'error',headers:{...headers,'Content-Type':'application/json','X-CSRF-Token':proof},body:JSON.stringify({...draft,revision:snapshot.revision}),signal:AbortSignal.timeout(15_000)});
    const data=await response.json();if(!response.ok){throw Error(data.error??'Profile could not be saved.');}if(!validSnapshot(data)){throw Error('Save could not be confirmed. Reload your profile before trying again.');}
    if(alive.current){setSnapshot(data);setDraft(data.profile);setMessage('Profile saved. Your display name and prefix appear in Who is coming.');await refresh();}
   }catch(error){if(alive.current){setMessage(error instanceof Error&&!(error instanceof TypeError)&&!(error instanceof DOMException)?error.message:'Save could not be confirmed. Reload your profile before trying again; no automatic retry was made.');}}

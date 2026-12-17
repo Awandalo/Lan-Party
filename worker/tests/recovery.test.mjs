@@ -35,7 +35,7 @@ before(async () => {
     moduleFrom('../../src/lib/verification-link.ts', { 'import.meta.env.DEV': 'true' })]);
   migrations = [];
   for (const name of (await readdir(new URL('../../migrations/', import.meta.url))).filter(x => /^\d{4}_.*\.sql$/.test(x)).sort()) {
-    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replace(/--[^\n]*/g, '').trim();
+    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replaceAll(/--[^\n]*/g, '').trim();
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
@@ -110,7 +110,7 @@ test('reset accepts 128 Unicode characters, stores an independently verified pep
   const record = await db.prepare('SELECT password_hash FROM user_password_credentials').first('password_hash');
   const [version, iterations, salt, verifier] = record.split('$');
   assert.equal(version, 'lp-pbkdf2-hmac-sha256-v2'); assert.equal(iterations, '20000');
-  assert.equal(createHmac('sha256', Buffer.from(pepper, 'hex')).update(pbkdf2Sync(password, Buffer.from(salt, 'hex'), 20000, 32, 'sha256')).digest('hex'), verifier);
+  assert.equal(createHmac('sha256', Buffer.from(pepper, 'hex')).update(pbkdf2Sync(password, Buffer.from(salt, 'hex'), 20_000, 32, 'sha256')).digest('hex'), verifier);
   assert.equal(record.includes(password), false); assert.equal(record.includes(pepper), false);
   assert.equal(await db.prepare('SELECT auth_version FROM users').first('auth_version'), 1);
   assert.notEqual(await db.prepare('SELECT email_verified_at FROM users').first('email_verified_at'), null);

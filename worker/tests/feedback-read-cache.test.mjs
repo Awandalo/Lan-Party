@@ -6,11 +6,11 @@ const built=await build({entryPoints:['src/lib/feedback-read-cache.ts'],bundle:t
 const mod=new Module(import.meta.filename);mod._compile(built.outputFiles[0].text,import.meta.filename);const {FeedbackReadCache}=mod.exports;
 const state=(id='fictional-a',proof='a',sections=['feedback'])=>({session:{account:{userId:id},csrfToken:proof.repeat(64)},status:'ready',access:{status:'ready',sections,authorization:'a'.repeat(64),revision:1}});
 const page=(title='Fictional',closedAt=null)=>({requests:[{title,closedAt}],nextCursor:null});
-const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const tick=()=>new Promise(resolve=>{ setImmediate(resolve); });
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return{promise,resolve};};
 
 test('feedback return navigation/prefetch reuses fresh content; expiry and explicit reload refetch without blanking',async()=>{
- let now=10000,reads=0;const c=new FeedbackReadCache(()=>now);c.synchronize(state());
+ let now=10_000,reads=0;const c=new FeedbackReadCache(()=>now);c.synchronize(state());
  const load=async()=>{reads++;return page();};c.read('inbox',load);c.read('inbox',load);await tick();
  c.read('inbox',load);await tick();assert.equal(reads,1);assert.equal(c.get('inbox').data.requests[0].title,'Fictional');
  now+=5000;const wait=deferred();c.read('inbox',()=>{reads++;return wait.promise;});await tick();
@@ -30,9 +30,9 @@ test('failed or malformed reads erase every feedback view, while successful muta
  c.read('failed',async()=>{throw Error('Denied or malformed');});await tick();assert.equal(c.get('inbox'),undefined);assert.equal(c.get('thread'),undefined);assert.equal(c.get('failed').error,'Denied or malformed');
 });
 test('bounded feedback memory never resurrects closed content at its exact 30-day visibility cutoff',async()=>{
- let now=100000000;const c=new FeedbackReadCache(()=>now);c.synchronize(state());const closedAt=now/1000;
+ let now=100_000_000;const c=new FeedbackReadCache(()=>now);c.synchronize(state());const closedAt=now/1000;
  for(let i=0;i<9;i++){c.read('page'+i,async()=>page('Fictional',closedAt));await tick();}
- assert.equal(c.get('page0'),undefined);assert.ok(c.get('page8').data);now+=2592000000;assert.equal(c.get('page8'),undefined);
+ assert.equal(c.get('page0'),undefined);assert.ok(c.get('page8').data);now+=2_592_000_000;assert.equal(c.get('page8'),undefined);
  c.read('page8',async()=>({requests:[],nextCursor:null}));await tick();assert.deepEqual(c.get('page8').data.requests,[]);
 });
 test('read acknowledgement expires lists without restarting the rendered thread or creating an acknowledgement loop',async()=>{

@@ -33,7 +33,7 @@ test('retained anonymous history from either aggregate locks dates and blocks de
   const listed=await(await call(f,admin)).json();assert.equal(listed.events.find(e=>e.id===id).registrationHistory,1);
   assert.equal((await call(f,admin,change('delete'))).status,409);assert.equal((await call(f,admin,change('cancel'))).status,409);
   const {locationId:_locationId,locationRevision:_locationRevision,...edit}=body;
-  assert.equal((await call(f,admin,{...edit,action:'update',id,revision:0,operationId:randomUUID(),endsAt:body.endsAt+86400})).status,400);
+  assert.equal((await call(f,admin,{...edit,action:'update',id,revision:0,operationId:randomUUID(),endsAt:body.endsAt+86_400})).status,400);
   assert.equal(await f.sql('SELECT revision FROM event_management WHERE event_id=?',id).first('revision'),0);assert.equal(await f.sql('SELECT count(*) n FROM event_days WHERE event_id=?',id).first('n'),3);
   assert.equal(await f.sql('SELECT total FROM '+(kind==='event'?'anonymous_event_registrations':'anonymous_day_registrations')+' WHERE event_id=?',id).first('total'),1);
  }
@@ -51,7 +51,7 @@ test('registration racing deletion cannot leave a registered event deleted or or
 test('retained history arriving after preflight fences deletion, cancellation and calendar edits inside the transaction',()=>local(async f=>{
  for(const action of ['delete','cancel','update']){
   const {admin,id,body,change}=await setup(f),{locationId:_locationId,locationRevision:_locationRevision,...edit}=body;
-  const input=action==='update'?{...edit,action,id,revision:0,operationId:randomUUID(),endsAt:body.endsAt+86400}:change(action);
+  const input=action==='update'?{...edit,action,id,revision:0,operationId:randomUUID(),endsAt:body.endsAt+86_400}:change(action);
   const response=await f.request('manage/events',admin,input,{'X-LAN-Session-Proof':admin.csrf,'X-CSRF-Token':admin.csrf,'X-Fixture-Event-History':id});
   assert.equal(response.status,409);assert.equal(await f.sql('SELECT revision FROM event_management WHERE event_id=?',id).first('revision'),0);assert.equal(await f.sql('SELECT publication_status FROM events WHERE id=?',id).first('publication_status'),'draft');assert.equal(await f.sql('SELECT count(*) n FROM event_days WHERE event_id=?',id).first('n'),3);assert.equal(await f.sql('SELECT count(*) n FROM event_activity WHERE event_id=?',id).first('n'),1);assert.equal(await f.sql('SELECT total FROM anonymous_event_registrations WHERE event_id=?',id).first('total'),1);
  }

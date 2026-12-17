@@ -5,7 +5,7 @@ export async function readUserActivity(db:D1Database,url:URL){
  const params=url.searchParams;
  if([...params.keys()].some(key=>!['before','date','event','search'].includes(key)||params.getAll(key).length!==1)){throw new RoleInvalid();}
  const before=params.get('before'),date=params.get('date')??'',event=params.get('event')??'',search=params.get('search')??'';
- if(before!==null&&(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9223372036854775807n)){throw new RoleInvalid();}
+ if(before!==null&&(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n)){throw new RoleInvalid();}
  if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)){throw new RoleInvalid();}
  if(event&&!userEvents.includes(event as typeof userEvents[number])||search.length>80||/[\u0000-\u001f\u007f]/.test(search)){throw new RoleInvalid();}
  const start=date?Date.parse(date+'T00:00:00Z')/1000:0;
@@ -26,6 +26,6 @@ export async function readUserActivity(db:D1Database,url:URL){
  AND a.sequence<CAST(? AS INTEGER) AND (?='' OR a.occurred_at>=? AND a.occurred_at<?) AND (?='' OR a.event=?)`;
  const rows=(await db.prepare(`WITH visible AS (${projection}) SELECT * FROM visible
  WHERE ?='' OR instr(lower(event||' '||coalesce(actorId,'')||' '||coalesce(targetId,'')||' '||coalesce(operationId,'')||' '||coalesce(actorName,'')||' '||coalesce(targetName,'')),lower(?))>0
- ORDER BY CAST(sequence AS INTEGER) DESC LIMIT 21`).bind(before??'9223372036854775807',date,start,start+86400,event,event,search,search).all()).results;
+ ORDER BY CAST(sequence AS INTEGER) DESC LIMIT 21`).bind(before??'9223372036854775807',date,start,start+86_400,event,event,search,search).all()).results;
  return {entries:rows.slice(0,20),nextBefore:rows.length>20?String(rows[19].sequence):null};
 }

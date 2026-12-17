@@ -10,7 +10,7 @@ export interface UserActivityEntry {
  actorId:string|null;targetId:string|null;operationId:string|null;actorName:string|null;targetName:string|null;
 }
 export interface UserActivityPage {entries:UserActivityEntry[];nextBefore:string|null}
-const cursor=(v:unknown):v is string=>typeof v==='string'&&/^[1-9][0-9]{0,18}$/.test(v)&&BigInt(v)<=9223372036854775807n;
+const cursor=(v:unknown):v is string=>typeof v==='string'&&/^[1-9][0-9]{0,18}$/.test(v)&&BigInt(v)<=9_223_372_036_854_775_807n;
 const nullable=(v:unknown,max:number)=>v===null||typeof v==='string'&&v.length<=max;
 export function validUserActivity(value:unknown):value is UserActivityPage{
  if(!value||typeof value!=='object'){return false;}

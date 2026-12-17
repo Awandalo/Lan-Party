@@ -58,7 +58,7 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
   useEffect(() => {
     const controller = new AbortController();
     request.current = controller;
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
     void newsRequest<NewsCommentPage>(endpoint, proof, undefined, signal).then(result => {
       if (!controller.signal.aborted) {setPage(result);}
     }).catch(() => {
@@ -78,7 +78,7 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
     setError('');
     try {
       const path = cursor ? endpoint + '?before=' + encodeURIComponent(cursor) : endpoint;
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
       const result = await newsRequest<NewsCommentPage>(path, proof, action, signal);
       if (controller.signal.aborted) {return false;}
       setPage(current => cursor && current ? { ...result, comments: [...current.comments, ...result.comments] } : result);

@@ -24,7 +24,7 @@ export default function MfaManagement({csrf,open,disabled,onOpen,onBusy,onActiva
  useEffect(()=>{if(open&&!transaction&&!regenerationActive){requestAnimationFrame(()=>trigger.current?.focus());}},[open]);
  function clear(){setTransaction(null);setPurpose(null);setSaved(false);setReauth(false);setProof(null);setSiteKey('');if(field.current){field.current.value='';}}
  async function request(action:string,input:object){
-  const response=await fetch('/api/auth/mfa/manage/'+action,{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000),
+  const response=await fetch('/api/auth/mfa/manage/'+action,{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15_000),
    headers:{'X-LAN-Request':'1','Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(input)});
   const body=await response.json();return {response,body};
  }

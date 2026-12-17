@@ -64,7 +64,7 @@ export async function roleCatalogue(db:D1Database,userId:string,includeMemberCou
  const roles=snapshot[1].results as unknown as RoleRow[];
  if(roles.length>200){throw Error('Role catalogue exceeds bound');}
  const permissions=snapshot[2].results as unknown as {id:string;code:string;description:string}[];
- if(permissions.length>100||snapshot[3].results.length>20000){throw Error('Permission catalogue exceeds bound');}
+ if(permissions.length>100||snapshot[3].results.length>20_000){throw Error('Permission catalogue exceeds bound');}
  const revision=(snapshot[0].results[0] as {revision?:unknown}|undefined)?.revision;
  const memberCounts=includeMemberCounts?snapshot[5].results as unknown as {roleId:string;count:number}[]:[];
  if(typeof revision!=='number'||!Number.isSafeInteger(revision)){throw Error('Role revision unavailable');}
@@ -73,7 +73,7 @@ export async function roleCatalogue(db:D1Database,userId:string,includeMemberCou
   mappings:snapshot[3].results as unknown as {roleId:string;permissionId:string;grantedAt:number}[],permissions:permissions.map(p=>({...p,protected:PROTECTED_PERMISSIONS.includes(p.code as typeof PROTECTED_PERMISSIONS[number])}))};
 }
 export async function roleActivity(db:D1Database,before:string|null,filters:{date?:string;operation?:string;search?:string;includeNames?:boolean}={}) {
- if(before!==null && (!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9223372036854775807n)){throw new RoleInvalid();}
+ if(before!==null && (!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n)){throw new RoleInvalid();}
  const date=filters.date??'',operation=filters.operation??'',search=filters.search??'';
  if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)){throw new RoleInvalid();}
  if(operation&&!['role.create','role.update','role.delete','membership.add','membership.remove'].includes(operation)||search.length>80||/[\u0000-\u001f\u007f]/.test(search)){throw new RoleInvalid();}
@@ -89,7 +89,7 @@ export async function roleActivity(db:D1Database,before:string|null,filters:{dat
  LEFT JOIN user_nicknames tn ON tn.user_id=tu.id`:''}
  WHERE a.sequence<CAST(? AS INTEGER) AND (?='' OR a.operation=?) AND (?='' OR a.occurred_at>=? AND a.occurred_at<?)
  AND (?='' OR instr(lower(a.operation_id||' '||a.actor_id||' '||a.role_id||' '||coalesce(a.account_id,'')||' '||coalesce(r.name,'')${names?"||' '||coalesce(an.nickname,'')||' '||coalesce(tn.nickname,'')":''}),lower(?))>0)
- ORDER BY a.sequence DESC LIMIT 21`).bind(before??'9223372036854775807',operation,operation,date,start,start+86400,search,search).all()).results;
+ ORDER BY a.sequence DESC LIMIT 21`).bind(before??'9223372036854775807',operation,operation,date,start,start+86_400,search,search).all()).results;
  const permissions=(await db.prepare('SELECT id,code FROM permissions ORDER BY code LIMIT 101').all()).results;
  if(permissions.length>100){throw Error('Permission catalogue exceeds bound');}
  return {entries:rows.slice(0,20),nextBefore:rows.length>20?String(rows[19].sequence):null,permissions};

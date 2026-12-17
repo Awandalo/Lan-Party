@@ -11,7 +11,7 @@ export default function DeleteRoleDialog({role,pending,onDelete,onClose}:{role:R
  useEffect(()=>{
   setConfirmed(false);setState('loading');if(!proof){setState('error');return;}
   const controller=new AbortController();
-  void fetch('/api/manage/roles/'+encodeURIComponent(role.id)+'/deletion',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])})
+  void fetch('/api/manage/roles/'+encodeURIComponent(role.id)+'/deletion',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15_000)])})
    .then(async response=>{if(!response.ok){throw Error();}const body=await response.json();if(!['available','assigned','protected','unavailable'].includes(body?.state)){throw Error();}if(!controller.signal.aborted){setState(body.state);}})
    .catch(()=>{if(!controller.signal.aborted){setState('error');}});
   return()=>controller.abort();

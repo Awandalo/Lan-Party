@@ -33,5 +33,5 @@ export function roleFieldErrors(input:RoleDraft){
  };
 }
 export function draftValid(draft:RoleDraft){return Object.values(roleFieldErrors(draft)).every(error=>!error);}
-export function defaultRoleCode(name:string){return name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40).replace(/_+$/,'');}
+export function defaultRoleCode(name:string){return name.toLowerCase().replaceAll(/[^a-z0-9]+/g,'_').replaceAll(/^_+|_+$/g,'').slice(0,40).replace(/_+$/,'');}
 export function sameRoleDraft(left:RoleDraft,right:RoleDraft){const a=normalizeRoleDraft(left),b=normalizeRoleDraft(right);return a.code===b.code&&a.name===b.name&&a.description===b.description&&a.active===b.active&&a.protected===b.protected&&a.permissionIds.length===b.permissionIds.length&&[...a.permissionIds].sort().every((id,index)=>id===[...b.permissionIds].sort()[index]);}

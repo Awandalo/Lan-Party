@@ -14,7 +14,7 @@ before(async()=>{
  ({LoginLimiter,LoginLimited,LoginBusy}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64')));
  migrations=[];
  for(const name of (await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
-  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();const parts=[];
+  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replaceAll(/--[^\n]*/g,'').trim();const parts=[];
   while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete fixture');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
 });
@@ -74,7 +74,7 @@ test('concurrent incorrect passwords never exceed five confirmed failures; unkno
  assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_sessions').first('n'),0);
 }));
 test('pending reservations are not failures; bounded waiting, lease expiry, stale completion and same-second ownership are fenced',()=>local(async({limiter})=>{
- let now=100000;const limit=await limiter(()=>now), old=await limit.reserve(email);
+ let now=100_000;const limit=await limiter(()=>now), old=await limit.reserve(email);
  await assert.rejects(()=>limit.reserve(email),LoginBusy);
  now+=31;const next=await limit.reserve(email);assert.equal(await old.finish(true),false);assert.equal(await next.finish(false),true);
  const fresh=await limit.reserve(email);assert.equal(await next.finish(true),false);assert.equal(await fresh.finish(false),true);
@@ -106,12 +106,12 @@ test('server-side proof validation rejects wrong hostname/action, rejection, rep
  assert.equal(calls(),10);
 }));
 test('soft volume markers saturate without violating schema and expire at the next minute',()=>local(async({limiter})=>{
- let now=120000;const limit=await limiter(()=>now);for(let i=0;i<59;i++){assert.equal(await limit.observe(),false);}
+ let now=120_000;const limit=await limiter(()=>now);for(let i=0;i<59;i++){assert.equal(await limit.observe(),false);}
  for(let i=0;i<100;i++){assert.equal(await limit.observe(),true);}
  now+=60;assert.equal(await limit.observe(),false);
 }));
 
 test('a waiting same-pair request resumes after completion without recording a failure',()=>local(async({limiter})=>{
  const limit=await limiter(),first=await limit.reserve(email),second=limit.reserve(email);
- await new Promise(resolve=>setTimeout(resolve,60));assert.equal(await first.finish(false),true);assert.equal(await(await second).finish(false),true);
+ await new Promise(resolve=>{ setTimeout(resolve,60); });assert.equal(await first.finish(false),true);assert.equal(await(await second).finish(false),true);
 }));

@@ -74,7 +74,7 @@ before(async()=>{
  }};`},bundle:true,write:false,format:'esm',platform:'browser'})).outputFiles[0].text;
  migrations=[];
  for(const name of(await readdir(new URL('../../migrations/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)).sort()){
-  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replace(/--[^\n]*/g,'').trim();
+  let rest=(await readFile(new URL('../../migrations/'+name,import.meta.url),'utf8')).replaceAll(/--[^\n]*/g,'').trim();
   const parts=[];
   while(rest){const end=rest.startsWith('CREATE TRIGGER')?rest.indexOf('\nEND;')+5:rest.indexOf(';')+1;if(end<=0||end===4){throw Error('Incomplete SQL');}parts.push(rest.slice(0,end));rest=rest.slice(end).trim();}migrations.push(parts);
  }
@@ -94,7 +94,7 @@ async function local(run,{mfa=true,credential=true,age=0,legacy=false}={}){
   await db.prepare(`INSERT INTO users(id,first_name,last_name,email,email_normalized,email_verified_at,created_at,updated_at) VALUES (?,'Fictional','Tester','r2@example.test','r2@example.test',?,?,?)`).bind(id,time-600,time-600,time-600).run();
   await db.prepare('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,\'R2 Fixture\',?,?)').bind(id,time-600,time-600).run();
   if(credential){await db.prepare('INSERT INTO user_password_credentials(user_id,password_hash,password_changed_at,created_at,updated_at) VALUES (?,?,?,?,?)').bind(id,await call('hash',password),time-600,time-600,time-600).run();}
-  await db.prepare('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,0,?,?)').bind(randomUUID(),id,source,time,time+604800).run();
+  await db.prepare('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,0,?,?)').bind(randomUUID(),id,source,time,time+604_800).run();
   await db.prepare('INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,?,?,?)').bind(source,id,primary,time,time+300).run();
   if(mfa){
    const enc=await call('secret',secret,id,factor);

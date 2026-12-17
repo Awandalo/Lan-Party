@@ -29,7 +29,7 @@ before(async () => {
     bundle: true, write: false, format: 'esm', platform: 'browser', target: 'es2022' })).outputFiles[0].text;
   migrations = [];
   for (const name of (await readdir(new URL('../../migrations/', import.meta.url))).filter(x => /^\d{4}_.*\.sql$/.test(x)).sort()) {
-    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replace(/--[^\n]*/g, '').trim();
+    let rest = (await readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')).replaceAll(/--[^\n]*/g, '').trim();
     const statements = [];
     while (rest) {
       const end = rest.startsWith('CREATE TRIGGER') ? rest.indexOf('\nEND;') + 5 : rest.indexOf(';') + 1;
@@ -71,7 +71,7 @@ test('registration → login → private account → CSRF logout revokes the dig
   assert.match(cookie, /^__Host-lan_session=[0-9a-f]{64}$/);
   const stored = await db.prepare('SELECT * FROM auth_sessions').first();
   assert.equal(stored.token_digest, createHash('sha256').update(`lan-party:session:v1:${token}`).digest('hex'));
-  assert.equal(stored.expires_at - stored.created_at, 604800);
+  assert.equal(stored.expires_at - stored.created_at, 604_800);
   assert.equal(JSON.stringify(stored).includes(token), false);
   const response = await request('session', undefined, { Cookie: cookie });
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -154,7 +154,7 @@ test('expired sessions and sessions belonging to disabled accounts cannot read t
   await db.prepare('DELETE FROM auth_sessions WHERE id=?').bind(row.id).run();
   const now = Math.floor(Date.now() / 1000);
   await db.prepare(`INSERT INTO auth_sessions (id,user_id,token_digest,auth_version,created_at,expires_at)
-    VALUES (?,?,?,?,?,?)`).bind(row.id, row.user_id, row.token_digest, row.auth_version, now - 604801, now - 1).run();
+    VALUES (?,?,?,?,?,?)`).bind(row.id, row.user_id, row.token_digest, row.auth_version, now - 604_801, now - 1).run();
   assert.equal((await request('session', undefined, { Cookie: cookie })).status, 401);
   const active = await login();
   await db.prepare("UPDATE users SET status='disabled',updated_at=unixepoch()").run();

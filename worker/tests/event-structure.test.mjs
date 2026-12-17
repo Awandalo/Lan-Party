@@ -11,7 +11,7 @@ const { Miniflare, convertV4MiniflareOptions } = wranglerRequire('miniflare');
 const migration = await readFile(new URL('../../migrations/0001_create_event_structure.sql', import.meta.url), 'utf8');
 let simulator;
 let db;
-const timestamp = 1790000000;
+const timestamp = 1_790_000_000;
 
 before(async () => {
   simulator = new Miniflare(convertV4MiniflareOptions({
@@ -22,7 +22,7 @@ before(async () => {
   }));
   db = await simulator.getD1Database('DB');
   // This migration contains plain DDL only, with no semicolons inside strings/comments.
-  const statements = migration.replace(/--[^\n]*/g, '').split(';').map((sql) => sql.trim()).filter(Boolean);
+  const statements = migration.replaceAll(/--[^\n]*/g, '').split(';').map((sql) => sql.trim()).filter(Boolean);
   await db.batch(statements.map((sql) => db.prepare(sql)));
   assert.equal(await db.prepare('PRAGMA foreign_keys').first('foreign_keys'), 1);
 });
@@ -49,7 +49,7 @@ function event(overrides = {}) {
 
 function day(eventId, overrides = {}) {
   return { id: randomUUID(), event_id: eventId, attendance_date: '2026-10-16',
-    starts_at: 1792173600, ends_at: 1792231200,
+    starts_at: 1_792_173_600, ends_at: 1_792_231_200,
     created_at: timestamp, updated_at: timestamp, ...overrides };
 }
 
@@ -72,12 +72,12 @@ test('a location supports multiple events, multiple days, and overnight sessions
   await insert('events', first);
   await insert('events', second);
   await insert('event_days', day(first.id));
-  await insert('event_days', day(first.id, { attendance_date: '2026-10-17', starts_at: 1792260000, ends_at: 1792317600 }));
+  await insert('event_days', day(first.id, { attendance_date: '2026-10-17', starts_at: 1_792_260_000, ends_at: 1_792_317_600 }));
   await insert('event_days', day(second.id));
   assert.equal(await db.prepare('SELECT count(*) AS total FROM events WHERE location_id = ?').bind(venue.id).first('total'), 2);
   assert.equal(await db.prepare('SELECT count(*) AS total FROM event_days WHERE event_id = ?').bind(first.id).first('total'), 2);
-  assert.equal(new Date(1792173600 * 1000).toISOString().slice(0, 10), '2026-10-16');
-  assert.equal(new Date(1792231200 * 1000).toISOString().slice(0, 10), '2026-10-17');
+  assert.equal(new Date(1_792_173_600 * 1000).toISOString().slice(0, 10), '2026-10-16');
+  assert.equal(new Date(1_792_231_200 * 1000).toISOString().slice(0, 10), '2026-10-17');
 });
 
 test('duplicate slugs, primary keys, and event attendance dates are rejected', async () => {
@@ -196,7 +196,7 @@ test('timestamps require integers, nonnegative instants, and valid ordering', as
   await insert('events', event({ registration_opens_at: timestamp, registration_closes_at: timestamp + 1 }));
   const parent = event();
   await insert('events', parent);
-  for (const overrides of [{ starts_at: -1 }, { ends_at: 1792173600 }, { ends_at: 1792173599 },
+  for (const overrides of [{ starts_at: -1 }, { ends_at: 1_792_173_600 }, { ends_at: 1_792_173_599 },
     { starts_at: 1.5 }, { ends_at: 'invalid' }, { created_at: -1 }, { updated_at: timestamp - 1 }, { sort_order: -1 }]) {
     await rejects('event_days', day(parent.id, overrides), /CHECK constraint failed|cannot store/);
   }

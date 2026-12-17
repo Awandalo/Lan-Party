@@ -52,7 +52,7 @@ test('missing publication schema returns generic 503 without an event projection
 test('optimized artwork is a JPEG and known HTML pages go through Worker routing',async()=>{
  const art=await readFile('public/lan-hall.jpg');assert.deepEqual([...art.subarray(0,3)],[255,216,255]);
  assert.ok(art.length < (await readFile('public/lan-hall.png')).length / 6);
- const source=await readFile('wrangler.jsonc','utf8'),config=JSON.parse(source.replace(/^\s*\/\/.*$/gm,''));
+ const source=await readFile('wrangler.jsonc','utf8'),config=JSON.parse(source.replaceAll(/^\s*\/\/.*$/gm,''));
  for(const assets of [config.assets,config.env.prod.assets,config.env.dev.assets]){
   assert.equal(assets.not_found_handling,'none');assert.equal(assets.html_handling,'none');
   assert.deepEqual(assets.run_worker_first,['/','/index.html','/api','/api/*']);

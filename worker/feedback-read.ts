@@ -4,7 +4,7 @@ export async function feedbackRead(db:D1Database,c:FeedbackContext,admin:boolean
  const audience=admin?'administrator':'member';
  if(id){
   for(const k of params.keys()){if(k!=='before'||params.getAll(k).length!==1){throw new FeedbackError(400,'Invalid query');}}
-  const before=params.get('before')??'9223372036854775807';if(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9223372036854775807n){throw new FeedbackError(400,'Invalid cursor');}
+  const before=params.get('before')??'9223372036854775807';if(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n){throw new FeedbackError(400,'Invalid cursor');}
   const row=await feedbackRequest(db,id,c,admin);
   // Keep exact sequence strings in JSON, but sort the stored integer column.
   // An unqualified ORDER BY sequence resolves to the text response alias.
@@ -22,7 +22,7 @@ export async function feedbackRead(db:D1Database,c:FeedbackContext,admin:boolean
  const filters:string[]=[visibleFeedback],args:(string|number)[]=[c.userId,audience,audience];
  if(!admin){filters.push('f.owner_id=?');args.push(c.userId);}
  for(const [name,value] of [['kind',kind],['decision',decision],['progress',progress]]){if(value){filters.push('f.'+name+'=?');args.push(value);}}
- if(search){filters.push(String.raw`f.title LIKE ? ESCAPE '\'`);args.push('%'+search.replace(/[\\%_]/g,String.raw`\$&`)+'%');}
+ if(search){filters.push(String.raw`f.title LIKE ? ESCAPE '\'`);args.push('%'+search.replaceAll(/[\\%_]/g,String.raw`\$&`)+'%');}
  args.push(time,time,last);
  const rows=(await db.prepare(`SELECT f.id,f.kind,f.title,f.decision,f.progress,f.revision,f.github_number,f.closed_at,f.created_at,f.updated_at,
  ${admin?'n.nickname,CAST(m.member_number AS TEXT) AS member_number,':''}
