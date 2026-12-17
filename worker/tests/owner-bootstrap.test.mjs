@@ -7,7 +7,6 @@ import { before, test } from 'node:test';
 import {expectedHistory} from './helpers/migration-history.mjs';
 const require = createRequire(import.meta.url), wr = createRequire(require.resolve('wrangler/package.json'));
 const { Miniflare, convertV4MiniflareOptions } = wr('miniflare'), { build } = wr('esbuild');
-const origin = 'https://dev.lan-party.club';
 const profile = { nickname: 'Hosted Fictional', firstName: 'Fictional', lastName: 'Tester',
   email: 'hosted@example.test', password: 'fictional original password' };
 let script, prodScript, migrations;

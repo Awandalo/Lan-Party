@@ -53,8 +53,8 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
  if(raw.action==='delete'){return deleteEvent(db,userId,digest,raw);}
  if(['publish','unpublish','cancel'].includes(String(raw.action))){return lifecycleEvent(db,userId,digest,raw);}
  const update=raw.action==='update',duplicate=raw.action==='duplicate';
- const keys=['action','operationId','title','description','startsAt','endsAt','minimumParticipants','maxGuests','rentalCents','achievementsEnabled',...(update?['id','revision']:duplicate?['sourceId','sourceRevision']:['locationId','locationRevision'])];
- if(Object.keys(raw).some(k=>!keys.includes(k))||!UUID.test(String(raw.operationId))||!['create','update','duplicate'].includes(String(raw.action))){throw new EventError(400,'Invalid event request');}
+ const keys=new Set(['action','operationId','title','description','startsAt','endsAt','minimumParticipants','maxGuests','rentalCents','achievementsEnabled',...(update?['id','revision']:duplicate?['sourceId','sourceRevision']:['locationId','locationRevision'])]);
+ if(Object.keys(raw).some(k=>!keys.has(k))||!UUID.test(String(raw.operationId))||!['create','update','duplicate'].includes(String(raw.action))){throw new EventError(400,'Invalid event request');}
  const id=update?String(raw.id):crypto.randomUUID(),title=text(raw.title,160,true),description=descriptionValue(raw.description),starts=integer(raw.startsAt,0,253402300799),ends=integer(raw.endsAt,1,253402300799),maxGuests=integer(raw.maxGuests,1,20),minimumParticipants=integer(raw.minimumParticipants,1,100000);
  if(!UUID.test(id)){throw new EventError(400,'Invalid event settings');}
  let dates:string[];try{dates=eventDates(starts,ends);}catch(error){throw new EventError(400,(error as Error).message);}
@@ -99,20 +99,26 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
  const assertChanged=()=>db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('Event conflict') END");
  const fields=update?['title','description',...current?.startsAt!==starts||current?.endsAt!==ends?['times']:[],...current?.minimumParticipants!==minimumParticipants?['minimumParticipants']:[],...current?.maxGuests!==maxGuests?['guestLimit']:[],...rentalChanged?['rentalCents']:[],...qualificationChanged?['achievementsEnabled']:[]]:['created'];
  if(update){
-  statements.push(db.prepare(`UPDATE event_management SET starts_at=?,ends_at=?,minimum_participants=?,max_guests=?,rental_cents=?,revision=revision+1 WHERE event_id=? AND revision=? AND ${guard} AND EXISTS(SELECT 1 FROM events WHERE id=? AND publication_status IN ('draft','published')) ${datesChanged?`AND ${noHistory}`:''}`).bind(starts,ends,minimumParticipants,maxGuests,rental,id,revision,userId,digest,id),assertChanged());
-  statements.push(db.prepare('UPDATE events SET title=?,description=?,updated_at=unixepoch() WHERE id=?').bind(title,description,id));
+  statements.push(
+   db.prepare(`UPDATE event_management SET starts_at=?,ends_at=?,minimum_participants=?,max_guests=?,rental_cents=?,revision=revision+1 WHERE event_id=? AND revision=? AND ${guard} AND EXISTS(SELECT 1 FROM events WHERE id=? AND publication_status IN ('draft','published')) ${datesChanged?`AND ${noHistory}`:''}`).bind(starts,ends,minimumParticipants,maxGuests,rental,id,revision,userId,digest,id),assertChanged(),
+   db.prepare('UPDATE events SET title=?,description=?,updated_at=unixepoch() WHERE id=?').bind(title,description,id),
+  );
   if(datesChanged){
    const payload=JSON.stringify(dayRows(dates));
-   statements.push(db.prepare("DELETE FROM event_days WHERE event_id=? AND attendance_date NOT IN (SELECT json_extract(value,'$.date') FROM json_each(?))").bind(id,payload));
-   statements.push(dayInsert(db,id,payload));
-   statements.push(db.prepare("UPDATE event_days SET sort_order=(SELECT CAST(key AS INTEGER) FROM json_each(?) WHERE json_extract(value,'$.date')=attendance_date),updated_at=unixepoch() WHERE event_id=?").bind(payload,id));
+   statements.push(
+    db.prepare("DELETE FROM event_days WHERE event_id=? AND attendance_date NOT IN (SELECT json_extract(value,'$.date') FROM json_each(?))").bind(id,payload),
+    dayInsert(db,id,payload),
+    db.prepare("UPDATE event_days SET sort_order=(SELECT CAST(key AS INTEGER) FROM json_each(?) WHERE json_extract(value,'$.date')=attendance_date),updated_at=unixepoch() WHERE event_id=?").bind(payload,id),
+   );
   }
 
  }else{
   const sourceGuard=duplicate?'EXISTS(SELECT 1 FROM event_management WHERE event_id=? AND revision=?)':'EXISTS(SELECT 1 FROM locations WHERE id=? AND revision=? AND is_active=1)';
-  statements.push(db.prepare(`INSERT INTO events(id,location_id,slug,title,description,created_at,updated_at) SELECT ?,?,?,?,?,unixepoch(),unixepoch() WHERE ${guard} AND ${sourceGuard} AND (SELECT count(*) FROM events)<200`).bind(id,locationId,id,title,description,userId,digest,duplicate?raw.sourceId:locationId,sourceRevision),assertChanged());
-  statements.push(dayInsert(db,id,JSON.stringify(dayRows(dates))));
-  statements.push(db.prepare('INSERT INTO event_management(event_id,creator_id,starts_at,ends_at,venue,minimum_participants,rental_cents,capacity,max_guests) VALUES (?,?,?,?,?,?,?,?,?)').bind(id,userId,starts,ends,JSON.stringify(snapshot),minimumParticipants,rental,capacity,maxGuests));
+  statements.push(
+   db.prepare(`INSERT INTO events(id,location_id,slug,title,description,created_at,updated_at) SELECT ?,?,?,?,?,unixepoch(),unixepoch() WHERE ${guard} AND ${sourceGuard} AND (SELECT count(*) FROM events)<200`).bind(id,locationId,id,title,description,userId,digest,duplicate?raw.sourceId:locationId,sourceRevision),assertChanged(),
+   dayInsert(db,id,JSON.stringify(dayRows(dates))),
+   db.prepare('INSERT INTO event_management(event_id,creator_id,starts_at,ends_at,venue,minimum_participants,rental_cents,capacity,max_guests) VALUES (?,?,?,?,?,?,?,?,?)').bind(id,userId,starts,ends,JSON.stringify(snapshot),minimumParticipants,rental,capacity,maxGuests),
+  );
  }
  if(achievementsAvailable){statements.push(db.prepare('UPDATE event_management SET achievements_enabled=? WHERE event_id=?').bind(achievementsEnabled?1:0,id));}
  statements.push(db.prepare('INSERT INTO event_activity(operation_id,occurred_at,actor_id,event_id,event_reference,event_title,operation,fields) VALUES (?,unixepoch(),?,?,?,?,?,?)').bind(raw.operationId,userId,id,id,title,'event.'+raw.action,JSON.stringify(fields)));

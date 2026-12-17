@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {readFile,readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-import {before,test} from 'node:test';
+import {before} from 'node:test';
 const require=createRequire(import.meta.url),wr=createRequire(require.resolve('wrangler/package.json'));
 const {Miniflare,convertV4MiniflareOptions}=wr('miniflare'),{build}=wr('esbuild');
 const origin='http://127.0.0.1:5173';

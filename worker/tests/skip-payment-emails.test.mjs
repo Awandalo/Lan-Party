@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import {local} from './helpers/role-fixture.mjs';
 import {paymentExample,proof} from './helpers/payment-info-fixture.mjs';

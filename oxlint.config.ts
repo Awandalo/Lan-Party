@@ -81,7 +81,6 @@ export default defineConfig({
       'typescript/no-unsafe-type-assertion',
       'unicorn/catch-error-name',
       'unicorn/numeric-separators-style',
-      'unicorn/prefer-set-has',
       'unicorn/prefer-string-replace-all',
     ], ['worker/tests/**']),
     defer(['worker/auth/password-notification.ts', 'worker/auth/recovery.ts'], [
@@ -108,15 +107,8 @@ export default defineConfig({
     defer(['worker/feedback.ts', 'worker/manage.ts'], [
       'unicorn/consistent-function-scoping',
     ]),
-    defer(['worker/auth/accounts.ts'], ['unicorn/no-hex-escape']),
     defer(['worker/auth/mfa-environment.ts', 'worker/auth/production.ts'], [
       'unicorn/no-typeof-undefined',
-    ]),
-    defer(['worker/auth/login-limits.ts', 'worker/event-data.ts', 'worker/event-registration-removal.ts', 'worker/news-data.ts'], [
-      'unicorn/prefer-single-call',
-    ]),
-    defer(['worker/feedback-read.ts', 'worker/members.ts'], [
-      'unicorn/prefer-string-raw',
     ]),
     // Worker tests
     defer(['worker/tests/dev-email-budget.test.mjs', 'worker/tests/login-limits.test.mjs', 'worker/tests/phase45-presentation.test.mjs'], [
@@ -124,7 +116,6 @@ export default defineConfig({
     ]),
     defer(['worker/tests/**'], [
       'no-promise-executor-return',
-      'no-unused-vars',
       'quality/no-conditional-empty-object-spread',
       'typescript/array-type',
       'typescript/no-floating-promises',
@@ -162,12 +153,6 @@ export default defineConfig({
     defer(['worker/tests/fixtures/events-ui.tsx', 'worker/tests/fixtures/locations-ui.tsx', 'worker/tests/fixtures/mfa-regeneration-ui.tsx'], [
       'typescript/no-unsafe-type-assertion',
     ]),
-    defer(['worker/tests/authentication-state.test.mjs', 'worker/tests/bill-presentation.test.mjs'], [
-      'unicorn/prefer-set-has',
-    ]),
-    defer(['worker/tests/fixtures/mfa-replacement-ui.tsx', 'worker/tests/site-page.test.mjs'], [
-      'unicorn/prefer-string-raw',
-    ]),
     // Tooling
     defer(['scripts/**', '.github/scripts/**', '.github/tests/**', 'vite.config.ts', 'oxlint.config.ts'], [
       'typescript/no-floating-promises',
@@ -177,8 +162,7 @@ export default defineConfig({
     ]),
     defer(['scripts/ci-plan.mjs'], ['no-control-regex']),
     defer(['scripts/finish-wizard-browser.test.mjs'], ['no-promise-executor-return']),
-    defer(['scripts/ci-plan.test.mjs'], ['unicorn/prefer-string-raw']),
-    defer(['scripts/github-issue-monitor.mjs'], ['no-unused-vars', 'typescript/use-unknown-in-catch-callback-variable']),
+    defer(['scripts/github-issue-monitor.mjs'], ['typescript/use-unknown-in-catch-callback-variable']),
     defer(['.github/scripts/resend-dns.mjs', 'scripts/github-issue-monitor.mjs'], [
       'quality/no-conditional-empty-object-spread',
     ]),

@@ -34,8 +34,8 @@ const actor=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id
  AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) AND ${mfaSessionCondition}
  AND (${administratorPredicate()} OR ${grant}))`;
 export async function writeLocation(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
- const allowed=['action','id','revision','operationId','name','addressLine','postalCode','city','countryCode','instructions','capacity','rentalCents','directionsUrl'];
- if(Object.keys(raw).some(k=>!allowed.includes(k))||!UUID.test(String(raw.operationId))||!['create','update','archive','restore'].includes(String(raw.action))){throw new LocationError(400,'Invalid location request');}
+ const allowed=new Set(['action','id','revision','operationId','name','addressLine','postalCode','city','countryCode','instructions','capacity','rentalCents','directionsUrl']);
+ if(Object.keys(raw).some(k=>!allowed.has(k))||!UUID.test(String(raw.operationId))||!['create','update','archive','restore'].includes(String(raw.action))){throw new LocationError(400,'Invalid location request');}
  const create=raw.action==='create',id=create?crypto.randomUUID():String(raw.id),revision=raw.revision;
  if(!UUID.test(id)||!create&&(!Number.isSafeInteger(revision)||Number(revision)<0)){throw new LocationError(400,'Invalid location revision');}
  const current=create?null:await db.prepare(`SELECT ${locationColumns} FROM locations WHERE id=?`).bind(id).first<Record<string,unknown>>();

@@ -32,8 +32,8 @@ export async function reviewSnapshot(db:D1Database,id:string,userId:string){
 function boundedText(value:unknown,max:number){if(typeof value!=='string'||value.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)){throw new EventError(400,'Check the review fields');}return value.trim();}
 export async function writeReview(db:D1Database,id:string,userId:string,digest:string,raw:Record<string,unknown>){
  const action=String(raw.action),finance=['complimentary','instructions'].includes(action);
- const allowed=['action','revision','operationId','reason',...(action==='attendance'?['registrationId','personId','days']:action==='complimentary'?['registrationId','personId','complimentary']:action==='instructions'?['paymentUrl','instructions']:[])];
- if(!['attendance','complimentary','instructions'].includes(action)||Object.keys(raw).some(k=>!allowed.includes(k))||!Number.isSafeInteger(raw.revision)||!UUID.test(String(raw.operationId))){throw new EventError(400,'Invalid review request');}
+ const allowed=new Set(['action','revision','operationId','reason',...(action==='attendance'?['registrationId','personId','days']:action==='complimentary'?['registrationId','personId','complimentary']:action==='instructions'?['paymentUrl','instructions']:[])]);
+ if(!['attendance','complimentary','instructions'].includes(action)||Object.keys(raw).some(k=>!allowed.has(k))||!Number.isSafeInteger(raw.revision)||!UUID.test(String(raw.operationId))){throw new EventError(400,'Invalid review request');}
  const reason=boundedText(raw.reason,300);if(reason.length<3){throw new EventError(400,'Give a reason for this change');}
  if(await finalizedEvent(db,id)){throw new EventError(409,'This event is permanently finalized');}
  const review=await reviewSnapshot(db,id,userId),{snapshot,people}=review;

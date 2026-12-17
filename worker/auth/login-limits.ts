@@ -39,10 +39,12 @@ export class LoginLimiter {
       const first = await this.digest([volume.key, 0]), overflow = await this.digest([volume.key, 1]);
       volumeKeys.push(overflow); failureKeys.push(failure.key);
       // Deterministic overflow gives 60 observations without exceeding the schema's 30-hit cap.
-      statements.push(this.db.prepare(`INSERT INTO ${table}(key_hash,hits,expires_at) VALUES (?,1,?)
-        ON CONFLICT(key_hash) DO UPDATE SET hits=hits+1 WHERE hits<30`).bind(first, volume.end));
-      statements.push(this.db.prepare(`INSERT INTO ${table}(key_hash,hits,expires_at) SELECT ?,1,? WHERE changes()=0
-        ON CONFLICT(key_hash) DO UPDATE SET hits=min(30,hits+1)`).bind(overflow, volume.end));
+      statements.push(
+        this.db.prepare(`INSERT INTO ${table}(key_hash,hits,expires_at) VALUES (?,1,?)
+        ON CONFLICT(key_hash) DO UPDATE SET hits=hits+1 WHERE hits<30`).bind(first, volume.end),
+        this.db.prepare(`INSERT INTO ${table}(key_hash,hits,expires_at) SELECT ?,1,? WHERE changes()=0
+        ON CONFLICT(key_hash) DO UPDATE SET hits=min(30,hits+1)`).bind(overflow, volume.end),
+      );
     }
     await this.db.batch(statements);
     const row = await this.db.prepare(`SELECT COUNT(*) AS n FROM ${table}
@@ -117,9 +119,11 @@ export class LoginReservation {
         SELECT ?,1,? WHERE ${owned} ON CONFLICT(key_hash) DO UPDATE SET hits=min(30,hits+1)`)
         .bind(signal.key, signal.end, this.owner, this.expires, now));}
     }
-    statements.push(this.db.prepare(`DELETE FROM ${table} WHERE key_hash=? AND expires_at=? AND ${owned} RETURNING key_hash`)
-      .bind(this.lease, this.expires, this.owner, this.expires, now));
-    statements.push(this.db.prepare(`DELETE FROM ${table} WHERE key_hash=? AND hits=2 AND expires_at=? RETURNING key_hash`).bind(this.owner, this.expires));
+    statements.push(
+      this.db.prepare(`DELETE FROM ${table} WHERE key_hash=? AND expires_at=? AND ${owned} RETURNING key_hash`)
+        .bind(this.lease, this.expires, this.owner, this.expires, now),
+      this.db.prepare(`DELETE FROM ${table} WHERE key_hash=? AND hits=2 AND expires_at=? RETURNING key_hash`).bind(this.owner, this.expires),
+    );
     const result = await this.db.batch(statements);
     return result[0].results.length === 1 && (!failed || result.slice(1,1+this.groups.length).every(r=>r.results.length===1))
       && result.at(-2)?.results.length === 1

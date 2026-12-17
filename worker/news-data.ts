@@ -39,8 +39,8 @@ const hash=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.di
 export async function writeNews(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
  const action=String(raw.action) as NewsAction;
  if(!Object.hasOwn(permission,action)||typeof raw.operationId!=='string'||!UUID.test(raw.operationId)){throw new NewsError(400,'Invalid News action');}
- const allowed=['action','operationId',...(action==='create'?['title','content','poll','language','commentsOpen']:['id','revision',...(action==='update'?['title','content','poll','language','commentsOpen','commentsRevision']:action==='delete'?['confirmation']:[])])];
- if(Object.keys(raw).some(k=>!allowed.includes(k))){throw new NewsError(400,'Unsupported News fields');}
+ const allowed=new Set(['action','operationId',...(action==='create'?['title','content','poll','language','commentsOpen']:['id','revision',...(action==='update'?['title','content','poll','language','commentsOpen','commentsRevision']:action==='delete'?['confirmation']:[])])]);
+ if(Object.keys(raw).some(k=>!allowed.has(k))){throw new NewsError(400,'Unsupported News fields');}
  const payload=await hash(JSON.stringify(raw));
  const previous=await db.prepare('SELECT article_id,actor_id,payload_digest FROM news_activity WHERE operation_id=?').bind(raw.operationId).first<{article_id:string;actor_id:string|null;payload_digest:string}>();
  // Even an idempotent replay must retain live authority; the HTTP boundary also checks.
@@ -96,11 +96,18 @@ export async function writeNews(db:D1Database,userId:string,digest:string,raw:Re
  }
  statements.push(assertChange(db));
  if(action==='create'&&draft){
-  statements.push(db.prepare('INSERT INTO news_polls(article_id,mode) VALUES(?,?)').bind(id,draft.mode));
-  statements.push(db.prepare("INSERT INTO news_poll_options(poll_id,id,label,sort_order) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.label'),CAST(key AS INTEGER) FROM json_each(?)").bind(id,JSON.stringify(draft.options.map(label=>({id:crypto.randomUUID(),label})))));
+  statements.push(
+   db.prepare('INSERT INTO news_polls(article_id,mode) VALUES(?,?)').bind(id,draft.mode),
+   db.prepare("INSERT INTO news_poll_options(poll_id,id,label,sort_order) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.label'),CAST(key AS INTEGER) FROM json_each(?)").bind(id,JSON.stringify(draft.options.map(label=>({id:crypto.randomUUID(),label})))),
+  );
  }else if(oldPoll&&action!=='delete'){
   statements.push(db.prepare('UPDATE news_polls SET revision=revision+1,mode=?,closed=? WHERE article_id=?').bind(draft?.mode??oldPoll.mode,action==='close-poll'?1:action==='reopen-poll'?0:oldPoll.closed?1:0,id));
-  if(action==='update'&&draft&&!oldPoll.locked){statements.push(db.prepare('DELETE FROM news_poll_options WHERE poll_id=?').bind(id));statements.push(db.prepare("INSERT INTO news_poll_options(poll_id,id,label,sort_order) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.label'),CAST(key AS INTEGER) FROM json_each(?)").bind(id,JSON.stringify(draft.options.map(label=>({id:crypto.randomUUID(),label})))));}
+  if(action==='update'&&draft&&!oldPoll.locked){
+   statements.push(
+    db.prepare('DELETE FROM news_poll_options WHERE poll_id=?').bind(id),
+    db.prepare("INSERT INTO news_poll_options(poll_id,id,label,sort_order) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.label'),CAST(key AS INTEGER) FROM json_each(?)").bind(id,JSON.stringify(draft.options.map(label=>({id:crypto.randomUUID(),label})))),
+   );
+  }
  }
  statements.push(db.prepare('INSERT INTO news_activity(operation_id,article_id,actor_id,action,payload_digest,occurred_at) VALUES(?,?,?,?,?,unixepoch())').bind(raw.operationId,id,userId,action==='close-poll'||action==='reopen-poll'?'update':action,payload));
  try{await db.batch(statements);}catch{throw new NewsError(409,'Article or permissions changed. Reload before trying again');}

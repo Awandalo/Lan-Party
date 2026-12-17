@@ -86,7 +86,8 @@ test('account deletion cascades private threads, administrator deletion anonymiz
  const second=await create(f,u);await f.sql('DELETE FROM auth_sessions WHERE user_id=?',u.id).run();await f.sql('DELETE FROM users WHERE id=?',u.id).run();assert.equal(await f.sql('SELECT count(*) n FROM feedback_requests WHERE id=?',second).first('n'),0);
 }));
 test('feedback migration is additive, absent/partial schema fails closed, and expired visibility does not depend on cleanup',()=>local(async f=>{
- const a=await f.user({genuine:true}),u=await f.user(),users=(await f.sql('SELECT id,status FROM users ORDER BY id').all()).results;
+ await f.user({genuine:true});
+ const u=await f.user(),users=(await f.sql('SELECT id,status FROM users ORDER BY id').all()).results;
  assert.equal((await call(f,u)).status,503);await f.migrate(23);
  assert.deepEqual((await f.sql('SELECT id,status FROM users ORDER BY id').all()).results,users);
  assert.equal((await call(f,u)).status,200);

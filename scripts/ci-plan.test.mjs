@@ -60,7 +60,7 @@ test('all sensitive and unmapped tracked paths default to full', () => {
   for (const path of paths) {if (!publicPaths.has(path)) {assert.equal(classify([path], dev).mode, 'full', path);}}
 });
 test('invalid/ambiguous inventories fail closed', () => {
-  for (const paths of [null, ['../README.md'], ['/README.md'], ['a\\b'], ['a\nb'], ['a//b'], ['a/./b']])
+  for (const paths of [null, ['../README.md'], ['/README.md'], [String.raw`a\b`], ['a\nb'], ['a//b'], ['a/./b']])
     {assert.throws(() => classify(paths, dev));}
 });
 test('completion enforces success and explicit omissions for every plan', () => {
@@ -162,7 +162,7 @@ test('workflow preserves required context, trigger coverage and mandatory comple
   assert.match(yaml, /fetch-depth: 0/);
   assert.match(yaml, /Enforce selected coverage completion\n {8}if: always\(\)/);
   for (const id of ['policy','plan','docs','install','lint','ui','regression','types','build'])
-    {assert.equal((yaml.match(new RegExp('        id: '+id+'\\r?\\n', 'g')) ?? []).length, 1, id);}
+    {assert.equal((yaml.match(new RegExp('        id: '+id+String.raw`\r?\n`, 'g')) ?? []).length, 1, id);}
   assert.match(yaml, /node scripts\/ci-plan.mjs verify/);
   assert.match(yaml, /id: lint\n {8}if: steps\.plan\.outputs\.mode == 'frontend' \|\| steps\.plan\.outputs\.mode == 'full'\n {8}run: npm run lint/);
   assert.ok(yaml.includes('RESULT_LINT: ${{ steps.lint.outcome }}'));

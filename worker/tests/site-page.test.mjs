@@ -15,7 +15,7 @@ const prod = 'https://www.lan-party.club';
 const dev = 'https://dev.lan-party.club';
 const visible = '10000000-0000-4000-8000-000000000034';
 const hidden = '20000000-0000-4000-8000-000000000034';
-const escaped = value => value.replace(/[.*+?^{}${}()|[\]\\]/g, '\\$&');
+const escaped = value => value.replace(/[.*+?^{}${}()|[\]\\]/g, String.raw`\$&`);
 
 async function fixture(environment, run) {
   const directory = await mkdtemp(join(tmpdir(), 'lan-party-site-page-'));
@@ -68,7 +68,7 @@ test('production routes serve correct crawler files, status and first-response p
     const html = await response.text();
     assert.equal(response.status, 200, html.slice(0, 1000));
     assert.equal(response.headers.get('X-Robots-Tag'), null);
-    assert.match(html, new RegExp('<title>LAN Party \\| ' + title + '</title>'));
+    assert.match(html, new RegExp(String.raw`<title>LAN Party \| ` + title + '</title>'));
     assert.match(html, new RegExp('rel="canonical" href="' + escaped(prod + (path === '/news/' ? '/news' : path)) + '"'));
     assert.match(html, /name="description"/);
     assert.doesNotMatch(html, /coming soon/);
