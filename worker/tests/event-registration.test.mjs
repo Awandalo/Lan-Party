@@ -136,7 +136,7 @@ test('audit failure rolls back registrations and promotions; private guests casc
 },29));
 
 test('a recreated account receives no reservation after deletion and joins behind existing waiting registrations',()=>local(async f=>{
- const {id,a,b,admin,read,change,days}=await setup(f,1);
+ const {a,b,admin,read,change,days}=await setup(f,1);
  assert.equal((await change(a,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
  assert.equal((await change(b,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
  await f.sql("INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,'password',unixepoch(),unixepoch()+300)",a.digest,a.id).run();

@@ -20,7 +20,7 @@ test('publication exposes only approved public fields; unpublish and cancellatio
  assert.equal((await call(f,u,publish)).status,409);
  const response=await f.request('events/'+id);assert.equal(response.status,200,await response.clone().text());assert.equal(response.headers.get('Cache-Control'),'no-store');
  const {event}=await response.json();assert.deepEqual(Object.keys(event).sort(),['id','title','description','startsAt','endsAt','registrationStatus','venue','days'].sort());assert.equal(event.registrationStatus,'open');assert.equal(event.days.length,3);assert.equal(event.days[0].remaining,10);
- const {locationId,locationRevision,...edit}=body;
+ const {locationId:_locationId,locationRevision:_locationRevision,...edit}=body;
  assert.equal((await call(f,u,{...edit,action:'update',id,revision:1,title:'Updated public title',operationId:randomUUID()})).status,200);
  assert.equal((await(await f.request('events/'+id)).json()).event.title,'Updated public title');
  assert.equal((await call(f,u,action('unpublish',2,{confirmation:'Updated public title'}))).status,200);assert.equal((await f.request('events/'+id)).status,404);
@@ -112,7 +112,7 @@ test('optional empty and whitespace descriptions can be created, published and r
 }));
 
 test('editing can clear an existing description and publish it; unsafe supplied documents remain rejected',()=>local(async f=>{
- const {u,id,body,action}=await setup(f),{locationId,locationRevision,...fields}=body;
+ const {u,id,body,action}=await setup(f),{locationId:_locationId,locationRevision:_locationRevision,...fields}=body;
  const empty={type:'doc',content:[{type:'paragraph',content:[]}]},update={...fields,action:'update',id,revision:0,operationId:randomUUID(),description:empty};
  assert.equal((await call(f,u,update)).status,200);assert.deepEqual(JSON.parse(await f.sql('SELECT description FROM events WHERE id=?',id).first('description')),empty);
  const unsafe=await call(f,u,{...update,revision:1,operationId:randomUUID(),description:{type:'doc',content:[{type:'script',text:'unsafe'}]}});assert.equal(unsafe.status,400);assert.deepEqual(JSON.parse(await f.sql('SELECT description FROM events WHERE id=?',id).first('description')),empty);

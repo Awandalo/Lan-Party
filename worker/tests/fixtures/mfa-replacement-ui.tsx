@@ -10,7 +10,7 @@ const codes=Array.from({length:10},(_,i)=>String.fromCharCode(65+i)+'AAA-AAAA-AA
 let deadline=Math.floor(Date.now()/1000)+300;
 const meter=document.createElement('output');meter.setAttribute('aria-label','Fictional counters');meter.style.overflowWrap='anywhere';document.body.append(meter);
 function stats(){meter.textContent=JSON.stringify({reads,commits,reveals,primary,copies});}stats();
-Object.defineProperty(navigator,'clipboard',{value:{writeText:async(value:string)=>{if(value!==codes.join('\n').replaceAll('\\n','\n')){throw Error('Copy contents differ');}copies++;stats();}}});
+Object.defineProperty(navigator,'clipboard',{value:{writeText:async(value:string)=>{if(value!==codes.join('\n').replaceAll(String.raw`\n`,'\n')){throw Error('Copy contents differ');}copies++;stats();}}});
 window.fetch=async(input,init={})=>{
  const path=new URL(String(input),location.href).pathname,body=JSON.parse(String(init.body??'{}'));
  if(!path.startsWith('/api/auth/mfa/recovery/')){throw Error('External request forbidden');}

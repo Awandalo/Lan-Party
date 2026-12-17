@@ -105,8 +105,8 @@ function text(value:unknown,max:number,empty=false) {
 export async function mutateRole(db:D1Database,userId:string,digest:string,raw:unknown) {
  const body=input(raw),action=body.action;
  if(!['create','update','delete','assign','remove'].includes(String(action)) || !Number.isSafeInteger(body.revision) || Number(body.revision)<0 || !UUID.test(String(body.operationId))){throw new RoleInvalid();}
- const allowed=['action','revision','operationId','roleId',...(action==='delete'?['confirmed']:['assign','remove'].includes(String(action))?['accountId']:['code','name','description','active','protected','permissionIds'])];
- if(Object.keys(body).some(k=>!allowed.includes(k))){throw new RoleInvalid();}
+ const allowed=new Set(['action','revision','operationId','roleId',...(action==='delete'?['confirmed']:['assign','remove'].includes(String(action))?['accountId']:['code','name','description','active','protected','permissionIds'])]);
+ if(Object.keys(body).some(k=>!allowed.has(k))){throw new RoleInvalid();}
  const admin=await isAdministrator(db,userId),id=action==='create'?crypto.randomUUID():String(body.roleId);
  if(!UUID.test(id)){throw new RoleInvalid();}
  if(action==='create' && body.roleId!==undefined){throw new RoleInvalid();}

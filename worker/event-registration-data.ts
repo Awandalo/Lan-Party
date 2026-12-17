@@ -98,10 +98,10 @@ export async function effectiveRegisteredAttendance(db:D1Database,id:string,snap
   ...p.guests.map(g=>({owner:p.owner,id:g.id,member:false})),
  ]:[]);
  const people=[...new Map(activePeople.map(person=>[person.owner+':'+person.id,person])).values()].map(person=>{
-  const selected=state.days.filter(day=>state.confirmed.some(g=>g.owner===person.owner&&g.day===day&&g.people.includes(person.id)));
+  const confirmedDays=new Set(state.days.filter(day=>state.confirmed.some(g=>g.owner===person.owner&&g.day===day&&g.people.includes(person.id))));
   const correction=corrections.find(c=>c.user_id===person.owner&&c.person_id===person.id);
   const removed=correction?JSON.parse(correction.removed_days) as string[]:[],added=correction?JSON.parse(correction.added_days) as string[]:[];
-  return {...person,days:state.days.filter(day=>selected.includes(day)&&!removed.includes(day)||added.includes(day))};
+  return {...person,days:state.days.filter(day=>confirmedDays.has(day)&&!removed.includes(day)||added.includes(day))};
  });
  const count=(day?:string)=>{const present=people.filter(p=>day?p.days.includes(day):p.days.length>0),memberCount=present.filter(p=>p.member).length;return {members:memberCount,guests:present.length-memberCount,total:present.length};};
  const crew=members.flatMap(member=>{const days=people.find(p=>p.member&&p.id===member.id)?.days??[];return days.length?[{...member,days}]:[];});

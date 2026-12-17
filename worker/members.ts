@@ -65,8 +65,8 @@ export async function memberRead(db: D1Database, url: URL): Promise<{status: num
    [, ,afterNumber,afterId]=parts;
   }
   const filter=status==='all'?'1':status==='active'?"u.status='active' AND l.state IS NULL":status==='deactivated'?"u.status='disabled' AND l.state='deactivated'":"u.status='disabled' AND (l.state IS NULL OR l.state<>'deactivated')";
-  const searchSql=!search?'1':"(n.nickname_key LIKE ? ESCAPE '\\' OR m.member_number=CAST(? AS INTEGER))";
-  const term='%'+search.replace(/[\\%_]/g,'\\$&')+'%';
+  const searchSql=!search?'1':String.raw`(n.nickname_key LIKE ? ESCAPE '\' OR m.member_number=CAST(? AS INTEGER))`;
+  const term='%'+search.replace(/[\\%_]/g,String.raw`\$&`)+'%';
   const rows=await db.prepare(`SELECT ${columns} ${joins} WHERE ${filter} AND ${searchSql}
     ${roleId?'AND EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role_id=?)':''}
     AND (m.member_number>CAST(? AS INTEGER) OR (m.member_number=CAST(? AS INTEGER) AND u.id>?))

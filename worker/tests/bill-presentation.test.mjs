@@ -9,7 +9,7 @@ const example=()=>({owner:'alice',totalCents:17200,lines:[{name:'Pixel Alice',ki
 
 test('combined bills default to collapsed member groups with visible total and separate guest rows',()=>{
  const html=render(example());assert.ok(html.startsWith('<details class="finance-member-group">'));assert.equal(html.includes('<details open'),false);
- const summary=html.slice(html.indexOf('<summary>'),html.indexOf('</summary>'));assert.ok(summary.includes('Pixel Alice'));assert.ok(summary.includes('€ 172,00'));assert.equal(summary.includes('Guest'),false);
+ const summary=html.slice(html.indexOf('<summary>'),html.indexOf('</summary>'));assert.match(summary,/Pixel Alice/);assert.match(summary,/€ 172,00/);assert.doesNotMatch(summary,/Guest/);
  assert.ok(html.includes('Participant / type'));assert.ok(html.includes('>Days</th>'));assert.ok(html.includes('>Total</th>'));assert.equal(html.includes('Rate / day'),false);
  assert.ok(html.includes('finance-guest-line'));assert.ok(html.includes('>Guest</span>'));assert.ok(html.includes('Guest &lt;Nova&gt;'));assert.equal(html.includes('<Nova>'),false);
  assert.ok(html.includes('<tfoot>'));assert.ok(html.includes('Total calculation'));assert.ok(html.includes('4 payable days × € 43,00'));assert.equal(html.includes('Unpaid'),false);

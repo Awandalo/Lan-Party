@@ -167,8 +167,8 @@ test('sessions and action tokens enforce STRICT constraints, digests, TTL, FKs a
     email_normalized: 'other@example.test' })));
   await assert.rejects(() => db.prepare('UPDATE auth_action_tokens SET consumed_at=? WHERE id=?').bind(reset.expires_at, reset.id).run());
   await assert.rejects(() => db.prepare('DELETE FROM users WHERE id=?').bind(id).run());
-  const indexes = (await db.prepare("SELECT name FROM sqlite_schema WHERE type='index'").all()).results.map((value) => value.name);
-  for (const name of ['auth_sessions_user_id_idx', 'auth_sessions_expires_at_idx', 'auth_action_tokens_user_purpose_idx', 'auth_action_tokens_expires_at_idx']) {assert.ok(indexes.includes(name));}
+  const indexes = new Set((await db.prepare("SELECT name FROM sqlite_schema WHERE type='index'").all()).results.map((value) => value.name));
+  for (const name of ['auth_sessions_user_id_idx', 'auth_sessions_expires_at_idx', 'auth_action_tokens_user_purpose_idx', 'auth_action_tokens_expires_at_idx']) {assert.ok(indexes.has(name));}
 });
 
 async function passwordUser() {

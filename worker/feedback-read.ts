@@ -22,7 +22,7 @@ export async function feedbackRead(db:D1Database,c:FeedbackContext,admin:boolean
  const filters:string[]=[visibleFeedback],args:(string|number)[]=[c.userId,audience,audience];
  if(!admin){filters.push('f.owner_id=?');args.push(c.userId);}
  for(const [name,value] of [['kind',kind],['decision',decision],['progress',progress]]){if(value){filters.push('f.'+name+'=?');args.push(value);}}
- if(search){filters.push("f.title LIKE ? ESCAPE '\\'");args.push('%'+search.replace(/[\\%_]/g,'\\$&')+'%');}
+ if(search){filters.push(String.raw`f.title LIKE ? ESCAPE '\'`);args.push('%'+search.replace(/[\\%_]/g,String.raw`\$&`)+'%');}
  args.push(time,time,last);
  const rows=(await db.prepare(`SELECT f.id,f.kind,f.title,f.decision,f.progress,f.revision,f.github_number,f.closed_at,f.created_at,f.updated_at,
  ${admin?'n.nickname,CAST(m.member_number AS TEXT) AS member_number,':''}

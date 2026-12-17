@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';import{test}from'node:test';import{readFileSync}from'node:fs';import{createRequire}from'node:module';import{outgoingEmailExamples}from'./helpers/email-layout-cases.mjs';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('wrangler/package.json'))('esbuild');
 const output=await build({stdin:{resolveDir:process.cwd(),contents:"export {ResendEmailTransport} from './worker/auth/email';export {authenticationEmail} from './worker/auth/email-template';export {paymentInfoEmail} from './worker/payment-info-template';"},bundle:true,write:false,format:'esm',platform:'node'});
-const{ResendEmailTransport,authenticationEmail,paymentInfoEmail}=await import('data:text/javascript;base64,'+Buffer.from(output.outputFiles[0].text).toString('base64'));
+const{ResendEmailTransport,authenticationEmail}=await import('data:text/javascript;base64,'+Buffer.from(output.outputFiles[0].text).toString('base64'));
 test('layout inventory covers every declared outgoing purpose, including all security notifications and both payment audiences',()=>{const source=readFileSync('worker/auth/email.ts','utf8'),declared=source.match(/purpose\?:([^}]+)}/)[1].match(/'[^']+'/g).map(s=>s.slice(1,-1));assert.deepEqual([...new Set(outgoingEmailExamples().map(c=>c.mail.purpose))].sort(),declared.sort());});
 test('fixed sender display name does not relax raw mailbox or credential validation',()=>{
  let calls=0;const intercepted=async()=>{calls++;return Response.json({});};

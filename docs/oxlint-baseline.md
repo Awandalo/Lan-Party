@@ -93,5 +93,10 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 - `unicorn/prefer-array-flat-map` projects people from active registration parties in one pass.
 - `unicorn/prefer-at` uses end-relative indexing for pagination cursors and login-attempt batch results.
 - `unicorn/prefer-number-properties` uses `Number.parseFloat` and `Number.NaN` where their global equivalents were used.
+- `no-unused-vars` removes unused imports and bindings while retaining fixture setup and field omissions.
+- `unicorn/no-hex-escape` uses equivalent Unicode escapes for the email address character range.
+- `unicorn/prefer-set-has` uses sets for field allowlists and repeated membership checks. The bill summary test still checks text substrings.
+- `unicorn/prefer-single-call` groups adjacent statement additions without changing D1 batch order.
+- `unicorn/prefer-string-raw` keeps literal backslashes in SQL, regex strings, and test fixtures.
 
 Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.

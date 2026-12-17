@@ -20,7 +20,7 @@ export function privateName(value: unknown): string {
 }
 
 export function emailAddress(value: unknown): string {
-  if (typeof value !== 'string' || value.length > 254 || !/^[\x21-\x7e]+$/.test(value)) {
+  if (typeof value !== 'string' || value.length > 254 || !/^[\u0021-\u007e]+$/.test(value)) {
     throw new Error('Invalid email address');
   }
   const parts = value.split('@');

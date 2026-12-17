@@ -697,7 +697,7 @@ test('no regeneration-age deadline: an old pending set survives stale proof and 
 },{}));
 
 test('regeneration session revocation cancels only the pending set and never turns it into active recovery codes',()=>local(async fixture=>{
- const {db,request}=fixture,m=await managementFixture(fixture),tx=await m.start('regenerate'),shown=await(await m.prove(tx)).json();
+ const {db}=fixture,m=await managementFixture(fixture),tx=await m.start('regenerate'),shown=await(await m.prove(tx)).json();
  const original=await db.prepare('SELECT recovery_set_id FROM auth_totp_factors').first('recovery_set_id');
  assert.equal(shown.codes.length,10);
  await db.prepare('UPDATE auth_sessions SET revoked_at=created_at WHERE token_digest=?').bind(m.c.sessionDigest).run();
