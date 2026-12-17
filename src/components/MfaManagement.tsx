@@ -39,7 +39,7 @@ export default function MfaManagement({csrf,open,disabled,onOpen,onBusy,onActiva
   const current=transaction;
   if(action==='cancel'){clear();}
   try{
-   const {response,body}=await request(action,action==='start'?{purpose:selected}:action==='verify'?{token:current?.token,method,code,...(proof?{turnstileToken:proof}:{})}:action==='finish'?{token:current?.token,acknowledgment:current?.acknowledgment,confirmed:true}:{token:current?.token});
+   const {response,body}=await request(action,action==='start'?{purpose:selected}:action==='verify'?{token:current?.token,method,code,...(proof && {turnstileToken:proof})}:action==='finish'?{token:current?.token,acknowledgment:current?.acknowledgment,confirmed:true}:{token:current?.token});
    if(!mounted.current){return;}
    if(response.status===428){setReauth(true);setFeedback('Confirm your sign-in method below, then select the action again.');return;}
    if(response.status===403&&typeof body.siteKey==='string'){setSiteKey(body.siteKey);setFeedback('Complete the security check, then try again.');return;}
@@ -69,7 +69,7 @@ export default function MfaManagement({csrf,open,disabled,onOpen,onBusy,onActiva
  function verify(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget,code=String(new FormData(form).get('code')??'');form.reset();void run('verify',purpose,code);}
  async function primary(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(pending.current){return;}const form=event.currentTarget,password=String(new FormData(form).get('password')??'');form.reset();pending.current=true;setBusy(true);onBusy(true);
-  try{const response=await securityRequest('reauth-password',{password,...(proof?{turnstileToken:proof}:{})},csrf),body=await response.json();
+  try{const response=await securityRequest('reauth-password',{password,...(proof && {turnstileToken:proof})},csrf),body=await response.json();
    if(response.ok){setReauth(false);setPurpose(null);setFeedback('Identity confirmed. Select Disable MFA or Regenerate recovery codes to continue.');}
    else if(response.status===403&&body.siteKey){setSiteKey(body.siteKey);setFeedback('Complete the security check, then confirm your password again.');}
    else {setFeedback('Your identity could not be confirmed. Try again later.');}
@@ -85,7 +85,7 @@ export default function MfaManagement({csrf,open,disabled,onOpen,onBusy,onActiva
   <div hidden={regenerationActive||!!transaction}><MfaReplacement csrf={csrf} open={open} disabled={disabled||busy||regenerationActive||!!transaction} methods={methods} onOpen={()=>{clear();setFeedback('');onOpen();}} onBusy={onBusy} onActive={setReplacementActive}/></div>
   </div>
   {open&&!regenerationActive&&!replacementActive&&(transaction||reauth)&&<div ref={panel} tabIndex={-1} className="account-confirmation mfa-disable-stage">
-   {reauth?<><p>Confirm your identity. No MFA setting has been changed.</p>{methods.password&&<form onSubmit={primary}><fieldset disabled={busy}><label htmlFor="mfa-primary-password">Current password</label><PasswordInput id="mfa-primary-password" name="password" autoComplete="current-password" required autoFocus/>
+   {reauth?<><p>Confirm your identity. No MFA setting has been changed.</p>{methods.password&&<form onSubmit={event=>void primary(event)}><fieldset disabled={busy}><label htmlFor="mfa-primary-password">Current password</label><PasswordInput id="mfa-primary-password" name="password" autoComplete="current-password" required autoFocus/>
     {siteKey&&<LoginChallenge key={attempt} siteKey={siteKey} onToken={setProof}/>}<button className="button">Confirm password</button></fieldset></form>}
     </>:
     transaction&&!transaction.acknowledgment?<><p>{purpose==='disable'?'Disabling removes the extra sign-in check. Your account, sign-in methods and history stay intact.':'You will receive ten new recovery codes. Your remaining old codes work until you save and confirm the new set.'}</p>

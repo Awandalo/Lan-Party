@@ -143,7 +143,7 @@ export async function mfaAuthentication(request:Request,env:AuthenticationEnviro
       const enabled=!!await env.DB.prepare('SELECT user_id FROM auth_totp_factors WHERE user_id=?').bind(account.userId).first();
       const unfinished=!enabled&&managementEnvironment?await env.DB.prepare("SELECT expires_at FROM auth_mfa_transactions WHERE user_id=? AND purpose='enroll' AND phase IN ('pending','verified') AND expires_at>? LIMIT 1")
         .bind(account.userId,now).first<{expires_at:number}>():null;
-      return reply(200,{enabled,enrollmentAvailable:managementEnvironment!==null,...(unfinished?{pendingEnrollment:{expiresAt:unfinished.expires_at}}:{})});
+      return reply(200,{enabled,enrollmentAvailable:managementEnvironment!==null,...(unfinished && {pendingEnrollment:{expiresAt:unfinished.expires_at}})});
     }
     if(enrolling){
       const token=readSessionCookie(request),account=token?await resolveSession(env.DB,token,now):null;

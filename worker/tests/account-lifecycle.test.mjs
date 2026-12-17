@@ -76,7 +76,7 @@ async function local(run,count=18){
  if(mfa){await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',?,'password',?)",session.digest,id,factor,time,time).run();}
  return {id,...session,time,secret,factor,codes};
  };
- const request=async(path,u,input,headers={})=>simulator.dispatchFetch(origin+'/api/auth/lifecycle/'+path,{method:input===undefined?'GET':'POST',headers:{'X-LAN-Request':'1',...(input===undefined?{}:{Origin:origin,'Content-Type':'application/json'}),...(u?{Cookie:'__Host-lan_session='+u.token,'X-CSRF-Token':u.csrf}:{}),...headers},...(input===undefined?{}:{body:JSON.stringify(input)})});
+ const request=async(path,u,input,headers={})=>simulator.dispatchFetch(origin+'/api/auth/lifecycle/'+path,{method:input===undefined?'GET':'POST',headers:{'X-LAN-Request':'1',...(input!==undefined && {Origin:origin,'Content-Type':'application/json'}),...(u && {Cookie:'__Host-lan_session='+u.token,'X-CSRF-Token':u.csrf}),...headers},...(input!==undefined && {body:JSON.stringify(input)})});
  try{for(const parts of migrations.slice(0,count)){await db.batch(parts.map(p=>db.prepare(p)));}await run({db,sql,now,user,call,value,request,simulator});
  assert.equal(await sql('PRAGMA quick_check').first('quick_check'),'ok');assert.deepEqual((await sql('PRAGMA foreign_key_check').all()).results,[]);
  }finally{await simulator.dispose();}

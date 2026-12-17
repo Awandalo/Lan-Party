@@ -23,6 +23,7 @@ export default function PublicShare({title,url,kind='article',compact=false}:{ti
   document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
   return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
  },[open]);
+ async function copyLink(){try{await navigator.clipboard.writeText(url);setStatus('Link copied.');setFallback(false);}catch{setStatus('Select and copy the link below.');setFallback(true);}}
  return <div className={compact?'public-share public-share--compact':'public-share'} ref={root} onBlur={event=>{if(event.relatedTarget instanceof Node&&!event.currentTarget.contains(event.relatedTarget)){setOpen(false);}}}>
   <button ref={button} className="button button-secondary" aria-expanded={open} aria-controls={id}
    aria-label={compact?'Share':undefined} title={compact?'Share':undefined} onClick={()=>setOpen(value=>!value)}>
@@ -30,7 +31,7 @@ export default function PublicShare({title,url,kind='article',compact=false}:{ti
   </button>
   <div id={id} className="public-share-options" hidden={!open}>
    <nav aria-label={'Share this '+kind}><ul>{publicShareLinks(title,url).map(link=><li key={link.label}><a href={link.href} target={link.label==='E-mail'?undefined:'_blank'} rel="noopener noreferrer">{link.label}<span aria-hidden="true">↗</span></a></li>)}
-   <li><button onClick={async()=>{try{await navigator.clipboard.writeText(url);setStatus('Link copied.');setFallback(false);}catch{setStatus('Select and copy the link below.');setFallback(true);}}}>Copy link</button></li></ul></nav>
+   <li><button onClick={()=>void copyLink()}>Copy link</button></li></ul></nav>
    <p className="public-share-status" role="status">{status}</p>
    {fallback&&<label className="public-share-fallback">{kind==='event'?'Event':'Article'} link<input readOnly value={url} onFocus={event=>event.currentTarget.select()}/></label>}
   </div>

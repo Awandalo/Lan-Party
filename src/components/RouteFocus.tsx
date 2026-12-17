@@ -8,13 +8,13 @@ const titles: Record<string, string> = {
   '/news':'News',
   '/': 'Home',
   '/events': 'Events',
-  ...((import.meta.env.DEV||import.meta.env.VITE_AUTH_MODE==='hosted-dev')?{'/preview/registration':'Registration preview'}:{}),
+  ...((import.meta.env.DEV||import.meta.env.VITE_AUTH_MODE==='hosted-dev') && {'/preview/registration':'Registration preview'}),
   '/privacy': 'Privacy Policy',
   '/login': 'Login',
-  ...((AUTH_UI_AVAILABLE && authUIEnabled()) ? { '/register': 'Create account', '/account': 'Account',
+  ...((AUTH_UI_AVAILABLE && authUIEnabled()) && { '/register': 'Create account', '/account': 'Account',
     '/verify-email': 'Verify email', '/local-mail': 'Local mailbox',
     '/forgot-password': 'Forgot password', '/reset-password': 'Reset password',
-    '/account/security': 'Account security', '/account/profile':'Profile', '/account/profile/display-case':'Display case', '/mfa':'Verify sign-in', '/reactivate':'Reactivate account' } : {}),
+    '/account/security': 'Account security', '/account/profile':'Profile', '/account/profile/display-case':'Display case', '/mfa':'Verify sign-in', '/reactivate':'Reactivate account' }),
 };
 
 export function administrationDocumentTitle(pathname:string,heading?:string){

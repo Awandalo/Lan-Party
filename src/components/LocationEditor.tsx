@@ -27,7 +27,7 @@ export default function LocationEditor({row,creating,pending,message,onSave,onCa
   if(!draft.name.trim()){setValidation('Enter a location name.');return;}
   const rentalCents=rentalAmount();if(rentalCents===null){return;}
   setValidation('');
-  await onSave({action:creating?'create':'update',...(creating?{}:{id:row.id,revision:row.revision}),name:draft.name,addressLine:draft.addressLine??'',postalCode:draft.postalCode??'',city:draft.city??'',countryCode:(draft.countryCode??'').toUpperCase(),instructions:draft.instructions??'',directionsUrl:draft.directionsUrl??'',capacity:draft.capacity===''?null:Number(draft.capacity),rentalCents});
+  await onSave({action:creating?'create':'update',...(!creating && {id:row.id,revision:row.revision}),name:draft.name,addressLine:draft.addressLine??'',postalCode:draft.postalCode??'',city:draft.city??'',countryCode:(draft.countryCode??'').toUpperCase(),instructions:draft.instructions??'',directionsUrl:draft.directionsUrl??'',capacity:draft.capacity===''?null:Number(draft.capacity),rentalCents});
  }
  return <dialog className="location-dialog role-wizard" ref={dialog} aria-labelledby={heading} onCancel={e=>{if(pending){e.preventDefault();}}} onClose={onCancel}>
  <div className="wizard-heading"><div><p className="eyebrow">A place for your next LAN</p><h2 id={heading}>{creating?'Add location':'Edit location'}</h2></div><button type="button" className="text-action" aria-label="Close location editor" disabled={pending} onClick={onCancel}>✕</button></div>

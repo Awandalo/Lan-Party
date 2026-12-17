@@ -45,5 +45,5 @@ export async function feedbackRequest(db:D1Database,id:string,c:FeedbackContext,
  if(!row){throw new FeedbackError(404,'Request not found');}return row;
 }
 export function feedbackSummary(row:Record<string,unknown>){
- return {id:row.id,kind:row.kind,title:row.title,decision:row.decision,progress:row.progress,revision:row.revision,githubNumber:row.github_number,closedAt:row.closed_at,createdAt:row.created_at,updatedAt:row.updated_at,unread:!!row.unread,...(row.nickname!==undefined?{nickname:row.nickname,memberNumber:row.member_number}: {})};
+ return {id:row.id,kind:row.kind,title:row.title,decision:row.decision,progress:row.progress,revision:row.revision,githubNumber:row.github_number,closedAt:row.closed_at,createdAt:row.created_at,updatedAt:row.updated_at,unread:!!row.unread,...(row.nickname!==undefined && {nickname:row.nickname,memberNumber:row.member_number})};
 }

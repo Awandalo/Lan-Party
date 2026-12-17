@@ -202,7 +202,7 @@ export async function researchAction(action, number, revision, commentId = null,
     }
     if (prior?.status !== 'in_progress' || prior.revision !== revision) {throw new Error('research_claim_mismatch');}
     record.research = { ...prior, status: action === 'complete' ? 'completed' : action,
-      updatedAt: new Date().toISOString(), ...(action === 'complete' ? { commentId } : {}) };
+      updatedAt: new Date().toISOString(), ...(action === 'complete' && { commentId }) };
     return { next, value: { status: record.research.status } };
   }, path);
   return result.value;

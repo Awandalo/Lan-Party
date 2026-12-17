@@ -51,9 +51,9 @@ async function local(run, overrides = {}, omitLimits = false) {
     let ip = 0, fixtureClock = null;
     const setClock=second=>{assert.ok(Number.isSafeInteger(second)&&second>=0);fixtureClock=second;};
     const request = (action, input, headers = {}, options = {}) => instance.dispatchFetch(base + action, {
-      method: input === undefined ? 'GET' : 'POST', ...(input === undefined ? {} : { body: JSON.stringify(input) }),
+      method: input === undefined ? 'GET' : 'POST', ...(input !== undefined && { body: JSON.stringify(input) }),
       ...options, headers: { Origin: origin, 'X-LAN-Request': '1', 'Content-Type': 'application/json',
-        'CF-Connecting-IP': `203.0.113.${++ip}`, ...(fixtureClock===null?{}:{'X-Fixture-Login-Time':String(fixtureClock)}), ...headers } });
+        'CF-Connecting-IP': `203.0.113.${++ip}`, ...(fixtureClock!==null && {'X-Fixture-Login-Time':String(fixtureClock)}), ...headers } });
     // Session tests start with a verified fictional account; verification has dedicated HTTP tests.
     const register = async () => { assert.equal((await request('register', profile)).status, 202);
       await db.prepare('UPDATE users SET email_verified_at=unixepoch(),updated_at=unixepoch()').run(); };

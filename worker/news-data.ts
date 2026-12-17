@@ -23,7 +23,7 @@ export async function newsList(db:D1Database,publicView:boolean,limit=20,offset=
  const articles=(await db.prepare(`SELECT ${columns}${language}${publicView?'':','+revision+' AS revision'} FROM news_articles a ${publicView?"WHERE a.publication_status='published'":''}${openPolls?" AND EXISTS(SELECT 1 FROM news_polls p WHERE p.article_id=a.id AND p.closed=0)":''} ORDER BY ${publicView?'a.published_at':'a.created_at'} DESC,a.id DESC LIMIT ? OFFSET ?`).bind(limit+1,offset).all()).results;
  const summaries=await pollSummaries(db,articles.slice(0,limit).map(a=>String(a.id)));
  return {articles:articles.slice(0,limit).map(a=>({...a,language:newsLanguage(a.language),
-   ...(summaries.has(String(a.id))?{kind:'poll',poll:summaries.get(String(a.id))}:{})})),hasMore:articles.length>limit};
+   ...(summaries.has(String(a.id)) && {kind:'poll',poll:summaries.get(String(a.id))})})),hasMore:articles.length>limit};
 }
 export async function newsArticle(db:D1Database,key:string,publicView:boolean){
  const language=await languageReady(db)?',a.language':'';
@@ -31,7 +31,7 @@ export async function newsArticle(db:D1Database,key:string,publicView:boolean){
  const row=await db.prepare(`SELECT ${columns},a.content${language}${comments}${publicView?'':','+revision+' AS revision'} FROM news_articles a WHERE a.${publicView?'slug':'id'}=? ${publicView?"AND a.publication_status='published'":''}`).bind(key).first<{id:string;title:string;content:string;status:string;revision:number;commentsOpen?:number;commentsRevision?:number;[key:string]:unknown}>();
  if(!row){return null;}
  const poll=(await pollSummaries(db,[String(row.id)])).get(String(row.id));
- return {...row,...comments?{commentsOpen:row.commentsOpen===1}:{},language:newsLanguage(row.language),...poll?{kind:'poll',poll}:{}};
+ return {...row,...(comments && {commentsOpen:row.commentsOpen===1}),language:newsLanguage(row.language),...(poll && {kind:'poll',poll})};
 }
 
 const assertChange=(db:D1Database)=>db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('news-stale-or-permission-changed') END");

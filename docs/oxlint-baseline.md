@@ -113,5 +113,10 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 - `unicorn/consistent-function-scoping` moves helpers to the smallest scope that contains the values they use.
 - `preserve-caught-error` retains the cause of Event Editor date errors. The email adapter's scoped exception preserves its sanitized provider-error boundary.
 - `react/purity` moves the registration deadline clock into an external store that updates the menu when the event ends.
+- `quality/no-conditional-empty-object-spread` uses conditional spreads that keep the same optional fields.
+- `quality/no-chained-type-assertions` constructs typed registration drafts and lifecycle commands after validation and identifies the row types in the role catalogue batch.
+- `react/error-boundaries` keeps feedback change parsing and formatting in the error handler and renders JSX outside it.
+- `react/preserve-manual-memoization` gives the navigation and feedback callbacks explicit dependencies.
+- `typescript/no-misused-promises` uses void event callbacks and handles rejected requests in local fixture servers.
 
 Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.

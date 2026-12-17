@@ -15,14 +15,12 @@ export default defineConfig({
     // Frontend
     defer(['src/**'], [
       '@nkzw/no-instanceof',
-      'quality/no-conditional-empty-object-spread',
       'quality/no-unknown-returns',
       'quality/no-unsafe-dictionary-type',
       'react/button-has-type',
       'react/refs',
       'react/set-state-in-effect',
       'typescript/no-floating-promises',
-      'typescript/no-misused-promises',
       'typescript/no-non-null-assertion',
       'typescript/no-unsafe-argument',
       'typescript/no-unsafe-assignment',
@@ -46,15 +44,10 @@ export default defineConfig({
     defer(['src/lib/event-document.ts', 'src/lib/role-presentation.ts'], [
       'no-control-regex',
     ]),
-    defer(['src/components/FeedbackDisplay.tsx'], ['react/error-boundaries']),
-    defer(['src/App.tsx', 'src/lib/feedback.tsx'], [
-      'react/preserve-manual-memoization',
-    ]),
     // Worker
     defer(['worker/**'], [
       '@nkzw/no-instanceof',
       'no-control-regex',
-      'quality/no-conditional-empty-object-spread',
       'quality/no-unsafe-dictionary-type',
       'typescript/no-non-null-assertion',
       'typescript/no-unsafe-argument',
@@ -66,9 +59,6 @@ export default defineConfig({
       'no-console',
     ]),
     defer(['worker/auth/email.ts'], ['preserve-caught-error']),
-    defer(['worker/auth/lifecycle-http.ts', 'worker/event-registration-data.ts', 'worker/role-administration.ts'], [
-      'quality/no-chained-type-assertions',
-    ]),
     defer(['worker/auth/registration.ts', 'worker/feedback-data.ts'], [
       'quality/no-unknown-returns',
     ]),
@@ -86,7 +76,6 @@ export default defineConfig({
       '@nkzw/no-instanceof',
     ]),
     defer(['worker/tests/**'], [
-      'quality/no-conditional-empty-object-spread',
       'typescript/no-floating-promises',
       'typescript/no-non-null-assertion',
       'typescript/no-unsafe-argument',
@@ -118,11 +107,5 @@ export default defineConfig({
       'no-console',
     ]),
     defer(['scripts/ci-plan.mjs'], ['no-control-regex']),
-    defer(['.github/scripts/resend-dns.mjs', 'scripts/github-issue-monitor.mjs'], [
-      'quality/no-conditional-empty-object-spread',
-    ]),
-    defer(['scripts/finish-wizard-browser.test.mjs', 'scripts/preview-layout.mjs'], [
-      'typescript/no-misused-promises',
-    ]),
   ],
 });

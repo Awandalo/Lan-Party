@@ -21,14 +21,14 @@ export function LifecycleProof({csrf,onConfirmed,onBusy,onCancel}:{csrf:string;o
  async function confirm(event:FormEvent<HTMLFormElement>){
  event.preventDefault();if(pending.current){return;}const form=event.currentTarget,pwd=String(new FormData(form).get('password')??'');form.reset();
  pending.current=true;setBusy(true);onBusy?.(true);setFeedback('');
- try{const r=await securityRequest('reauth-password',{password:pwd,...(token?{turnstileToken:token}:{})},csrf),b=await r.json();
+ try{const r=await securityRequest('reauth-password',{password:pwd,...(token && {turnstileToken:token})},csrf),b=await r.json();
  if(r.ok){await onConfirmed();}
  else if(r.status===403&&b.siteKey){setSiteKey(b.siteKey);setFeedback('Complete the security check and confirm again.');}
  else {setFeedback(b.error??'Password could not be confirmed.');}
  }catch{setFeedback('Result not confirmed. No automatic retry was made.');}
  finally{pending.current=false;setBusy(false);onBusy?.(false);setToken(null);}
  }
- return <form onSubmit={confirm}><fieldset disabled={busy}><label htmlFor="lifecycle-password">Confirm your current password</label><PasswordInput id="lifecycle-password" name="password" autoComplete="current-password" autoFocus required maxLength={128}/>{siteKey&&<LoginChallenge siteKey={siteKey} onToken={setToken}/>}<div className="lifecycle-actions"><button className="button">{busy?'Checking…':'Confirm and continue'}</button>{onCancel&&<button type="button" className="button button-secondary" disabled={busy} onClick={onCancel}>Cancel</button>}</div></fieldset><p role="status">{feedback}</p></form>;
+ return <form onSubmit={event=>void confirm(event)}><fieldset disabled={busy}><label htmlFor="lifecycle-password">Confirm your current password</label><PasswordInput id="lifecycle-password" name="password" autoComplete="current-password" autoFocus required maxLength={128}/>{siteKey&&<LoginChallenge siteKey={siteKey} onToken={setToken}/>}<div className="lifecycle-actions"><button className="button">{busy?'Checking…':'Confirm and continue'}</button>{onCancel&&<button type="button" className="button button-secondary" disabled={busy} onClick={onCancel}>Cancel</button>}</div></fieldset><p role="status">{feedback}</p></form>;
 }
 export default function AccountLifecycle({expanded,disabled=false,onToggle,onBusy}:{expanded?:boolean;disabled?:boolean;onToggle?:()=>void;onBusy?:(busy:boolean)=>void}={}){
  const {session,refresh}=useAuth(),csrf=session?.csrfToken;

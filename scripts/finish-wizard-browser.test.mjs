@@ -87,7 +87,7 @@ before(async () => {
     }],
   });
   const bundle = output.outputFiles[0].text;
-  server = createServer(async (req, res) => {
+  async function serveFixture(req, res) {
     const path = req.url;
     if (path === '/fixture.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bundle);
@@ -133,6 +133,9 @@ before(async () => {
       rentalCents: 10_000, participantDays: state.revision, dailyRateCents: state.revision === 1 ? 10_000 : 5000,
       bills: [], canSkipPaymentEmails: true,
     });
+  }
+  server = createServer((req, res) => {
+    void serveFixture(req, res).catch(() => res.destroy());
   });
   await new Promise(resolve => { server.listen(0, '127.0.0.1', resolve); });
   origin = 'http://127.0.0.1:' + server.address().port;

@@ -39,11 +39,11 @@ async function local(run,trusted=true,enabled=true){
    await sql('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES(?,?,?,0,?,?)',randomUUID(),id,session.digest,now-1,now+3600).run();return{id,...session};
   };
   const request=(path,u,body,overrides={},base=origin)=>{
-   const headers=new Headers({'X-Fixture-Host':new URL(base).host,'X-LAN-Request':'1','CF-Connecting-IP':'203.0.113.1',Origin:origin,...(u?{Cookie:'__Host-lan_session='+u.token,'X-LAN-Session-Proof':u.csrf,'X-CSRF-Token':u.csrf}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})});
+   const headers=new Headers({'X-Fixture-Host':new URL(base).host,'X-LAN-Request':'1','CF-Connecting-IP':'203.0.113.1',Origin:origin,...(u && {Cookie:'__Host-lan_session='+u.token,'X-LAN-Session-Proof':u.csrf,'X-CSRF-Token':u.csrf}),...(body!==undefined && {'Content-Type':'application/json'})});
    for(const [key,value] of Object.entries(overrides)){
     if(value===null){headers.delete(key);}else{headers.set(key,value);}
    }
-   return instance.dispatchFetch(base+'/api/'+path,{method:body===undefined?'GET':'POST',headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
+   return instance.dispatchFetch(base+'/api/'+path,{method:body===undefined?'GET':'POST',headers,...(body!==undefined && {body:JSON.stringify(body)})});
   };
   await run({sql,user,request});
   assert.equal(await sql('PRAGMA quick_check').first('quick_check'),'ok');assert.deepEqual((await sql('PRAGMA foreign_key_check').all()).results,[]);

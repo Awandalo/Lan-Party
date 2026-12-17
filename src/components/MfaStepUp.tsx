@@ -22,7 +22,7 @@ export default function MfaStepUp({csrf,onVerified,onCancel,onBusy,confirmationL
     pending.current=true;setBusy(true);onBusy(true);setFeedback('');
     try{
       const response=await fetch('/api/auth/mfa/step-up',{method:'POST',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(15_000),
-        headers:{'X-LAN-Request':'1','X-CSRF-Token':csrf,'Content-Type':'application/json'},body:JSON.stringify({method,code,...(proof?{turnstileToken:proof}:{})})});
+        headers:{'X-LAN-Request':'1','X-CSRF-Token':csrf,'Content-Type':'application/json'},body:JSON.stringify({method,code,...(proof && {turnstileToken:proof})})});
       const body=await response.json();
       if(response.ok){await onVerified();return;}
       if(response.status===401&&body.code==='session_required'){setUncertain(true);setFeedback('Your session is no longer available. Sign in again before changing your sign-in methods.');return;}
@@ -38,7 +38,7 @@ export default function MfaStepUp({csrf,onVerified,onCancel,onBusy,confirmationL
     {!hideCancel&&<button type="button" className="button button-secondary" onClick={onCancel}>Cancel</button>}</>;
   return <section className="account-confirmation mfa-step-up" aria-labelledby="step-up-heading"><h2 id="step-up-heading">Confirm two-factor authentication</h2>
     <p>{description}</p>
-    <form onSubmit={submit}><fieldset disabled={busy||uncertain}><label htmlFor="step-up-method">Confirmation method</label>
+    <form onSubmit={event=>void submit(event)}><fieldset disabled={busy||uncertain}><label htmlFor="step-up-method">Confirmation method</label>
       <select id="step-up-method" value={method} onChange={event=>setMethod(event.target.value as 'totp'|'recovery')}><option value="totp">Authenticator code</option><option value="recovery">Unused recovery code</option></select>
       <label htmlFor="step-up-code">{method==='totp'?'Authenticator code':'Recovery code'}</label>
       <input ref={field} id="step-up-code" name="code" autoComplete="one-time-code" inputMode={method==='totp'?'numeric':'text'} maxLength={40} required autoFocus/>

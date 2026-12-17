@@ -45,7 +45,7 @@ export default function ResetPassword() {
   return <section className="page-section reset-password-page"><div className="panel reset-password-card">
     <p className="eyebrow">Account recovery</p><h1 id={complete ? 'reset-success' : undefined} tabIndex={complete ? -1 : undefined}>{complete ? 'Password updated!' : 'Time for a new password!'}</h1>
     {complete ? <><p>You&apos;re ready to get back into the game! Your password has been changed successfully.</p><p>For your security, you&apos;ve been signed out on all devices. Sign in again with your new password.</p></> : <p>Choose a new password and get back into the game. For your security, you&apos;ll be signed out on any other devices.</p>}
-    {proof && !complete && <form onSubmit={submit} aria-busy={busy}><fieldset disabled={busy} aria-label="Password reset">
+    {proof && !complete && <form onSubmit={event=>void submit(event)} aria-busy={busy}><fieldset disabled={busy} aria-label="Password reset">
       <label htmlFor="reset-password">New password</label>
       <PasswordInput id="reset-password" name="password" required autoComplete="new-password" aria-describedby="reset-policy" />
       <p id="reset-policy">12–128 characters. Passphrases and Unicode are supported. Passwords are never trimmed.</p>

@@ -53,7 +53,7 @@ export async function publishResendDNS({ token, fetcher = fetch, report = () => 
       response = await fetcher(ROOT + suffix, {
         method: body ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(15_000),
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        ...(body ? { body: JSON.stringify(body) } : {}),
+        ...(body && { body: JSON.stringify(body) }),
       });
     } catch { throw new Error(`Cloudflare ${body ? 'creation outcome uncertain' : 'read failed'}; stop, inspect before any fresh dispatch. No retry performed.`); }
     let data;

@@ -27,7 +27,7 @@ export default function MfaReplacement({csrf,open,disabled,methods,onOpen,onBusy
  }
  async function confirm(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(lock.current){return;}const form=event.currentTarget,password=String(new FormData(form).get('password')??'');form.reset();lock.current=true;setBusy(true);onBusy(true);let confirmed=false;
-  try{const r=await securityRequest('reauth-password',{password,...(proof?{turnstileToken:proof}:{})},currentCsrf.current),b=await r.json();confirmed=r.ok;if(r.status===403&&b.siteKey){setSiteKey(b.siteKey);}if(!r.ok){setMessage(b.error??'Identity confirmation unavailable.');}}
+  try{const r=await securityRequest('reauth-password',{password,...(proof && {turnstileToken:proof})},currentCsrf.current),b=await r.json();confirmed=r.ok;if(r.status===403&&b.siteKey){setSiteKey(b.siteKey);}if(!r.ok){setMessage(b.error??'Identity confirmation unavailable.');}}
   catch{setMessage('Identity confirmation is uncertain. No handoff was retried.');}
   finally{lock.current=false;setBusy(false);onBusy(false);setProof(null);setAttempt(n=>n+1);}
   if(confirmed){setPrimary(false);await start();}
@@ -37,7 +37,7 @@ export default function MfaReplacement({csrf,open,disabled,methods,onOpen,onBusy
   {active&&<section className="account-confirmation mfa-regeneration-panel mfa-replacement-stage" aria-label="Replace authenticator"><h3>Replace authenticator</h3>
    <p>This uses fresh sign-in proof once and signs this session out into restricted replacement. Spent recovery codes are never reused. Cancellation or expiry may require administrator assistance if no usable method remains.</p>
    {mfaExpired?<ReplacementProof csrf={currentCsrf.current} onBusy={v=>{setBusy(v);onBusy(v);}} onCancel={close} onConfirmed={async next=>{currentCsrf.current=next;setMfaExpired(false);await start(next,true);}}/>:primary?<><p>Confirm your sign-in method. Fresh MFA proof from your current session is also required.</p>
-    {methods.password&&<form onSubmit={confirm}><fieldset disabled={busy||uncertain}><label htmlFor="replacement-password">Current password</label><PasswordInput id="replacement-password" name="password" required autoComplete="current-password"/>
+    {methods.password&&<form onSubmit={event=>void confirm(event)}><fieldset disabled={busy||uncertain}><label htmlFor="replacement-password">Current password</label><PasswordInput id="replacement-password" name="password" required autoComplete="current-password"/>
      {siteKey&&<LoginChallenge key={attempt} siteKey={siteKey} onToken={setProof}/>}</fieldset><div className="security-actions"><button className="button" disabled={busy||uncertain||!!siteKey&&!proof}>Confirm</button><button type="button" className="button button-secondary" disabled={busy} onClick={close}>Cancel</button></div></form>}
     </>:
     <div className="security-actions"><button className="button" disabled={busy||uncertain} onClick={()=>void start()}>{busy?'Starting…':'Start replacement'}</button><button type="button" className="button button-secondary" disabled={busy} onClick={close}>Cancel</button></div>}

@@ -9,7 +9,7 @@ import '../CSS/Locations_style.css';
 const blank:LocationRow={id:'',name:'',addressLine:null,postalCode:null,city:null,countryCode:null,instructions:null,capacity:null,rentalCents:0,directionsUrl:null,active:1,revision:0};
 export default function Locations(){
  const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[status,setStatus]=useState('active'),[editing,setEditing]=useState<LocationRow|null>(null),[selected,setSelected]=useState<string|null>(null);
- const params=new URLSearchParams({status,...(query?{search:query}:{})});
+ const params=new URLSearchParams({status,...(query && {search:query})});
  const read=useLocationRead<{locations:Array<LocationRow>}>('/api/manage/locations?'+params),mutation=useLocationMutation();
  const row=read.data?.locations.find(r=>r.id===selected),directions=row?locationDirections(row):null;
  async function save(body:object){if(await mutation.save(body)){setEditing(null);read.reload();}}

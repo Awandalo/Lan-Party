@@ -50,9 +50,9 @@ window.fetch=async(input,init)=>{
  perfCounts[path]=(perfCounts[path]??0)+1;measure();if(perfDelay){await new Promise(resolve=>{ nativeSetTimeout(resolve,perfDelay); });}
  if(path==='/api/auth/logout'){if(fixtureParams.has('logout-fails')){return Response.json({error:'Fictional sign-out failure'},{status:503});}expired=true;return Response.json({signedOut:true});}
  if(path==='/api/auth/session'&&expired){return Response.json({}, {status:401});}
- if(path==='/api/auth/session'){return Response.json({account:{userId:'fictional-user',nickname:'Fictional Tester',memberNumber:'11'},csrfToken:(sessionGeneration?'e':'c').repeat(64),emailVerified:true,...(fixtureParams.has('remaining')?{recoveryCodesRemaining:Number(fixtureParams.get('remaining'))}:{})});}
+ if(path==='/api/auth/session'){return Response.json({account:{userId:'fictional-user',nickname:'Fictional Tester',memberNumber:'11'},csrfToken:(sessionGeneration?'e':'c').repeat(64),emailVerified:true,...(fixtureParams.has('remaining') && {recoveryCodesRemaining:Number(fixtureParams.get('remaining'))})});}
  if(path==='/api/auth/security/methods'){return Response.json(fixtureParams.has('bad-methods')?{password:'invalid'}:{password:true});}
- if(path==='/api/auth/mfa/status'){return Response.json({enabled:!fixtureParams.has('enrollment'),enrollmentAvailable:true,...(operation?{pendingEnrollment:{expiresAt:Math.floor(Date.now()/1000)+600}}:{})});}
+ if(path==='/api/auth/mfa/status'){return Response.json({enabled:!fixtureParams.has('enrollment'),enrollmentAvailable:true,...(operation && {pendingEnrollment:{expiresAt:Math.floor(Date.now()/1000)+600}})});}
  if(path==='/api/auth/mfa/recovery/status'){return Response.json({phase:'pending',expiresAt:Math.floor(Date.now()/1000)+300,csrfToken:'c'.repeat(64),password:true});}
  if(path==='/api/auth/mfa/recovery/from-session'){return Response.json({code:'mfa_required',error:'Fictional stale MFA proof; sign in again with a usable method.'},{status:428});}
  if(path==='/api/auth/security/reauth-password'){primary=true;mfa=false;return Response.json({confirmed:true});}

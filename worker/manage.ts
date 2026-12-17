@@ -89,7 +89,7 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
     if(eventEndpoint){
       if(!sectionPermissions.events.some(p=>permissions.includes(p))){return reply(403,{error:'Event access is restricted'});}
       if(!await eventsReady(env.DB)){return reply(503,{error:'Events requires its approved database migration'});}
-      if(request.method==='GET'){return reply(200,{...await readEvents(env.DB,url,eventLog,permissions.includes('users.view')),...!eventLog?{templates:(await readLocations(env.DB,new URL('https://local.test/?status=active'))).locations,canCreate:permissions.includes('events.create'),canUpdate:permissions.includes('events.update'),canDelete:admin,canPublish:permissions.includes('events.publish'),canCancel:permissions.includes('events.cancel'),canManageRegistrations:permissions.includes('events.manage_registrations')}:{}});}
+      if(request.method==='GET'){return reply(200,{...await readEvents(env.DB,url,eventLog,permissions.includes('users.view')),...(!eventLog && {templates:(await readLocations(env.DB,new URL('https://local.test/?status=active'))).locations,canCreate:permissions.includes('events.create'),canUpdate:permissions.includes('events.update'),canDelete:admin,canPublish:permissions.includes('events.publish'),canCancel:permissions.includes('events.cancel'),canManageRegistrations:permissions.includes('events.manage_registrations')})});}
       const digest=await digestToken(token!,'session');
       if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
       if(url.search||request.headers.get('Content-Type')!=='application/json'){throw new EventError(400,'Invalid request');}

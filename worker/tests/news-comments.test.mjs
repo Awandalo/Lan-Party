@@ -24,7 +24,7 @@ async function article(f, options = {}) {
   const title = 'Fictional discussion';
   const content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Fictional article' }] }] };
   const { id } = await result(await editorial(f, editor, { action: 'create', title, content,
-    ...(open === undefined ? {} : { commentsOpen: open }), ...(poll ? { poll: { mode: 'single', options: ['Yes', 'No'] } } : {}) }));
+    ...(open !== undefined && { commentsOpen: open }), ...(poll && { poll: { mode: 'single', options: ['Yes', 'No'] } }) }));
   const read = async () => (await result(await f.request('manage/news?id=' + id, editor, undefined, proof(editor)))).article;
   const action = async (name, more = {}) => editorial(f, editor, { action: name, id, revision: (await read()).revision, ...more });
   if (options.publish !== false) {await result(await action('publish'));}

@@ -28,7 +28,7 @@ test('real D1 persists independent guest days, private own view and confirmed-on
 test('session revocation, credential generation, closure and permission loss inside the commit window fence writes',async()=>{
  for(const fence of ['session','generation','close','permission']){await local(async f=>{
   const {id,a,admin,read,days}=await setup(f),manager=fence==='permission',u=manager?admin:a,s=await read(u,manager);
-  const response=await call(f,id,u,{action:manager?'close':'save',revision:s.revision,operationId:randomUUID(),...manager?{}:{draft:{days,guests:[]}}},manager,{'X-Fixture-Registration-Fence':fence,'X-Fixture-Actor':u.id,'X-Fixture-Digest':u.digest,'X-Fixture-Event':id});
+  const response=await call(f,id,u,{action:manager?'close':'save',revision:s.revision,operationId:randomUUID(),...(!manager && {draft:{days,guests:[]}})},manager,{'X-Fixture-Registration-Fence':fence,'X-Fixture-Actor':u.id,'X-Fixture-Digest':u.digest,'X-Fixture-Event':id});
   assert.equal(response.status,409,await response.clone().text());assert.equal(await f.sql("SELECT count(*) n FROM event_registration_operations WHERE event_id=? AND action<>'open'",id).first('n'),0);
  },29);}
 });

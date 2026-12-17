@@ -50,13 +50,13 @@ async function local(run, overrides = {}, production = false) {
       AUTH_TURNSTILE_SITE_KEY: 'synthetic-site-key', TURNSTILE_SECRET_KEY: 'synthetic-only-turnstile-secret',
       AUTH_DEV_RECIPIENT_ALLOWLIST: '["hosted@example.test"]',
       AUTH_EMAIL_PROVIDER_DAILY_LIMIT: '100', AUTH_EMAIL_PROVIDER_MONTHLY_LIMIT: '3000',
-      ...(production ? { AUTH_ENVIRONMENT: 'prod', REGISTRATION_MODE: 'hosted-prod', AUTH_SESSION_MODE: 'hosted-prod', AUTH_PROD_EMAIL_DAILY_LIMIT: '60', AUTH_PROD_EMAIL_MONTHLY_LIMIT: '1000' } : {}), ...overrides } }));
+      ...(production && { AUTH_ENVIRONMENT: 'prod', REGISTRATION_MODE: 'hosted-prod', AUTH_SESSION_MODE: 'hosted-prod', AUTH_PROD_EMAIL_DAILY_LIMIT: '60', AUTH_PROD_EMAIL_MONTHLY_LIMIT: '1000' }), ...overrides } }));
   try {
     const db = await instance.getD1Database('DB');
     for (const statements of migrations) {await db.batch(statements.map(s => db.prepare(s)));}
     let ordinal = 0;
     const request = (action, input, headers = {}, host = origin) => instance.dispatchFetch(host + '/api/auth/' + action, {
-      method: input === undefined ? 'GET' : 'POST', ...(input === undefined ? {} : { body: JSON.stringify(input) }),
+      method: input === undefined ? 'GET' : 'POST', ...(input !== undefined && { body: JSON.stringify(input) }),
       headers: { Origin: origin, 'Content-Type': 'application/json', 'X-LAN-Request': '1',
         'CF-Connecting-IP': `203.0.113.${++ordinal}`, ...headers } });
     const mails = async () => (await instance.dispatchFetch(origin + '/_fixture/mails')).json();
