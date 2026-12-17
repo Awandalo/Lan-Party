@@ -10,7 +10,7 @@ interface Env { DB: D1Database }
 const now = 1_791_849_600;
 const pepper = '07'.repeat(32); // Synthetic fixture, not deployment configuration.
 function check(value: unknown, message: string): asserts value { if (!value) {throw new Error(message);} }
-async function rejects(action: () => Promise<unknown>) {
+async function rejects<Result>(action: () => Promise<Result>) {
   let failed = false; try { await action(); } catch { failed = true; }
   check(failed, 'Operation must reject');
 }

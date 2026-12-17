@@ -6,7 +6,7 @@ import {MFA_ENROLLMENT_AVAILABLE} from '../lib/mfa-mode';
 import {readMfaStatus} from '../lib/mfa-status';
 import '../CSS/MfaStepUp_style.css';
 
-export default function MfaStepUp({csrf,onVerified,onCancel,onBusy,confirmationLabel='Confirm code',hideCancel=false,actionRow=false,description='Confirm a code before changing your sign-in methods. Afterwards, select your account action again. No account change has been submitted.'}:{csrf:string;onVerified:()=>Promise<unknown>;onCancel:()=>void;onBusy:(busy:boolean)=>void;confirmationLabel?:string;description?:string;hideCancel?:boolean;actionRow?:boolean}){
+export default function MfaStepUp({csrf,onVerified,onCancel,onBusy,confirmationLabel='Confirm code',hideCancel=false,actionRow=false,description='Confirm a code before changing your sign-in methods. Afterwards, select your account action again. No account change has been submitted.'}:{csrf:string;onVerified:()=>Promise<void>;onCancel:()=>void;onBusy:(busy:boolean)=>void;confirmationLabel?:string;description?:string;hideCancel?:boolean;actionRow?:boolean}){
   const pending=useRef(false),field=useRef<HTMLInputElement>(null),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState('');
   const [method,setMethod]=useState<'totp'|'recovery'>('totp'),[siteKey,setSiteKey]=useState(''),[proof,setProof]=useState<string|null>(null),[attempt,setAttempt]=useState(0);
   const [uncertain,setUncertain]=useState(false);

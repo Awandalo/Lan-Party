@@ -35,7 +35,7 @@ export class FeedbackReadCache {
   else if(this.revision!==(access.revision??0)){this.cancel();this.publish();}
   this.revision=access.revision??0;
  }
- read(path:string,load:(signal:AbortSignal)=>Promise<unknown>,maxAge=5000){
+ read<Result>(path:string,load:(signal:AbortSignal)=>Promise<Result>,maxAge=5000){
   if(!this.context||this.pending.has(path)){return;}
   if(maxAge>0&&this.get(path)?.data&&this.clock()-(this.completed.get(path)??-Infinity)<maxAge){return;}
   const generation=this.generation,abort=new AbortController();

@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
 import { COMMENT_LIMIT, MODERATION_REASON_LIMIT } from '../src/lib/news-comments';
 import { NewsError } from './news-data';
 
@@ -6,11 +7,10 @@ export type StoredCommentPart = { text: string } | Redaction;
 
 const encoder = new TextEncoder();
 const normalized = (value: string) => value.normalize('NFKC').toLowerCase().replaceAll(/\s+/gu, ' ').trim();
-const invalid = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u;
 const unpaired = /[\uD800-\uDFFF]/u;
 
 function commentText(value: unknown, limit: number) {
-  if (typeof value !== 'string' || value.length > limit || invalid.test(value) || unpaired.test(value)) {
+  if (typeof value !== 'string' || value.length > limit || hasAsciiControl(value, true) || unpaired.test(value)) {
     throw new NewsError(400, 'Check the comment text');
   }
   return value.replaceAll(/\r\n?/g, '\n');

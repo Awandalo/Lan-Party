@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
 import {userActivityReady} from './auth/user-activity';
 import {memberAttendance} from './member-attendance';
 import {achievementsReady,memberAchievementRanks} from './achievement-data';
@@ -44,7 +45,7 @@ export async function memberRead(db: D1Database, url: URL): Promise<{status: num
   const status=params.get('status')??'active';
   if (!['active','deactivated','disabled'].includes(status)&&!(status==='all'&&roleId)) {invalid();}
   const raw=params.get('search')??'';
-  if (raw.length>128 || /[\u0000-\u001f\u007f]/.test(raw)) {invalid();}
+  if (raw.length>128 || hasAsciiControl(raw)) {invalid();}
   const search=raw.trim().normalize('NFC').toLowerCase();
   if (Array.from(search).length>24) {invalid();}
   const numeric=/^#?[0-9]{1,24}$/.test(search)?search.replace(/^#/,'').replace(/^0+(?=\d)/,''):'';

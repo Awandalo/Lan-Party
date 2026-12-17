@@ -15,7 +15,6 @@ export default defineConfig({
     // Frontend
     defer(['src/**'], [
       '@nkzw/no-instanceof',
-      'quality/no-unknown-returns',
       'quality/no-unsafe-dictionary-type',
       'react/button-has-type',
       'react/refs',
@@ -24,9 +23,7 @@ export default defineConfig({
       'typescript/no-non-null-assertion',
       'typescript/no-unsafe-argument',
       'typescript/no-unsafe-assignment',
-      'typescript/no-unsafe-call',
       'typescript/no-unsafe-member-access',
-      'typescript/no-unsafe-return',
       'typescript/no-unsafe-type-assertion',
     ]),
     defer([
@@ -41,13 +38,9 @@ export default defineConfig({
       'src/lib/feedback.tsx',
       'src/lib/use-member-lifecycle.ts',
     ], ['react-hooks/exhaustive-deps']),
-    defer(['src/lib/event-document.ts', 'src/lib/role-presentation.ts'], [
-      'no-control-regex',
-    ]),
     // Worker
     defer(['worker/**'], [
       '@nkzw/no-instanceof',
-      'no-control-regex',
       'quality/no-unsafe-dictionary-type',
       'typescript/no-non-null-assertion',
       'typescript/no-unsafe-argument',
@@ -55,19 +48,11 @@ export default defineConfig({
       'typescript/no-unsafe-member-access',
       'typescript/no-unsafe-type-assertion',
     ], ['worker/tests/**']),
-    defer(['worker/auth/password-notification.ts', 'worker/auth/recovery.ts'], [
-      'no-console',
-    ]),
+    {
+      files: ['worker/auth/password-notification.ts', 'worker/auth/recovery.ts'],
+      rules: { 'no-console': ['error', { allow: ['warn'] }] },
+    },
     defer(['worker/auth/email.ts'], ['preserve-caught-error']),
-    defer(['worker/auth/registration.ts', 'worker/feedback-data.ts'], [
-      'quality/no-unknown-returns',
-    ]),
-    defer(['worker/event-registration-data.ts', 'worker/payment-info-data.ts'], [
-      'typescript/no-unsafe-call',
-    ]),
-    defer(['worker/auth/mfa-crypto.ts', 'worker/event-registration-data.ts'], [
-      'typescript/no-unsafe-return',
-    ]),
     defer(['worker/auth/mfa-environment.ts', 'worker/auth/production.ts'], [
       'unicorn/no-typeof-undefined',
     ]),
@@ -82,19 +67,9 @@ export default defineConfig({
       'typescript/no-unsafe-assignment',
       'typescript/no-unsafe-member-access',
     ]),
-    defer(['worker/tests/login-limits.test.mjs'], ['no-console']),
-    defer(['worker/tests/account-rules.fixture.ts', 'worker/tests/auth-database.fixture.ts', 'worker/tests/auth-foundation.fixture.ts'], [
-      'quality/no-unknown-returns',
-    ]),
     defer(['worker/tests/fixtures/events-ui.tsx'], ['quality/no-unsafe-dictionary-type']),
     defer(['worker/tests/fixtures/mfa-regeneration-ui.tsx', 'worker/tests/fixtures/mfa-replacement-ui.tsx'], [
       'react/button-has-type',
-    ]),
-    defer(['worker/tests/fixtures/feedback-ui.tsx', 'worker/tests/fixtures/mfa-regeneration-ui.tsx', 'worker/tests/fixtures/roles-ui.tsx'], [
-      'typescript/no-unsafe-call',
-    ]),
-    defer(['worker/tests/fixtures/administration-navigation.tsx', 'worker/tests/fixtures/mfa-regeneration-ui.tsx'], [
-      'typescript/no-unsafe-return',
     ]),
     defer(['worker/tests/fixtures/events-ui.tsx', 'worker/tests/fixtures/locations-ui.tsx', 'worker/tests/fixtures/mfa-regeneration-ui.tsx'], [
       'typescript/no-unsafe-type-assertion',
@@ -103,9 +78,5 @@ export default defineConfig({
     defer(['scripts/**', '.github/scripts/**', '.github/tests/**', 'vite.config.ts', 'oxlint.config.ts'], [
       'typescript/no-floating-promises',
     ]),
-    defer(['.github/scripts/resend-dns.mjs', 'scripts/ci-plan.mjs', 'scripts/github-issue-monitor.mjs', 'scripts/preview-layout.mjs'], [
-      'no-console',
-    ]),
-    defer(['scripts/ci-plan.mjs'], ['no-control-regex']),
   ],
 });

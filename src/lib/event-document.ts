@@ -1,3 +1,4 @@
+import { hasAsciiControl } from './ascii-control';
 import {eventLines,eventLink} from './event-content';
 export interface EventMark {type:string;attrs?:{href:string}}
 export interface EventNode {type:string;text?:string;attrs?:Record<string,unknown>;marks?:Array<EventMark>;content?:Array<EventNode>}
@@ -18,7 +19,7 @@ export function validateEventDocument(raw:unknown):EventNode {
   if(attrs&&Object.keys(attrs).some(k=>!allowed.includes(k))){throw Error('Unsupported description attributes');}
   const result:EventNode={type};
   if(type==='text'){
-   if(typeof value.text!=='string'||!value.text||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value.text)||attrs||value.content!==undefined){throw Error('Invalid description text');}
+   if(typeof value.text!=='string'||!value.text||hasAsciiControl(value.text, true)||attrs||value.content!==undefined){throw Error('Invalid description text');}
    characters+=value.text.length;if(characters>8000){throw Error('Description text exceeds 8000 characters');}result.text=value.text;
    if(value.marks!==undefined){
     if(!Array.isArray(value.marks)||value.marks.length>5){throw Error('Invalid formatting');}

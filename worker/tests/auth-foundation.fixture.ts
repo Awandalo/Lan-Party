@@ -11,13 +11,13 @@ function check(condition: boolean, message: string): asserts condition {
   if (!condition) {throw new Error(message);}
 }
 
-function throws(action: () => unknown): void {
+function throws(action: () => void): void {
   let caught = false;
   try { action(); } catch { caught = true; }
   check(caught, 'Expected invalid input to throw');
 }
 
-async function rejects(action: () => Promise<unknown>): Promise<void> {
+async function rejects<Result>(action: () => Promise<Result>): Promise<void> {
   let caught = false;
   try { await action(); } catch { caught = true; }
   check(caught, 'Expected invalid input to reject');

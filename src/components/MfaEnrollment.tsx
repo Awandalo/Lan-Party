@@ -8,13 +8,14 @@ import SecurityDetails from './SecurityDetails';
 import LoginChallenge from './LoginChallenge';
 import {securityRequest} from '../lib/account-security';
 import {MFA_ENROLLMENT_AVAILABLE} from '../lib/mfa-mode';
+import type { JsonValue } from '../lib/json-value';
 import '../CSS/MfaEnrollment_style.css';
 class EnrollmentResponseError extends Error {constructor(readonly status:number,readonly code?:string){super('Enrollment unavailable');}}
 
 type Enrollment={token:string;secret:string;uri:string;expiresAt:number};
 type Codes={codes:Array<string>;acknowledgment:string};
-type Request=(action:string,input:object)=>Promise<unknown>;
-export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=false,onOpen,onBusy,onActivated,methods,onToggle}:{methods?:{password:boolean};csrf:string;request?:Request;open?:boolean;disabled?:boolean;onOpen?:()=>void;onToggle?:()=>void;onBusy?:(busy:boolean)=>void;onActivated?:()=>Promise<unknown>}){
+type Request=(action:string,input:object)=>Promise<JsonValue>;
+export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=false,onOpen,onBusy,onActivated,methods,onToggle}:{methods?:{password:boolean};csrf:string;request?:Request;open?:boolean;disabled?:boolean;onOpen?:()=>void;onToggle?:()=>void;onBusy?:(busy:boolean)=>void;onActivated?:()=>Promise<boolean|void>}){
   const [enrollment,setEnrollment]=useState<Enrollment|null>(null),[codes,setCodes]=useState<Codes|null>(null);
   const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState(''),[saved,setSaved]=useState(false);
   const [enabled,setEnabled]=useState(false),[noticeOpen,setNoticeOpen]=useState(false),[reauth,setReauth]=useState(false),[needsLogin,setNeedsLogin]=useState(false),[uncertainStart,setUncertainStart]=useState(false);
@@ -51,7 +52,9 @@ export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=f
     if(fixture){return fixture(action,input);}
     const response=await fetch('/api/auth/mfa/enroll/'+action,{method:'POST',credentials:'same-origin',redirect:'error',
       headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-CSRF-Token':csrf},body:JSON.stringify(input),signal:AbortSignal.timeout(15_000)});
-    if(!response.ok){const body=await response.json().catch(()=>null);throw new EnrollmentResponseError(response.status,body?.code);}return response.json();
+    if(!response.ok){const body=await response.json().catch(()=>null);throw new EnrollmentResponseError(response.status,body?.code);}
+    const body:JsonValue=await response.json();
+    return body;
   }
   async function run(action:'start'|'verify'|'cancel'|'activate',code?:string,restart=false){
     if(pending.current||(action==='start'&&(disabled||!statusReady||(uncertainStart&&!restart)))){return;}pending.current=true;setBusy(true);onBusy?.(true);setFeedback('');

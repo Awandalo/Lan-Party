@@ -8,9 +8,12 @@ import LoginChallenge from './LoginChallenge';
 import '../CSS/MfaRecovery_style.css';
 
 interface Status {phase:'initial'|'pending'|'committed'|'acknowledged';expiresAt:number;csrfToken:string;password:boolean;primaryRequired:boolean}
-function validCodes(value:unknown):value is Array<string>{return Array.isArray(value)&&value.length===10
- &&value.every(c=>typeof c==='string'&&/^[A-Z2-7]{26}$/.test(c.replaceAll('-','')))
- &&new Set(value.map(c=>c.replaceAll('-',''))).size===10;}
+function validCodes(value:unknown):value is Array<string>{
+ if(!Array.isArray(value)||value.length!==10){return false;}
+ const codes:Array<unknown>=value;
+ return codes.every((code):code is string=>typeof code==='string'&&/^[A-Z2-7]{26}$/.test(code.replaceAll('-','')))
+  &&new Set(codes.map(code=>code.replaceAll('-',''))).size===10;
+}
 
 export default function MfaRecovery(){
  const [status,setStatus]=useState<Status|null>(null),[feedback,setFeedback]=useState(''),[busy,setBusy]=useState(false);
@@ -21,7 +24,7 @@ export default function MfaRecovery(){
  function clearSecrets(){setSetup(null);setQr('');setCodes([]);setCopied(false);}
  async function refresh(signal?:AbortSignal):Promise<Status>{
   const r=await fetch('/api/auth/mfa/recovery/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:signal??AbortSignal.timeout(15_000)});
-  if(!r.ok){throw Error();}const value=await r.json();
+  if(!r.ok){throw Error();}const value:Status=await r.json();
   if(!['initial','pending','committed','acknowledged'].includes(value.phase)||!Number.isSafeInteger(value.expiresAt)||value.expiresAt<=Date.now()/1000
    ||!/^[a-f0-9]{64}$/.test(value.csrfToken)||typeof value.password!=='boolean'||typeof value.primaryRequired!=='boolean'){throw Error();}
   if(mounted.current){setStatus(value);}return value;

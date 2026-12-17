@@ -9,5 +9,5 @@ export class EventReviewRequestError extends Error {
 }
 export async function eventReviewRequest(id:string,proof:string,body?:object,signal?:AbortSignal):Promise<EventReviewData>{
  const response=await fetch('/api/event-review/'+encodeURIComponent(id),{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof,...(body && {'Content-Type':'application/json','X-CSRF-Token':proof})},...(body && {body:JSON.stringify({...body,operationId:crypto.randomUUID()})}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15_000)]):AbortSignal.timeout(15_000)});
- const value=await response.json();if(!response.ok){throw new EventReviewRequestError(response.status,value.error??'Attendance review could not be loaded');}return value;
+ const value:EventReviewData&{error?:string}=await response.json();if(!response.ok){throw new EventReviewRequestError(response.status,value.error??'Attendance review could not be loaded');}return value;
 }

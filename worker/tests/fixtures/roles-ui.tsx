@@ -90,7 +90,7 @@ window.fetch=async(input,init)=>{
  if(url.pathname.endsWith('/roles')){
   if(init?.method==='POST') {
    if(mode==='conflict'){return Response.json({},{status:409});}
-   const body=JSON.parse(String(init.body));mutations++;revision++;
+   const body:{action:string;roleId:string;code:string;name:string;description:string;active:boolean;protected:boolean;permissionIds:Array<string>}=JSON.parse(String(init.body));mutations++;revision++;
    if(body.action==='create'){const id=crypto.randomUUID();roles.push({id,code:body.code,name:body.name,description:body.description,isActive:Number(body.active),isProtected:Number(body.protected)});mappings.push(...body.permissionIds.map((p:string)=>({roleId:id,permissionId:p,grantedAt:0})));}
    else if(body.action==='delete'){if(params.get('deletion')==='assigned'){return Response.json({code:'role_assigned'},{status:409});}roles.splice(roles.findIndex(r=>r.id===body.roleId),1);mappings=mappings.filter(m=>m.roleId!==body.roleId);}
    else if(body.action==='update'){Object.assign(roles.find(r=>r.id===body.roleId)!,{name:body.name,description:body.description,isActive:Number(body.active),isProtected:Number(body.protected)});mappings=mappings.filter(m=>m.roleId!==body.roleId);mappings.push(...body.permissionIds.map((p:string)=>({roleId:body.roleId,permissionId:p,grantedAt:0})));}

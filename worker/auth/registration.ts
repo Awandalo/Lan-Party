@@ -1,4 +1,5 @@
 import { createFirstOwner } from './owner-bootstrap';
+import type { JsonValue } from '../../src/lib/json-value';
 import {userActivityReady} from './user-activity';
 import { hostedProd } from './production';
 import { validateRegistration, newAccountId } from './accounts';
@@ -22,7 +23,7 @@ const accepted = { message: 'Registration request processed. If the details were
 function reply(status: number, body: object, headers: Record<string, string> = {}) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
-export async function readInput(request: Request): Promise<unknown> {
+export async function readInput(request: Request): Promise<JsonValue> {
   const declared = request.headers.get('Content-Length');
   if (declared !== null && (!/^[0-9]+$/.test(declared) || Number(declared) > 4096)) {throw new Error('Invalid body size');}
   if (!request.body) {throw new Error('Missing body');}
@@ -40,7 +41,8 @@ export async function readInput(request: Request): Promise<unknown> {
   const bytes = new Uint8Array(length);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes));
+  const input: JsonValue = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes));
+  return input;
 }
 
 export async function registerAccount(request: Request, env: RegistrationEnvironment): Promise<Response> {
@@ -79,7 +81,7 @@ export async function registerAccount(request: Request, env: RegistrationEnviron
       const raw = await readInput(request);
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)
         || Object.keys(raw).length !== fields.length || Object.keys(raw).some(key => !fields.includes(key))) {throw new Error('Invalid fields');}
-      input = validateRegistration(raw as Parameters<typeof validateRegistration>[0]);
+      input = validateRegistration({nickname:raw.nickname,firstName:raw.firstName,lastName:raw.lastName,email:raw.email,password:raw.password});
     } catch { return reply(400, { error: 'Check your nickname, first and last name, email and password. Nicknames must follow the displayed rules; passwords need 12–128 characters.' }); }
     await limit('account', input.emailNormalized);
     if (hosted(request, env)) {

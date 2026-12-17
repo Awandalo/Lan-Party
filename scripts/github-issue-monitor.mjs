@@ -209,6 +209,6 @@ export async function researchAction(action, number, revision, commentId = null,
 }
 
 if (typeof process !== 'undefined' && process.argv[1] && import.meta.filename === resolve(process.argv[1])) {
-  console.error('Use the GitHub connector and checkNow(connectorReader(snapshots)); CLI GitHub reads are disabled.');
+  process.stderr.write('Use the GitHub connector and checkNow(connectorReader(snapshots)); CLI GitHub reads are disabled.\n');
   process.exitCode = 1;
 }

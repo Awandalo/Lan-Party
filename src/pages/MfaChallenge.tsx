@@ -36,7 +36,7 @@ export default function MfaChallenge(){
       if(r.ok){if(action==='cancel'){navigate('/login',{replace:true});}else if(await refresh()){navigate('/account',{replace:true});}else{setChallenge(null);setFeedback('Sign-in could not be confirmed. Return to login.');}}
       else if(r.status===403&&typeof body.siteKey==='string'){setSiteKey(body.siteKey);setFeedback('Complete the security check, then explicitly try again.');}
       else if(r.status===429){setFeedback(`Too many attempts. Wait ${r.headers.get('Retry-After')??''} seconds before trying again.`);}
-      else{setFeedback(body.error??'Code not accepted.');if(r.status===401&&body.error?.includes('expired')){setChallenge(null);}}
+      else{const error:unknown=body.error;const message=typeof error==='string'?error:null;setFeedback(message??'Code not accepted.');if(r.status===401&&message?.includes('expired')){setChallenge(null);}}
     }catch{if(mounted.current){setFeedback('The result could not be confirmed. No automatic retry was made. Return to login if needed.');}}
     finally{pending.current=false;if(mounted.current){setBusy(false);setProof(null);setAttempt(n=>n+1);}}
   }

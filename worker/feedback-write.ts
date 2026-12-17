@@ -1,5 +1,6 @@
 import {FeedbackError,feedbackDecisions,feedbackProgress,feedbackUUID,feedbackText,feedbackHash,feedbackRequest,feedbackGuard,feedbackChanged,githubIssueNumber,visibleFeedback} from './feedback-data';
 import type {FeedbackContext} from './feedback-data';
+import type {JsonObject} from '../src/lib/json-value';
 import {fromHex,toHex} from './auth/encoding';
 const closed=(p:unknown)=>p==='completed'||p==='closed';
 async function rateStatements(db:D1Database,c:FeedbackContext,kind:'create'|'reply'){
@@ -17,7 +18,7 @@ async function rateStatements(db:D1Database,c:FeedbackContext,kind:'create'|'rep
 }
 function input(raw:Record<string,unknown>,fields:Array<string>){if(Object.keys(raw).some(k=>!fields.includes(k))){throw new FeedbackError(400,'Unexpected field');}}
 function operation(raw:Record<string,unknown>){if(!feedbackUUID.test(String(raw.operationId))){throw new FeedbackError(400,'Invalid operation');}return String(raw.operationId);}
-export async function feedbackWrite(db:D1Database,c:FeedbackContext,admin:boolean,id:string|null,action:string,raw:Record<string,unknown>){
+export async function feedbackWrite(db:D1Database,c:FeedbackContext,admin:boolean,id:string|null,action:string,raw:JsonObject){
  if(!id){
   input(raw,['operationId','kind','title','description']);const op=operation(raw);
   if(!['bug','feature'].includes(String(raw.kind))){throw new FeedbackError(400,'Choose bug report or feature request');}

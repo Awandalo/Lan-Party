@@ -1,10 +1,11 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
 import {NewsError} from './news-data';
 export async function pollsReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='news_poll_selections'").first();}
 export type PollMode='single'|'multiple';
 export function pollDraft(raw:unknown){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new NewsError(400,'Check poll choices');}
  const p=raw as Record<string,unknown>;
- if(Object.keys(p).sort().join(',')!=='mode,options'||!['single','multiple'].includes(String(p.mode))||!Array.isArray(p.options)||p.options.length<2||p.options.length>8||p.options.some(o=>typeof o!=='string'||!o.trim()||o.trim().length>120||/[\u0000-\u001f\u007f]/.test(o))){throw new NewsError(400,'Choose a voting mode and 2–8 answers up to 120 characters');}
+ if(Object.keys(p).sort().join(',')!=='mode,options'||!['single','multiple'].includes(String(p.mode))||!Array.isArray(p.options)||p.options.length<2||p.options.length>8||p.options.some(o=>typeof o!=='string'||!o.trim()||o.trim().length>120||hasAsciiControl(o))){throw new NewsError(400,'Choose a voting mode and 2–8 answers up to 120 characters');}
  const options=(p.options as Array<string>).map(o=>o.trim());if(new Set(options.map(o=>o.toLocaleLowerCase('en'))).size!==options.length){throw new NewsError(400,'Each answer must be different');}
  return {mode:p.mode as PollMode,options};
 }

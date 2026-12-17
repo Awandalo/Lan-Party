@@ -1,3 +1,4 @@
+import { hasAsciiControl } from './ascii-control';
 import type {Catalogue,Role} from './roles';
 export const administratorRole='1ff3ba6a-1567-4b90-bd5f-74d4d35a7ca7';
 const labels:Record<string,string>={
@@ -25,10 +26,10 @@ export function roleDraft(catalogue:Catalogue,role?:Role):RoleDraft{return {code
 // Normalize role metadata only; credentials and other form values must retain their own rules.
 export function normalizeRoleDraft(draft:RoleDraft):RoleDraft{return {...draft,code:draft.code.trim(),name:draft.name.trim(),description:draft.description.trim()};}
 export function roleFieldErrors(input:RoleDraft){
- const draft=normalizeRoleDraft(input),controls=/[\u0000-\u001f\u007f]/;
+ const draft=normalizeRoleDraft(input);
  return {
-  name:!draft.name?'Enter a role name.':draft.name.length>80?'Use at most 80 characters.':controls.test(draft.name)?'Use a single line without control characters.':'',
-  description:draft.description.length>400?'Use at most 400 characters.':controls.test(draft.description)?'Use a single line without control characters.':'',
+  name:!draft.name?'Enter a role name.':draft.name.length>80?'Use at most 80 characters.':hasAsciiControl(draft.name)?'Use a single line without control characters.':'',
+  description:draft.description.length>400?'Use at most 400 characters.':hasAsciiControl(draft.description)?'Use a single line without control characters.':'',
   code:!draft.code?'Enter a role identifier.':!/^[a-z][a-z0-9_]{0,38}[a-z0-9]$/.test(draft.code)?'Use 2–40 lowercase letters, numbers or underscores; start with a letter and end with a letter or number.':'',
  };
 }

@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
 import {finalizedEvent} from './event-finalization-data';
 import {changeRegistration,ownPlaces} from '../src/lib/registration-allocation';
 import type {PreviewCommand,PreviewRegistrationState,Party,Group} from '../src/lib/registration-allocation';
@@ -9,6 +10,11 @@ import {emailAddress} from './auth/accounts';
 
 export async function registrationReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_registration_notifications'").first();}
 export async function registrationCapacityReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM pragma_table_info('event_registration_control') WHERE name='capacity'").first();}
+export function storedRegistrationDraft(value:unknown):RegistrationDraft{
+ const draft:RegistrationDraft=JSON.parse(String(value));
+ if(!Array.isArray(draft?.days)||!Array.isArray(draft?.guests)){throw new EventError(503,'Registration history needs review before activation');}
+ return draft;
+}
 import {NAME_PREFIXES} from '../src/lib/name-prefixes';
 export interface RegistrationSnapshot {state:PreviewRegistrationState;meta:Record<string,unknown>;members:Array<{id:string;name:string;prefix?:string}>}
 export async function registrationSnapshot(db:D1Database,id:string):Promise<RegistrationSnapshot>{
@@ -23,7 +29,7 @@ export async function registrationSnapshot(db:D1Database,id:string):Promise<Regi
  meta.configurableCapacity=configurableCapacity;
  meta.anonymousDays=Object.fromEntries(result[3].results.map(d=>[String(d.day),Number(d.anonymous)]));
  if(result[1].results.some(p=>p.draft===null)){throw new EventError(503,'Registration history needs review before activation');}
- const parties:Array<Party>=result[1].results.map(p=>({...JSON.parse(String(p.draft)),owner:String(p.user_id),active:p.status==='registered'}));
+ const parties:Array<Party>=result[1].results.map(p=>({...storedRegistrationDraft(p.draft),owner:String(p.user_id),active:p.status==='registered'}));
  const confirmed:Array<Group>=[],waiting:Array<Group>=[];
  for(const row of result[2].results){const list=row.state==='confirmed'?confirmed:waiting;let group=list.find(g=>g.owner===row.user_id&&g.day===row.day&&g.sequence===row.queue_sequence);if(!group){group={owner:String(row.user_id),day:String(row.day),sequence:Number(row.queue_sequence),people:[]};list.push(group);}group.people.push(String(row.person_id));}
  const state:PreviewRegistrationState={revision:Number(meta.revision),sequence:Number(meta.sequence),open:meta.registration_status==='open',ended:Number(meta.ends_at)<=Number(meta.now),cancelled:meta.publication_status==='cancelled',capacity:Number(meta.registrationCapacity),days:result[3].results.map(r=>String(r.day)),maxGuests:Number(meta.max_guests),parties,confirmed,waiting,notices:[]};
@@ -48,10 +54,11 @@ function draftInput(raw:unknown):RegistrationDraft{
  const value=raw as Record<string,unknown>;
  const {days,guests:guestInputs}=value;
  if(Object.keys(value).some(k=>!['days','guests'].includes(k))||!Array.isArray(days)||!Array.isArray(guestInputs)||guestInputs.length>20||days.length>31||!days.every((day):day is string=>typeof day==='string')){throw new EventError(400,'Check registration fields');}
- const guests=guestInputs.map((input:unknown)=>{
+ const inputs:Array<unknown>=guestInputs;
+ const guests=inputs.map(input=>{
   if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['id','name','email','days'].includes(k))){throw new EventError(400,'Check guest details');}
   const {id,name,email,days}=input as Record<string,unknown>;
-  if(typeof id!=='string'||!UUID.test(id)||typeof name!=='string'||typeof email!=='string'||/[\u0000-\u001f\u007f]/.test(name+email)||!Array.isArray(days)||days.length>31||!days.every((day):day is string=>typeof day==='string')){throw new EventError(400,'Check guest details');}
+  if(typeof id!=='string'||!UUID.test(id)||typeof name!=='string'||typeof email!=='string'||hasAsciiControl(name+email)||!Array.isArray(days)||days.length>31||!days.every((day):day is string=>typeof day==='string')){throw new EventError(400,'Check guest details');}
   return {id,name,email,days};
  });
  try{for(const guest of guests){emailAddress(guest.email.trim());}}catch{throw new EventError(400,'Check guest email');}

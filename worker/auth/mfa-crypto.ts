@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../../src/lib/ascii-control';
 import { verify } from '@otplib/totp';
 import { crypto as otpCrypto } from '@otplib/plugin-crypto-web';
 import { base32 } from '@otplib/plugin-base32-scure';
@@ -21,11 +22,11 @@ function keys(config:MfaKeys){
   try{
     const ring:unknown=JSON.parse(config.MFA_ENCRYPTION_KEYS??'');
     if(!ring||typeof ring!=='object'||Array.isArray(ring)){throw Error();}
-    const entries=Object.entries(ring);
-    if(entries.length<1||entries.length>4||entries.some(([id,key])=>!/^[-\w]{1,32}$/.test(id)||typeof key!=='string'||!fromHex(key,32))){throw Error();}
+    const entries:Array<[string,unknown]>=Object.entries(ring);
+    if(entries.length<1||entries.length>4||!entries.every((entry):entry is [string,string]=>/^[-\w]{1,32}$/.test(entry[0])&&typeof entry[1]==='string'&&!!fromHex(entry[1],32))){throw Error();}
     if(new Set(entries.map(([,key])=>key)).size!==entries.length){throw Error();}
     if(!config.MFA_ACTIVE_KEY_ID||!entries.some(([id])=>id===config.MFA_ACTIVE_KEY_ID)){throw Error();}
-    return ring as Record<string,string>;
+    return Object.fromEntries(entries);
   }catch{throw Error('MFA key configuration unavailable');}
 }
 export function mfaKeysReady(config:MfaKeys){try{keys(config);return true;}catch{return false;}}
@@ -58,7 +59,7 @@ export async function verifyTotp(secret:string,token:string,now:number,afterStep
 }
 export function provisioningUri(secret:string,label:string){
   secretBytes(secret);
-  if(!label||label.length>80||/[\u0000-\u001f\u007f]/.test(label)){throw Error('MFA label unavailable');}
+  if(!label||label.length>80||hasAsciiControl(label)){throw Error('MFA label unavailable');}
   return `otpauth://totp/${encodeURIComponent('LAN Party:'+label)}?`+new URLSearchParams({secret,issuer:'LAN Party',algorithm:'SHA1',digits:'6',period:'30'});
 }
 export async function recoveryVerifier(userId:string,setId:string,code:string){
@@ -89,6 +90,6 @@ export async function openRecoveryDisplay(sealed:EncryptedMfaSecret,config:MfaKe
   const key=await crypto.subtle.importKey('raw',fromHex(raw,32)!,{name:'AES-GCM'},false,['decrypt']);
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:nonce,additionalData:encoder.encode('lan-party:recovery-display:v1:'+binding)},key,bytes);
   const codes:unknown=JSON.parse(new TextDecoder().decode(plain));
-  if(!Array.isArray(codes)||codes.length!==10||new Set(codes).size!==10||codes.some(c=>typeof c!=='string'||!/^([A-Z2-7]{4}-){6}[A-Z2-7]{2}$/.test(c))){throw Error('Recovery display unavailable');}
+  if(!Array.isArray(codes)||codes.length!==10||new Set(codes).size!==10||!codes.every((code:unknown):code is string=>typeof code==='string'&&/^([A-Z2-7]{4}-){6}[A-Z2-7]{2}$/.test(code))){throw Error('Recovery display unavailable');}
   return codes;
 }

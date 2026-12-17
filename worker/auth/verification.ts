@@ -85,7 +85,7 @@ export async function verification(request: Request, env: AuthenticationEnvironm
     try {
       const value = await readInput(request);
       if (!value || typeof value !== 'object' || Array.isArray(value)) {throw new Error('Invalid fields');}
-      input = value as Record<string, unknown>;
+      input = value;
     } catch { return reply(400, { error: 'Invalid request.' }); }
     if (action === 'verify-email') {
       try {

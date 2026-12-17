@@ -7,7 +7,7 @@ import LoginChallenge from './LoginChallenge';
 import {securityRequest} from '../lib/account-security';
 import '../CSS/MfaRegeneration_style.css';
 
-type Props={csrf:string;open:boolean;disabled:boolean;methods:{password:boolean};onOpen:()=>void;onBusy:(busy:boolean)=>void;onActivated:()=>Promise<unknown>;onActive?:(active:boolean)=>void};
+type Props={csrf:string;open:boolean;disabled:boolean;methods:{password:boolean};onOpen:()=>void;onBusy:(busy:boolean)=>void;onActivated:()=>Promise<boolean|void>;onActive?:(active:boolean)=>void};
 type Operation={token:string;acknowledgment?:string};
 export default function MfaRegeneration(props:Props){
  const [engaged,setEngaged]=useState(false);
@@ -58,8 +58,9 @@ export default function MfaRegeneration(props:Props){
     receipt.current={token:body.token};setOperation(receipt.current);setMfaRequired(true);setPrimaryRequired(false);setVerified(false);callbacks.current.onActive?.(true);
    }else if(action==='verify'){setVerified(true);setMfaRequired(false);setPrimaryRequired(false);setFeedback('Identity confirmed. Choose Reveal or Activate when ready.');}
    else if(action==='reveal'){
-    if(!old||!Array.isArray(body.codes)||body.codes.length!==10||new Set(body.codes).size!==10||body.codes.some((v:unknown)=>typeof v!=='string'||!/^([A-Z2-7]{4}-){6}[A-Z2-7]{2}$/.test(v))||typeof body.acknowledgment!=='string'||!/^[a-f0-9]{64}$/.test(body.acknowledgment)){throw Error();}
-    receipt.current={...old,acknowledgment:body.acknowledgment};setOperation(receipt.current);setCodes(body.codes);setSaved(false);
+    const revealed:unknown=body.codes;
+    if(!old||!Array.isArray(revealed)||revealed.length!==10||new Set(revealed).size!==10||!revealed.every((v:unknown):v is string=>typeof v==='string'&&/^([A-Z2-7]{4}-){6}[A-Z2-7]{2}$/.test(v))||typeof body.acknowledgment!=='string'||!/^[a-f0-9]{64}$/.test(body.acknowledgment)){throw Error();}
+    receipt.current={...old,acknowledgment:body.acknowledgment};setOperation(receipt.current);setCodes(revealed);setSaved(false);
    }else if(action==='check'){
     if(body.phase==='activated'){clear();await callbacks.current.onActivated();setFeedback('Activation confirmed. New recovery codes are active.');return;}
     if(typeof body.primaryRequired!=='boolean'||typeof body.mfaRequired!=='boolean'){throw Error();}

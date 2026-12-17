@@ -9,7 +9,7 @@ export async function loadEventRead(href:string,proof:string,signal:AbortSignal)
  try{
   const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
   if(!response.ok){return {data:null,message:response.status===503?'Events is unavailable. Its database migration may still be awaiting activation.':response.status===403||response.status===401?'Event access is restricted.':'Events could not be loaded. Reload to check again.'};}
-  const data=await response.json();
+  const data:Partial<EventCatalogue>&{entries?:Array<EventLog>;nextBefore?:string|null}=await response.json();
   if(href.startsWith('/api/manage/event-activity')){
    if(!Array.isArray(data.entries)||data.entries.length>20||!data.entries.every((e:EventLog)=>e&&/^\d+$/.test(e.sequence)&&Number.isSafeInteger(e.occurredAt)&&typeof e.title==='string'&&['event.create','event.update','event.duplicate','event.delete','event.publish','event.unpublish','event.cancel'].includes(e.operation)&&(e.actorName===null||typeof e.actorName==='string')&&Array.isArray(JSON.parse(e.fields)))||!(data.nextBefore===null||typeof data.nextBefore==='string')){throw Error('Invalid log');}
   }else if(!Array.isArray(data.events)||data.events.length>200||!Array.isArray(data.templates)||typeof data.canCreate!=='boolean'||typeof data.canUpdate!=='boolean'||!data.events.every((e:ManagedEvent)=>e&&typeof e.id==='string'&&typeof e.title==='string'&&typeof e.description==='string'&&Array.isArray(e.days)&&e.days.every(d=>typeof d.date==='string')&&(e.revision===null||Number.isInteger(e.revision)))){throw Error('Invalid events');}

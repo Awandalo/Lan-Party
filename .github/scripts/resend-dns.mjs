@@ -111,7 +111,7 @@ export async function publishResendDNS({ token, fetcher = fetch, report = () => 
 }
 
 const report = line => {
-  console.log(line);
+  process.stdout.write(line + '\n');
   if (process.env.GITHUB_STEP_SUMMARY) {appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`);}
 };
 
@@ -121,7 +121,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     assertTrustedRun(process.env);
     await publishResendDNS({ token: process.env.CLOUDFLARE_DNS_API_TOKEN, report });
   } catch (error) {
-    console.error(error instanceof Error ? error.message : 'DNS operation failed; inspect the run.');
+    const message = error instanceof Error ? error.message : 'DNS operation failed; inspect the run.';
+    process.stderr.write(message + '\n');
     process.exitCode = 1;
   }
 }
