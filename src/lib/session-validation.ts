@@ -68,7 +68,7 @@ export class SessionValidation {
           this.set({session, status: 'ready', access: {sections: [], status: 'ready'}}); return true;
         }
         if (!capabilities.ok) {throw Error('Capabilities unavailable');}
-        const body = await capabilities.json();
+        const body: {sections?: Array<Section>; authorization?: string} = await capabilities.json();
         if (!current()) {return false;}
         if (!Array.isArray(body.sections) || !body.sections.every((s: unknown) => typeof s === 'string' && ['users','roles','events','activity','userActivity','feedback','locations','news'].includes(s))) {throw Error('Invalid capabilities');}
         if(body.authorization!==undefined&&(typeof body.authorization!=='string'||!/^[0-9a-f]{64}$/.test(body.authorization))){throw Error('Invalid authorization hint');}

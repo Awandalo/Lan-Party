@@ -12,7 +12,7 @@ import '../CSS/MfaEnrollment_style.css';
 
 type Purpose='disable'|'regenerate';
 type Pending={token:string;expiresAt:number;acknowledgment?:string;codes?:Array<string>};
-export default function MfaManagement({csrf,open,disabled,onOpen,onBusy,onActivated,methods,onToggle}:{csrf:string;open:boolean;disabled:boolean;onOpen:()=>void;onToggle?:()=>void;onBusy:(busy:boolean)=>void;onActivated:()=>Promise<unknown>;methods:{password:boolean}}){
+export default function MfaManagement({csrf,open,disabled,onOpen,onBusy,onActivated,methods,onToggle}:{csrf:string;open:boolean;disabled:boolean;onOpen:()=>void;onToggle?:()=>void;onBusy:(busy:boolean)=>void;onActivated:()=>Promise<boolean|void>;methods:{password:boolean}}){
  const [expanded,setExpanded]=useState(open);
  const [regenerationActive,setRegenerationActive]=useState(false),[replacementActive,setReplacementActive]=useState(false);
  const [purpose,setPurpose]=useState<Purpose|null>(null),[transaction,setTransaction]=useState<Pending|null>(null);
@@ -49,7 +49,8 @@ export default function MfaManagement({csrf,open,disabled,onOpen,onBusy,onActiva
     setTransaction(body);setReauth(false);requestAnimationFrame(()=>field.current?.focus());
    }else if(action==='verify'){
     if(!/^[a-f0-9]{64}$/.test(body.acknowledgment)){throw Error();}
-    if(selected==='regenerate'&&(!Array.isArray(body.codes)||body.codes.length!==10||new Set(body.codes).size!==10||body.codes.some((v:unknown)=>typeof v!=='string'||!/^[A-Z2-7]{26}$/.test(v.replaceAll('-',''))))){throw Error();}
+    const codes:unknown=body.codes;
+    if(selected==='regenerate'&&(!Array.isArray(codes)||codes.length!==10||new Set(codes).size!==10||codes.some((v:unknown)=>typeof v!=='string'||!/^[A-Z2-7]{26}$/.test(v.replaceAll('-',''))))){throw Error();}
     setTransaction(current?{...current,...body}:null);setSaved(false);requestAnimationFrame(()=>panel.current?.focus());
    }else if(action==='finish'){
     clear();await onActivated();if(mounted.current){setFeedback('Security settings updated.'+(body.notification==='unconfirmed'?' Notification delivery could not be confirmed.':''));}

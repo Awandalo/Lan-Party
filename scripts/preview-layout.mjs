@@ -23,5 +23,7 @@ if(!process.argv.includes('--build-only')){
  const server=createServer((request,response)=>{
   void servePreview(request,response).catch(()=>response.destroy());
  });
- server.listen(5189,'127.0.0.1',()=>console.log('Local fictional layout review:\nPublic: http://127.0.0.1:5189/after.html?mode=guest&route=/\nMember: http://127.0.0.1:5189/after.html?mode=member&route=/account\nAdministrator: http://127.0.0.1:5189/after.html?mode=admin&route=/manage/roles'));
+ server.listen(5189,'127.0.0.1',()=>{
+  process.stdout.write('Local fictional layout review:\nPublic: http://127.0.0.1:5189/after.html?mode=guest&route=/\nMember: http://127.0.0.1:5189/after.html?mode=member&route=/account\nAdministrator: http://127.0.0.1:5189/after.html?mode=admin&route=/manage/roles\n');
+ });
 }

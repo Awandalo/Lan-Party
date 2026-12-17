@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
 import {administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
 import {UUID} from './role-administration';
@@ -12,7 +13,7 @@ export async function locationsReady(db:D1Database){
 }
 function text(value:unknown,max:number,required=false,multiline=false){
  if(typeof value!=='string'){throw new LocationError(400,'Invalid location fields');}
- const v=value.trim();if(v.length>max||required&&!v|| (multiline?/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/:/[\u0000-\u001f\u007f]/).test(v)){throw new LocationError(400,'Invalid location fields');}return v||null;
+ const v=value.trim();if(v.length>max||required&&!v|| hasAsciiControl(v,multiline)){throw new LocationError(400,'Invalid location fields');}return v||null;
 }
 export function locationDraft(raw:Record<string,unknown>){
  const name=text(raw.name,120,true),address=text(raw.addressLine,200),postal=text(raw.postalCode,30),city=text(raw.city,100),country=text(raw.countryCode,2),instructions=text(raw.instructions,8000,false,true),directions=text(raw.directionsUrl,2048);
@@ -62,7 +63,7 @@ export async function readLocations(db:D1Database,url:URL,activity=false){
  const keys=activity?['before','operation','search']:['status','search'];
  if([...url.searchParams.keys()].some(k=>!keys.includes(k)||url.searchParams.getAll(k).length!==1)){throw new LocationError(400,'Invalid query');}
  const search=url.searchParams.get('search')??'';
- if(search.length>80||/[\u0000-\u001f\u007f]/.test(search)){throw new LocationError(400,'Invalid search');}
+ if(search.length>80||hasAsciiControl(search)){throw new LocationError(400,'Invalid search');}
  if(activity){
   const before=url.searchParams.get('before')??'9223372036854775807',operation=url.searchParams.get('operation')??'';
   if(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n||operation&&!['location.create','location.update','location.archive','location.restore'].includes(operation)){throw new LocationError(400,'Invalid log query');}

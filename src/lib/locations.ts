@@ -13,12 +13,17 @@ export function locationDirections(row:Pick<LocationRow,'addressLine'|'postalCod
  return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent([row.addressLine,row.postalCode,row.city,row.countryCode].join(', '));
 }
 export const locationComplete=(row:LocationRow)=>!!(row.addressLine&&row.postalCode&&row.city&&row.countryCode&&row.capacity);
+function validLogFields(value:unknown){
+ if(typeof value!=='string'){return false;}
+ const fields:unknown=JSON.parse(value);
+ return Array.isArray(fields)&&fields.every((field:unknown)=>typeof field==='string');
+}
 export async function loadLocations(href:string,proof:string,signal:AbortSignal){
  try{
   const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
   if(!response.ok){return {data:null,message:[401,403].includes(response.status)?'Location access is restricted.':'Locations is unavailable. Reload to check the current state.'};}
-  const data=await response.json(),logs=href.startsWith('/api/manage/location-activity');
-  if(logs?!Array.isArray(data.entries)||data.entries.length>20||!data.entries.every((e:LocationLog)=>e&&/^\d+$/.test(e.sequence)&&Number.isSafeInteger(e.occurredAt)&&typeof e.locationName==='string'&&(e.actorName===null||typeof e.actorName==='string')&&typeof e.fields==='string'&&Array.isArray(JSON.parse(e.fields))&&JSON.parse(e.fields).every((f:unknown)=>typeof f==='string')&&['location.create','location.update','location.archive','location.restore'].includes(e.operation))||!(data.nextBefore===null||typeof data.nextBefore==='string')
+  const data:{entries?:Array<LocationLog>;locations?:Array<LocationRow>;nextBefore?:string|null}=await response.json(),logs=href.startsWith('/api/manage/location-activity');
+  if(logs?!Array.isArray(data.entries)||data.entries.length>20||!data.entries.every(e=>e&&/^\d+$/.test(e.sequence)&&Number.isSafeInteger(e.occurredAt)&&typeof e.locationName==='string'&&(e.actorName===null||typeof e.actorName==='string')&&validLogFields(e.fields)&&['location.create','location.update','location.archive','location.restore'].includes(e.operation))||!(data.nextBefore===null||typeof data.nextBefore==='string')
    :!Array.isArray(data.locations)||data.locations.length>200||!data.locations.every((r:LocationRow)=>r&&typeof r.id==='string'&&typeof r.name==='string'&&Number.isSafeInteger(r.revision)&&[0,1].includes(r.active)&&Number.isSafeInteger(r.rentalCents)&&[r.addressLine,r.postalCode,r.city,r.countryCode,r.instructions,r.directionsUrl].every(v=>v===null||typeof v==='string')&&(r.capacity===null||Number.isSafeInteger(r.capacity)))){throw Error('Invalid locations response');}
   return {data,message:''};
  }catch{return {data:null,message:'Locations is unavailable. Reload to check the current state.'};}

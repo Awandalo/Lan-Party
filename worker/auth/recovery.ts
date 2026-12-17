@@ -45,7 +45,7 @@ export async function passwordRecovery(request: Request, env: AuthenticationEnvi
     try {
       const value = await readInput(request);
       if (!value || typeof value !== 'object' || Array.isArray(value)) {throw new Error('Invalid body');}
-      input = value as Record<string, unknown>;
+      input = value;
     } catch { return reply(400, { error: 'Invalid request.' }); }
     if (!reset) {
       let email: string;

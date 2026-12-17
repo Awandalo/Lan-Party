@@ -118,5 +118,9 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 - `react/error-boundaries` keeps feedback change parsing and formatting in the error handler and renders JSX outside it.
 - `react/preserve-manual-memoization` gives the navigation and feedback callbacks explicit dependencies.
 - `typescript/no-misused-promises` uses void event callbacks and handles rejected requests in local fixture servers.
+- `no-control-regex` uses explicit ASCII control-code checks and preserves the existing tab and newline allowances.
+- `no-console` uses stdout and stderr for Node tooling. Two Worker authentication files allow only the existing sanitized delivery warnings.
+- `quality/no-unknown-returns` uses JSON value types at parsing boundaries, a generic feedback cache loader, and typed MFA callbacks and test helpers. Existing input validation still runs after parsing.
+- `typescript/no-unsafe-call` and `typescript/no-unsafe-return` use typed endpoint responses, check parsed arrays before using their elements, and give browser fixtures explicit callback and state types.
 
 Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.

@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
 import {validPaymentRequestUrl,paymentRequestProviders} from '../src/lib/payment-request';
 import {finalizedEvent} from './event-finalization-data';
 import {EventError,eventActor} from './event-data';
@@ -29,7 +30,7 @@ export async function reviewSnapshot(db:D1Database,id:string,userId:string){
   anonymousPeople:Math.max(0,Number(snapshot.meta.anonymousTotal??0)-Number(rows[3].results[0]?.excluded_people??0)+Number(rows[3].results[0]?.added_people??0)),
   settings:rows[2].results[0]??{payment_url:'',instructions:''},activity:rows[5].results};
 }
-function boundedText(value:unknown,max:number){if(typeof value!=='string'||value.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)){throw new EventError(400,'Check the review fields');}return value.trim();}
+function boundedText(value:unknown,max:number){if(typeof value!=='string'||value.length>max||hasAsciiControl(value, true)){throw new EventError(400,'Check the review fields');}return value.trim();}
 export async function writeReview(db:D1Database,id:string,userId:string,digest:string,raw:Record<string,unknown>){
  const action=String(raw.action),finance=['complimentary','instructions'].includes(action);
  const allowed=new Set(['action','revision','operationId','reason',...(action==='attendance'?['registrationId','personId','days']:action==='complimentary'?['registrationId','personId','complimentary']:action==='instructions'?['paymentUrl','instructions']:[])]);

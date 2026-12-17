@@ -7,6 +7,7 @@ import {EmailDeliveryError} from './auth/email';
 import {assertDevEmailRecipient,DevEmailPolicyError,DevEmailBudgetExceeded} from './auth/dev-email';
 import {emailAddress} from './auth/accounts';
 import {EventError,eventActor} from './event-data';
+import {storedRegistrationDraft} from './event-registration-data';
 import {finalizedEvent} from './event-finalization-data';
 import {reviewSnapshot} from './event-review-data';
 import {UUID} from './role-administration';
@@ -29,12 +30,12 @@ async function plan(db:D1Database,id:string,userId:string){
   const info:PaymentInfo={name,event:String(review.snapshot.meta.title),dailyRateCents:Number(final.daily_rate_cents),lines,totalCents:Number(bill.total_cents),paymentUrl:String(final.payment_url),instructions:String(final.instructions)};
   const add=(recipientKey:string,email:string,name:string,kind:Recipient['kind'],info:PaymentInfo)=>{recipients.push({key:billId+':'+recipientKey,billId,recipientKey,owner,email:emailAddress(email).toLowerCase(),name,kind,info,state:records.find(r=>r.bill_id===billId&&r.recipient_key===recipientKey)?.state??'ready'});};
   add('member',String(bill.email),name,'Member',info);
-  const people=review.people.filter(p=>p.owner===owner&&p.days.length),draft=JSON.parse(String(bill.draft));
+  const people=review.people.filter(p=>p.owner===owner&&p.days.length),draft=storedRegistrationDraft(bill.draft);
   for(let index=0;index<lines.length;index++){
    const line=lines[index],person=people[index];
    if(!person||person.kind!==line.kind||JSON.stringify(person.days)!==JSON.stringify(line.days)){throw new EventError(409,'Bill details changed. Check the event before sending');}
    if(line.kind!=='Invited guest'){continue;}
-   const guest=draft.guests.find((g:{id:string})=>g.id===person.id);if(!guest?.email){continue;}
+   const guest=draft.guests.find(g=>g.id===person.id);if(!guest?.email){continue;}
    add('guest:'+index,guest.email,line.name,'Invited guest',{name:line.name,event:info.event,dailyRateCents:info.dailyRateCents,lines:[line],totalCents:line.totalCents,paymentUrl:'',instructions:'',responsibleMember:name});
   }
  }

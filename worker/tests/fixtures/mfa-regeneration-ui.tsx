@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // Fictional browser-only transport. Never connects to an authentication provider or sends mail.
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -20,7 +21,8 @@ Date.now=()=>originalNow()+offset;
 const timers=new Map<number,{at:number;run:()=>void}>();
 window.setTimeout=((handler:TimerHandler,delay=0,...args:Array<unknown>)=>{
  if(typeof handler!=='function'){throw Error('String timer forbidden in fixture');}
- const run=()=>handler(...args),id=nativeSetTimeout(()=>{timers.delete(id);run();},delay);
+ const callback:(...parameters:Array<unknown>)=>void=handler;
+ const run=()=>{callback(...args);},id=nativeSetTimeout(()=>{timers.delete(id);run();},delay);
  timers.set(id,{at:Date.now()+delay,run});return id;
 }) as typeof window.setTimeout;
 window.clearTimeout=(id?:number)=>{if(id!==undefined){timers.delete(id);}nativeClearTimeout(id);};

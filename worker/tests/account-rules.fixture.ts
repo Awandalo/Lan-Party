@@ -4,7 +4,7 @@ import { newAccountId, publicAccount, validateRegistration } from '../auth/accou
 function check(condition: boolean): asserts condition {
   if (!condition) {throw new Error('Account rule assertion failed');}
 }
-function rejects(action: () => unknown) {
+function rejects(action: () => void) {
   let rejected = false;
   try { action(); } catch { rejected = true; }
   check(rejected);

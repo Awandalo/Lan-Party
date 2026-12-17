@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
 import {pollsReady,pollDraft,pollSummaries} from './poll-data';
 import {validateEventDocument} from '../src/lib/event-document';
 import type {EventNode} from '../src/lib/event-document';
@@ -67,7 +68,7 @@ export async function writeNews(db:D1Database,userId:string,digest:string,raw:Re
  const language=newsLanguage(raw.language??old?.language);
  const storesLanguage=(action==='create'||action==='update')&&await languageReady(db);
  if(action==='create'||action==='update'){
-  if(typeof raw.title!=='string'||!raw.title.trim()||raw.title.length>160||/[\u0000-\u001f\u007f]/.test(raw.title)){throw new NewsError(400,'Enter a title up to 160 characters');}title=raw.title.trim();
+  if(typeof raw.title!=='string'||!raw.title.trim()||raw.title.length>160||hasAsciiControl(raw.title)){throw new NewsError(400,'Enter a title up to 160 characters');}title=raw.title.trim();
   if(raw.language!==undefined&&!isNewsLanguage(raw.language)){throw new NewsError(400,'Choose Dutch or English');}
   if(!storesLanguage&&language==='en'){throw new NewsError(503,'English content selection is awaiting a database update');}
   let doc:EventNode;try{doc=validateEventDocument(raw.content);}catch(error){throw new NewsError(400,(error as Error).message);}

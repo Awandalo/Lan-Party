@@ -9,6 +9,7 @@ import {isAdministrator} from './role-administration';
 import {FeedbackError,feedbackReady,purgeFeedback,feedbackUUID} from './feedback-data';
 import {feedbackRead,feedbackUnread} from './feedback-read';
 import {feedbackWrite} from './feedback-write';
+import type { JsonValue } from '../src/lib/json-value';
 const reply=(status:number,data:object)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
 
 export async function feedback(request:Request,env:AuthenticationEnvironment,ctx:ExecutionContext){
@@ -38,9 +39,9 @@ export async function feedback(request:Request,env:AuthenticationEnvironment,ctx
   if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
   const reader=request.body?.getReader();if(!reader){throw new FeedbackError(400,'Invalid request');}let size=0,text='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
   for(;;){const {value,done}=await reader.read();if(done){break;}size+=value.length;if(size>32_768){await reader.cancel();throw new FeedbackError(413,'Request too large');}text+=decoder.decode(value,{stream:true});}
-  let raw:unknown;try{raw=JSON.parse(text+decoder.decode());}catch{throw new FeedbackError(400,'Invalid request');}
+  let raw:JsonValue;try{raw=JSON.parse(text+decoder.decode());}catch{throw new FeedbackError(400,'Invalid request');}
   if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new FeedbackError(400,'Invalid request');}
-  return reply(200,await feedbackWrite(env.DB,c,admin,parts[0]??null,parts[1]??'create',raw as Record<string,unknown>));
+  return reply(200,await feedbackWrite(env.DB,c,admin,parts[0]??null,parts[1]??'create',raw));
  }catch(error){return error instanceof FeedbackError?reply(error.status,{error:error.message}):reply(503,{error:'Feedback is unavailable. Reload to check the current state.'});}
  finally{
   // Start maintenance after foreground queries, without awaiting physical purge.

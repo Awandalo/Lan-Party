@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
 import {achievementsReady} from './achievement-data';
 import {finalizedEvent,finalizationReady} from './event-finalization-data';
 import {administratorPredicate} from './rbac-authority';
@@ -16,7 +17,7 @@ export async function eventsReady(db:D1Database){
 const permission=(code:string)=>`EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id JOIN role_permissions rp ON rp.role_id=r.id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=u.id AND r.is_active=1 AND ur.assigned_at<=unixepoch() AND rp.granted_at<=unixepoch() AND p.code='${code}')`;
 export function eventActor(code:string|null){return `EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id WHERE u.id=? AND s.token_digest=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND u.updated_at<=unixepoch() AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.created_at<=unixepoch() AND s.expires_at>unixepoch() AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) AND ${mfaSessionCondition} AND (${code?administratorPredicate()+' OR '+permission(code):administratorPredicate()}))`;}
 const actor=eventActor;
-function text(value:unknown,max:number,required=false){if(typeof value!=='string'||value.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)||required&&!value.trim()){throw new EventError(400,'Check the event fields');}return value.trim();}
+function text(value:unknown,max:number,required=false){if(typeof value!=='string'||value.length>max||hasAsciiControl(value, true)||required&&!value.trim()){throw new EventError(400,'Check the event fields');}return value.trim();}
 function integer(value:unknown,min:number,max:number){if(!Number.isSafeInteger(value)||Number(value)<min||Number(value)>max){throw new EventError(400,'Invalid event number');}return Number(value);}
 function venue(raw:unknown){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Complete the venue address');}
@@ -34,7 +35,7 @@ const columns=`e.id,e.title,e.description,e.location_id AS locationId,e.publicat
 export async function readEvents(db:D1Database,url:URL,logs=false,includeNames=false){
  const allowed=logs?['search','before']:['search','status'];
  if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1)){throw new EventError(400,'Invalid query');}
- const search=url.searchParams.get('search')??'';if(search.length>80||/[\u0000-\u001f\u007f]/.test(search)){throw new EventError(400,'Invalid search');}
+ const search=url.searchParams.get('search')??'';if(search.length>80||hasAsciiControl(search)){throw new EventError(400,'Invalid search');}
  if(logs){
   const before=url.searchParams.get('before')??'9223372036854775807';if(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n){throw new EventError(400,'Invalid cursor');}
   const rows=(await db.prepare(`SELECT CAST(a.sequence AS TEXT) AS sequence,a.occurred_at AS occurredAt,a.operation,a.fields,coalesce(e.title,a.event_title) AS title,${includeNames?'n.nickname':'NULL'} AS actorName FROM event_activity a LEFT JOIN events e ON e.id=a.event_id LEFT JOIN user_nicknames n ON n.user_id=a.actor_id WHERE a.sequence<CAST(? AS INTEGER) AND instr(lower(coalesce(e.title,a.event_title)),lower(?))>0 ORDER BY a.sequence DESC LIMIT 21`).bind(before,search).all()).results;

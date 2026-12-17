@@ -1,3 +1,5 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
+import type { JsonValue } from '../src/lib/json-value';
 import {administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
 export const feedbackDecisions=['pending','yes','no','maybe'] as const;
@@ -26,11 +28,11 @@ export function feedbackGuard(db:D1Database,c:FeedbackContext,admin:boolean){
  ${admin?'AND '+administratorPredicate():''}) THEN 1 ELSE json('feedback authorization changed') END`).bind(c.userId,c.digest);
 }
 export const feedbackChanged=(db:D1Database)=>db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('feedback state changed') END");
-function canonical(value:unknown,depth=0):unknown {if(depth>8){throw new FeedbackError(400,'Invalid input nesting');}return Array.isArray(value)?value.map(v=>canonical(v,depth+1)):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,canonical(v,depth+1)])):value;}
-export async function feedbackHash(value:unknown){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(canonical(value))));return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');}
+function canonical(value:JsonValue,depth=0):JsonValue {if(depth>8){throw new FeedbackError(400,'Invalid input nesting');}return Array.isArray(value)?value.map(v=>canonical(v,depth+1)):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,canonical(v,depth+1)])):value;}
+export async function feedbackHash(value:JsonValue){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(canonical(value))));return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');}
 export function feedbackText(value:unknown,max:number,multiline=false){
  if(typeof value!=='string'){throw new FeedbackError(400,'Invalid text');}const text=value.trim();
- if(!text||Array.from(text).length>max||new TextEncoder().encode(text).length>max*4|| (multiline?/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/:/[\u0000-\u001f\u007f]/).test(text)){throw new FeedbackError(400,'Invalid text');}return text;
+ if(!text||Array.from(text).length>max||new TextEncoder().encode(text).length>max*4|| hasAsciiControl(text,multiline)){throw new FeedbackError(400,'Invalid text');}return text;
 }
 export function githubIssueNumber(value:unknown){
  if(value===null||value===''){return null;}

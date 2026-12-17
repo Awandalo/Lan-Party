@@ -4,7 +4,7 @@ export interface MemberBillData {finalized:boolean;closedAt?:number;dailyRateCen
 export class FinanceRequestError extends Error {constructor(public status:number,message:string){super(message);}}
 export async function financeRequest<T>(id:string,proof:string,manager:boolean,body?:object,signal?:AbortSignal):Promise<T>{
  const response=await fetch('/api/event-finance/'+encodeURIComponent(id)+(manager?'/manage':''),{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof,...(body && {'Content-Type':'application/json','X-CSRF-Token':proof})},...(body && {body:JSON.stringify({...body,operationId:crypto.randomUUID()})}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15_000)]):AbortSignal.timeout(15_000)});
- const value=await response.json();if(!response.ok){throw new FinanceRequestError(response.status,value.error??'Finance could not be loaded');}return value;
+ const value:T&{error?:string}=await response.json();if(!response.ok){throw new FinanceRequestError(response.status,value.error??'Finance could not be loaded');}return value;
 }
 export {euro} from './currency';
 

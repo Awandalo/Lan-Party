@@ -12,7 +12,10 @@ const publicUI = new Set([
 const asset = (path) => /^public\/[a-zA-Z0-9/_-]+\.(png|jpg|jpeg|webp|avif|ico|woff2?)$/.test(path);
 const validPath = (path) => typeof path === 'string' && path.length > 0 &&
   !path.startsWith('/') && !path.includes('\\') && !path.split('/').some(part => part === '..' || part === '.' || !part) &&
-  !/[\u0000-\u001f\u007f]/.test(path);
+  !Array.from(path).some(character => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
 
 export function classify(paths, { event, baseBranch, ref, diffAvailable = true } = {}) {
   if (!Array.isArray(paths) || paths.some(path => !validPath(path))) {throw new Error('Invalid changed-path inventory');}
@@ -113,14 +116,14 @@ function cli(command, planPath) {
       '### CI coverage plan\n\n- Mode: **' + plan.mode + '**\n- Reason: ' + plan.reason +
       '\n- Changed paths: ' + plan.paths.length +
       '\n- Full regression: ' + (plan.mode === 'full' ? 'required' : 'not selected; not executed') + '\n');
-    console.log('Selected CI coverage: ' + plan.mode + ' (' + plan.reason + ')');
+    process.stdout.write('Selected CI coverage: ' + plan.mode + ' (' + plan.reason + ')\n');
     return;
   }
   const plan = JSON.parse(readFileSync(planPath, 'utf8'));
   if (command === 'docs') {
     if (plan.mode !== 'docs' || !plan.paths.length) {throw new Error('Invalid documentation plan');}
     checkDocuments(plan.paths);
-    console.log('Changed documentation encoding and explicit local link targets validated.');
+    process.stdout.write('Changed documentation encoding and explicit local link targets validated.\n');
   } else if (command === 'regression') {
     if (plan.mode !== 'full') {throw new Error('Full regression not selected');}
     const tests = readdirSync('worker/tests').filter(name => name.endsWith('.test.mjs')).sort().map(name => 'worker/tests/' + name);
@@ -130,7 +133,7 @@ function cli(command, planPath) {
     const outcomes = Object.fromEntries(['policy', 'docs', 'install', 'lint', 'ui', 'regression', 'types', 'build'].map(name => [name, process.env['RESULT_' + name.toUpperCase()]]));
     const message = verifyCompletion(plan, outcomes);
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n### Completion\n\n' + message + '\n');
-    console.log(message);
+    process.stdout.write(message + '\n');
   } else {throw new Error('Unknown CI command');}
 }
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {cli(process.argv[2], process.argv[3]);}

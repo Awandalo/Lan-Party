@@ -55,7 +55,7 @@ test('100 distinct users plus ten password mistakes share one IP; challenges nev
   if(responses[i].status===403){assert.equal(responses[i].body.code,'challenge_required');challenges++;assert.equal((await login({email:i?`player${i}@example.test`:email,...proof()})).status,200);}
   else {assert.equal(responses[i].status,200);}
  }
- console.info(`Shared-IP result: 100/100 signed in, 10 incorrect attempts, ${challenges} server-validated fixture challenges.`);
+ process.stdout.write(`Shared-IP result: 100/100 signed in, 10 incorrect attempts, ${challenges} server-validated fixture challenges.\n`);
  assert.equal(challenges>0,true);assert.equal(calls(),challenges);
  assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_sessions').first('n'),100);
 }));

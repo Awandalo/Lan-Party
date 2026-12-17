@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../src/lib/ascii-control';
 import {ADMIN_ROLE_ID,USER_ROLE_ID,PROTECTED_PERMISSIONS,administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
 
@@ -79,7 +80,7 @@ export async function roleActivity(db:D1Database,before:string|null,filters:{dat
  if(before!==null && (!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n)){throw new RoleInvalid();}
  const date=filters.date??'',operation=filters.operation??'',search=filters.search??'';
  if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)){throw new RoleInvalid();}
- if(operation&&!['role.create','role.update','role.delete','membership.add','membership.remove'].includes(operation)||search.length>80||/[\u0000-\u001f\u007f]/.test(search)){throw new RoleInvalid();}
+ if(operation&&!['role.create','role.update','role.delete','membership.add','membership.remove'].includes(operation)||search.length>80||hasAsciiControl(search)){throw new RoleInvalid();}
  const start=date?Math.floor(Date.parse(date+'T00:00:00Z')/1000):0;
  const names=filters.includeNames===true;
  const rows=(await db.prepare(`SELECT CAST(a.sequence AS TEXT) AS sequence,a.operation_id AS operationId,a.occurred_at AS occurredAt,
@@ -102,7 +103,7 @@ function input(value:unknown):Record<string,unknown> {
  return value as Record<string,unknown>;
 }
 function text(value:unknown,max:number,empty=false) {
- if(typeof value!=='string' || value!==value.trim() || (!empty&&!value) || value.length>max || /[\u0000-\u001f\u007f]/.test(value)){throw new RoleInvalid();}
+ if(typeof value!=='string' || value!==value.trim() || (!empty&&!value) || value.length>max || hasAsciiControl(value)){throw new RoleInvalid();}
  return value;
 }
 export async function mutateRole(db:D1Database,userId:string,digest:string,raw:unknown) {

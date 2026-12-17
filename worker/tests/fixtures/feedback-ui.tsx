@@ -28,7 +28,7 @@ export function feedbackFixture(options=new URLSearchParams()){
   if(parts[1]==='read'){item.unread=false;if(admin){adminUnread=0;}else {memberUnread=0;}return Response.json({requestId:item.id});}
   if(parts[1]==='replies'){events[item.id].push({sequence:String(++sequence),actorKind:admin?'administrator':'member',anonymized:0,kind:'reply',body:body.body,delta:null,occurredAt:1_793_440_030});if(admin){memberUnread++;}else {adminUnread++;}}
   if(parts[1]==='triage'){events[item.id].push({sequence:String(++sequence),actorKind:'administrator',anonymized:0,kind:'triage',body:null,delta:JSON.stringify({decision:{before:item.decision,after:body.decision},progress:{before:item.progress,after:body.progress}}),occurredAt:1_793_440_040});item.decision=body.decision;item.progress=body.progress;item.closedAt=['closed','completed'].includes(body.progress)?Math.floor(Date.now()/1000):null;}
-  if(parts[1]==='github-link'){item.githubNumber=body.url?Number(body.url.split('/').at(-1)):null;}
+  if(parts[1]==='github-link'){const link:unknown=body.url;item.githubNumber=typeof link==='string'&&link?Number(link.split('/').at(-1)):null;}
   item.revision++;return Response.json({requestId:item.id});
  };
 }

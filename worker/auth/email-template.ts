@@ -1,10 +1,11 @@
+import { hasAsciiControl } from '../../src/lib/ascii-control';
 import {brandedEmailHtml,escapeEmailHtml as escapeHTML} from '../email-layout';
 type MailPurpose = 'email-verification' | 'password-reset' | 'password-changed' | 'mfa-enabled' | 'mfa-disabled' | 'mfa-regenerated' | 'mfa-replaced' | 'account-reactivation' | 'event-registration';
 
 export function authenticationEmail(link: string, purpose: MailPurpose = 'email-verification') {
   if(purpose==='event-registration'){
     const url=new URL(link);
-    if(!['https://dev.lan-party.club','https://www.lan-party.club'].includes(url.origin)||url.username||url.password||url.search||url.hash||!/^\/events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.pathname)||/[\s\u0000-\u001f\u007f]/.test(link)){throw Error('Invalid event notification URL');}
+    if(!['https://dev.lan-party.club','https://www.lan-party.club'].includes(url.origin)||url.username||url.password||url.search||url.hash||!/^\/events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(url.pathname)||(/\s/.test(link)||hasAsciiControl(link))){throw Error('Invalid event notification URL');}
     const text='Your LAN Party event registration has changed. This may be a confirmation, edit, cancellation or waitlist promotion. Sign in to review your current status and your guests’ days. If the event was cancelled or is no longer listed, contact the organizer.\n\n'+url.href;
     const subject='Your LAN Party registration update',action='Review your event registration',href=escapeHTML(url.href);
     return {subject,text,html:brandedEmailHtml(subject,'Registration update',
@@ -29,7 +30,7 @@ export function authenticationEmail(link: string, purpose: MailPurpose = 'email-
   const notification = !!mfa || purpose === 'password-changed';
   const path = reactivation ? '/reactivate' : notification ? '/account/security' : reset ? '/reset-password' : '/verify-email';
   if (!['https://dev.lan-party.club', 'https://www.lan-party.club'].includes(url.origin) || url.username || url.password
-    || url.pathname !== path || url.search || (notification ? !!url.hash : !url.hash) || /[\s\u0000-\u001f\u007f]/.test(link)) {
+    || url.pathname !== path || url.search || (notification ? !!url.hash : !url.hash) || (/\s/.test(link)||hasAsciiControl(link))) {
     throw new Error('Invalid authentication email URL');
   }
   const subject = reactivation ? 'Reactivate your LAN Party account' : mfa?.[0] ?? (notification ? 'Your LAN Party password was changed' : reset ? 'Reset your LAN Party password' : 'Confirm your email address for LAN Party');

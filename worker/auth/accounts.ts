@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../../src/lib/ascii-control';
 import { validateNickname } from './nicknames';
 import { isValidPassword } from './passwords';
 import { isMemberNumber } from '../../src/lib/member-number';
@@ -12,7 +13,7 @@ export interface RegistrationInput {
 
 export function privateName(value: unknown): string {
   if (typeof value !== 'string' || value !== value.trim() || value.length === 0
-    || Array.from(value).length > 100 || /[\u0000-\u001f\u007f]/.test(value)
+    || Array.from(value).length > 100 || hasAsciiControl(value)
     || /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value)) {
     throw new Error('A nonblank first and last name are required');
   }
