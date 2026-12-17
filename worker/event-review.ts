@@ -46,5 +46,5 @@ export async function eventReview(request:Request,env:AuthenticationEnvironment)
   if(['complimentary','instructions'].includes(String(command.action))&&!canFinance){return reply(403,{error:'Planner and Finance permissions are required'});}
   const result=await writeReview(env.DB,match[1],account.userId,digest,command);
   return reply(200,result);
- }catch(e){if(e instanceof EventError){return reply(e.status,{error:e.message});}return reply(503,{error:'Review could not be confirmed. Reload before trying again'});}
+ }catch(error){if(error instanceof EventError){return reply(error.status,{error:error.message});}return reply(503,{error:'Review could not be confirmed. Reload before trying again'});}
 }

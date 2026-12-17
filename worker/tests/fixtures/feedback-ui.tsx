@@ -2,7 +2,7 @@ import type {FeedbackDetail,FeedbackItem} from '../../../src/lib/feedback';
 export function feedbackFixture(options=new URLSearchParams()){
  const id='50000000-0000-4000-8000-000000000001';
  const original:FeedbackItem={id,kind:'bug',title:'Fictional layout feedback',description:'Expected: a stable page.\nActual: a fictional example issue for layout testing.',decision:'pending',progress:'new',revision:1,githubNumber:null,closedAt:null,createdAt:1_793_440_000,updatedAt:1_793_440_000,nickname:'Fictional Member',memberNumber:'11',unread:true};
- const items:FeedbackItem[]=options.get('feedback')==='empty'?[]:[original,
+ const items:Array<FeedbackItem>=options.get('feedback')==='empty'?[]:[original,
   {...original,id:'50000000-0000-4000-8000-000000000002',kind:'feature',title:'Fictional weekend suggestion',description:'A fictional feature proposal for the next event.',decision:'maybe',progress:'under_review',unread:false},
   {...original,id:'50000000-0000-4000-8000-000000000003',title:'Fictional completed report',progress:'completed',closedAt:Math.floor(Date.now()/1000),unread:false}];
  const events:Record<string,FeedbackDetail['events']>={};let sequence=0,memberUnread=1,adminUnread=1,lost=false;

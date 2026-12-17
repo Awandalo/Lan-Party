@@ -22,7 +22,7 @@ export function moderationReason(value: unknown) {
   return reason;
 }
 
-export function newComment(value: unknown): StoredCommentPart[] {
+export function newComment(value: unknown): Array<StoredCommentPart> {
   const text = commentText(value, COMMENT_LIMIT).trim();
   if (!text) {throw new NewsError(400, 'Enter a comment');}
   return [{ text }];
@@ -38,8 +38,8 @@ async function fingerprint(key: CryptoKey, value: string) {
   return Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function redactParts(parts: StoredCommentPart[], index: unknown, start: unknown, end: unknown,
-  note: string, secret: string, commentId: string): Promise<StoredCommentPart[]> {
+export async function redactParts(parts: Array<StoredCommentPart>, index: unknown, start: unknown, end: unknown,
+  note: string, secret: string, commentId: string): Promise<Array<StoredCommentPart>> {
   if (parts.length >= 13 || !Number.isSafeInteger(index) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
     throw new NewsError(400, 'Select a passage to redact');
   }
@@ -57,7 +57,7 @@ export async function redactParts(parts: StoredCommentPart[], index: unknown, st
   return [...parts.slice(0, Number(index)), { text: before }, marker, { text: after }, ...parts.slice(Number(index) + 1)];
 }
 
-export async function editParts(parts: StoredCommentPart[], value: unknown, secret: string, commentId: string) {
+export async function editParts(parts: Array<StoredCommentPart>, value: unknown, secret: string, commentId: string) {
   if (!Array.isArray(value) || value.length !== parts.filter(part => 'text' in part).length) {
     throw new NewsError(400, 'Edit the existing comment sections only');
   }

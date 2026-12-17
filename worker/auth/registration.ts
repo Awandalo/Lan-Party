@@ -26,7 +26,7 @@ export async function readInput(request: Request): Promise<unknown> {
   const declared = request.headers.get('Content-Length');
   if (declared !== null && (!/^[0-9]+$/.test(declared) || Number(declared) > 4096)) {throw new Error('Invalid body size');}
   if (!request.body) {throw new Error('Missing body');}
-  const reader = request.body.getReader(), chunks: Uint8Array[] = [];
+  const reader = request.body.getReader(), chunks: Array<Uint8Array> = [];
   let length = 0;
   try {
     while (true) {

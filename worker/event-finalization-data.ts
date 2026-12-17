@@ -33,6 +33,6 @@ export async function finalizeEvent(db:D1Database,id:string,userId:string,digest
   db.prepare(`INSERT INTO event_finalizations(event_id,operation_id,actor_id,closed_at,rental_cents,participant_days,daily_rate_cents,payment_url,instructions${emailChoiceReady?',skip_payment_emails':''}) VALUES (?,?,?,unixepoch(),?,?,?,?,?${emailChoiceReady?',?':''})`).bind(id,raw.operationId,userId,summary.rentalCents,summary.participantDays,summary.dailyRateCents,String(review.settings.payment_url),String(review.settings.instructions),...emailChoiceReady?[raw.skipPaymentEmails===true?1:0]:[]),
   db.prepare(`INSERT INTO event_bills(id,event_id,owner_id,lines,total_cents) SELECT json_extract(value,'$.id'),?,json_extract(value,'$.owner'),json_extract(value,'$.lines'),json_extract(value,'$.totalCents') FROM json_each(?)`).bind(id,JSON.stringify(bills)),
   db.prepare("INSERT INTO event_activity(operation_id,occurred_at,actor_id,event_id,event_reference,event_title,operation,fields) VALUES (?,unixepoch(),?,?,?,?,'event.update','[\"finalization\"]')").bind(raw.operationId,userId,id,id,String(snapshot.meta.title))
- ]);}catch(e){if(/malformed JSON|UNIQUE constraint|Finalization conflict/i.test(String(e))){throw new EventError(409,'Event or permissions changed. Review again before finalizing');}throw e;}
+ ]);}catch(error){if(/malformed JSON|UNIQUE constraint|Finalization conflict/i.test(String(error))){throw new EventError(409,'Event or permissions changed. Review again before finalizing');}throw error;}
  return {revision:snapshot.state.revision+1};
 }

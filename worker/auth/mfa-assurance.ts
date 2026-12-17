@@ -11,7 +11,7 @@ export class RecentMfaRequired extends Error {}
 // Use the database clock INSIDE the write, including after password hashing or
 // primary confirmation. An earlier application-clock check is only a UX precheck.
 export async function mfaMutationGuard(db:D1Database,account:AccountIdentity,digest:string){
-  if(!await mfaSchemaReady(db)){return {sql:'1',values:[] as (string|number)[]};}
+  if(!await mfaSchemaReady(db)){return {sql:'1',values:[] as Array<string|number>};}
   return {sql:`(NOT EXISTS(SELECT 1 FROM auth_totp_factors WHERE user_id=?) OR EXISTS(
     SELECT 1 FROM auth_session_mfa m JOIN auth_sessions s ON s.token_digest=m.session_digest
     JOIN users u ON u.id=s.user_id JOIN auth_totp_factors f ON f.user_id=u.id

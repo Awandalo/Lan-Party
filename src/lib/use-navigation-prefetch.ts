@@ -9,7 +9,7 @@ import {logDestination} from './navigation';
 import type {Section} from './session-validation';
 import type {RoleReadCache} from './role-read-cache';
 
-export function prefetchLog(href:string,sections:Section[],cache:RoleReadCache,proof:string){
+export function prefetchLog(href:string,sections:Array<Section>,cache:RoleReadCache,proof:string){
  const log=logDestination(href,sections);
  if(!log){return;}
  cache.read(log.api,log.section,signal=>log.section==='activity'

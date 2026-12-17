@@ -3,11 +3,11 @@ import {Link} from 'react-router';
 import type {RegistrationDraft,RegistrationGuest} from '../lib/event-registration';
 import {registrationDate} from '../lib/event-registration';
 import '../CSS/EventRegistration_style.css';
-export default function EventRegistrationWizard({days,maxGuests,initial,pending,message,onSave,onCancel}:{days:string[];maxGuests:number;initial:RegistrationDraft;pending:boolean;message:string;onSave:(draft:RegistrationDraft)=>void;onCancel:()=>void}){
- const dialog=useRef<HTMLDialogElement>(null),title=useId(),heading=useRef<HTMLHeadingElement>(null),[step,setStep]=useState(0),[selected,setSelected]=useState(initial.days),[guests,setGuests]=useState<RegistrationGuest[]>(initial.guests.map(g=>({...g,days:[...g.days]}))),[error,setError]=useState('');
+export default function EventRegistrationWizard({days,maxGuests,initial,pending,message,onSave,onCancel}:{days:Array<string>;maxGuests:number;initial:RegistrationDraft;pending:boolean;message:string;onSave:(draft:RegistrationDraft)=>void;onCancel:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null),title=useId(),heading=useRef<HTMLHeadingElement>(null),[step,setStep]=useState(0),[selected,setSelected]=useState(initial.days),[guests,setGuests]=useState<Array<RegistrationGuest>>(initial.guests.map(g=>({...g,days:[...g.days]}))),[error,setError]=useState('');
  useEffect(()=>{const trigger=document.activeElement;dialog.current?.showModal();return()=>{if(trigger instanceof HTMLElement&&trigger.isConnected){trigger.focus({preventScroll:true});}};},[]);
  useEffect(()=>{heading.current?.focus();},[step]);
- const toggle=(values:string[],day:string)=>values.includes(day)?values.filter(d=>d!==day):days.filter(d=>d===day||values.includes(d));
+ const toggle=(values:Array<string>,day:string)=>values.includes(day)?values.filter(d=>d!==day):days.filter(d=>d===day||values.includes(d));
  const change=(id:string,patch:Partial<RegistrationGuest>)=>setGuests(old=>old.map(g=>g.id===id?{...g,...patch}:g));
  function next(){
   if(!selected.length){setError('Choose at least one day for yourself.');return;}

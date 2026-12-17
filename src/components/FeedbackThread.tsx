@@ -26,13 +26,13 @@ export default function FeedbackThread({id,admin,prefix,onUpdated,onBusyChange}:
   try{
    await request(path,body);if(!active.current){return false;}
    refresh();setOlder([]);setBefore(null);read.reload();setUncertain(false);onUpdated?.();return true;
-  }catch(e){if(active.current){setMessage((e as Error).message);setUncertain(e instanceof FeedbackFailure&&e.uncertain);}return false;}
+  }catch(error){if(active.current){setMessage((error as Error).message);setUncertain(error instanceof FeedbackFailure&&error.uncertain);}return false;}
   finally{sending.current=false;if(active.current){setBusy(false);}}
  }
  async function olderMessages(){
   if(sending.current||!data){return;}sending.current=true;setBusy(true);
   try{const page=await request<FeedbackDetail>(api+'?before='+encodeURIComponent(before??data.nextBefore!));if(active.current){setOlder(old=>[...page.events,...old]);setBefore(page.nextBefore??'');}}
-  catch(e){if(active.current){setMessage((e as Error).message);}}
+  catch(error){if(active.current){setMessage((error as Error).message);}}
   finally{sending.current=false;if(active.current){setBusy(false);}}
  }
  return <>

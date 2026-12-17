@@ -125,8 +125,9 @@ test('finance routes enforce proof, origin, CSRF and member-only own projections
 },32));
 
 
+const person=(owner,id,count,complimentary=false)=>({owner,id,name:id,kind:'Member',days:Array.from({length:count},(_,i)=>'2030-11-'+String(i+1).padStart(2,'0')),complimentary});
+
 test('worked daily price examples cover rounding, 1/2/3 days, mixed Free and combined guest bills',()=>{
- const person=(owner,id,count,complimentary=false)=>({owner,id,name:id,kind:'Member',days:Array.from({length:count},(_,i)=>'2030-11-'+String(i+1).padStart(2,'0')),complimentary});
  const result=calculateEventBills(30_000,[person('one','one',1),person('two','two',2),person('three','three',3),person('two','guest',1),person('free','free',11,true)]);
  assert.equal(result.participantDays,18);assert.equal(result.dailyRateCents,1700);assert.equal(result.bills.find(b=>b.owner==='one').totalCents,1700);assert.equal(result.bills.find(b=>b.owner==='two').totalCents,5100);assert.equal(result.bills.find(b=>b.owner==='three').totalCents,5100);assert.equal(result.bills.find(b=>b.owner==='free').totalCents,0);
  assert.equal(calculateEventBills(30_000,[person('a','a',20)]).dailyRateCents,1500);assert.equal(calculateEventBills(0,[person('a','a',1)]).dailyRateCents,0);assert.equal(calculateEventBills(30_001,[person('a','a',20)]).dailyRateCents,1550);

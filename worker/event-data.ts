@@ -57,7 +57,7 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
  if(Object.keys(raw).some(k=>!keys.has(k))||!UUID.test(String(raw.operationId))||!['create','update','duplicate'].includes(String(raw.action))){throw new EventError(400,'Invalid event request');}
  const id=update?String(raw.id):crypto.randomUUID(),title=text(raw.title,160,true),description=descriptionValue(raw.description),starts=integer(raw.startsAt,0,253_402_300_799),ends=integer(raw.endsAt,1,253_402_300_799),maxGuests=integer(raw.maxGuests,1,20),minimumParticipants=integer(raw.minimumParticipants,1,100_000);
  if(!UUID.test(id)){throw new EventError(400,'Invalid event settings');}
- let dates:string[];try{dates=eventDates(starts,ends);}catch(error){throw new EventError(400,(error as Error).message);}
+ let dates:Array<string>;try{dates=eventDates(starts,ends);}catch(error){throw new EventError(400,(error as Error).message);}
  const revision=update?integer(raw.revision,0,Number.MAX_SAFE_INTEGER):0;
  let datesChanged=false;
  let snapshot:Record<string,unknown>,rental:number,capacity:number,locationId:string,sourceRevision:number,current:Record<string,unknown>|null=null;
@@ -95,7 +95,7 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
   if(Number(value)%900!==0){throw new EventError(400,'Choose quarter-hour start and end times (minutes 00, 15, 30 or 45; seconds 00).');}
   if(eventInstant(eventLocalTime(Number(value)))!==value){throw new EventError(400,'Choose an unambiguous Netherlands time outside the daylight-saving clock change.');}
  }
- const guard=actor(update?'events.update':'events.create'),statements:D1PreparedStatement[]=[];
+ const guard=actor(update?'events.update':'events.create'),statements:Array<D1PreparedStatement>=[];
  const assertChanged=()=>db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('Event conflict') END");
  const fields=update?['title','description',...current?.startsAt!==starts||current?.endsAt!==ends?['times']:[],...current?.minimumParticipants!==minimumParticipants?['minimumParticipants']:[],...current?.maxGuests!==maxGuests?['guestLimit']:[],...rentalChanged?['rentalCents']:[],...qualificationChanged?['achievementsEnabled']:[]]:['created'];
  if(update){
@@ -127,7 +127,7 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
 }
 
 function descriptionValue(raw:unknown){try{return JSON.stringify(validateEventDocument(raw));}catch(error){throw new EventError(400,(error as Error).message);}}
-function dayRows(dates:string[]){return dates.map(date=>{const next=new Date(Date.parse(date+'T00:00:00Z')+86_400_000).toISOString().slice(0,10);return{id:crypto.randomUUID(),date,start:eventInstant(date+'T00:00'),end:eventInstant(next+'T00:00')};});}
+function dayRows(dates:Array<string>){return dates.map(date=>{const next=new Date(Date.parse(date+'T00:00:00Z')+86_400_000).toISOString().slice(0,10);return{id:crypto.randomUUID(),date,start:eventInstant(date+'T00:00'),end:eventInstant(next+'T00:00')};});}
 function dayInsert(db:D1Database,id:string,payload:string){return db.prepare(`INSERT INTO event_days(id,event_id,attendance_date,starts_at,ends_at,sort_order,created_at,updated_at) SELECT json_extract(value,'$.id'),?,json_extract(value,'$.date'),json_extract(value,'$.start'),json_extract(value,'$.end'),CAST(key AS INTEGER),unixepoch(),unixepoch() FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM event_days WHERE event_id=? AND attendance_date=json_extract(j.value,'$.date'))`).bind(id,payload,id);}
 async function deleteEvent(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
  if(Object.keys(raw).some(k=>!['action','id','revision','operationId','confirmation'].includes(k))||!UUID.test(String(raw.id))||!UUID.test(String(raw.operationId))){throw new EventError(400,'Invalid deletion request');}
@@ -167,7 +167,7 @@ async function lifecycleEvent(db:D1Database,userId:string,digest:string,raw:Reco
  const next=action==='cancel'?'cancelled':'published',listed=action==='publish'?1:0;
  const openRegistration=action==='publish'&&await registrationReady(db);
  const guard=action==='cancel'?`AND ${noHistory}`:action==='publish'&&raw.acknowledgeArchivedTemplate!==true?'AND EXISTS(SELECT 1 FROM locations WHERE id=? AND is_active=1)':'';
- const bindings:(string|number)[]=[listed,id,revision,userId,digest,String(row.status),Number(row.listed)];
+ const bindings:Array<string|number>=[listed,id,revision,userId,digest,String(row.status),Number(row.listed)];
  if(action==='publish'&&raw.acknowledgeArchivedTemplate!==true){bindings.push(String(row.locationId));}
  try{await db.batch([
   db.prepare(`UPDATE event_management SET is_listed=?,revision=revision+1 WHERE event_id=? AND revision=? AND ${actor(action==='cancel'?'events.cancel':'events.publish')} AND EXISTS(SELECT 1 FROM events WHERE id=event_management.event_id AND publication_status=?) AND is_listed=? ${guard}`).bind(...bindings),

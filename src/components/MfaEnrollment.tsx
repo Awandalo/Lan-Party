@@ -12,7 +12,7 @@ import '../CSS/MfaEnrollment_style.css';
 class EnrollmentResponseError extends Error {constructor(readonly status:number,readonly code?:string){super('Enrollment unavailable');}}
 
 type Enrollment={token:string;secret:string;uri:string;expiresAt:number};
-type Codes={codes:string[];acknowledgment:string};
+type Codes={codes:Array<string>;acknowledgment:string};
 type Request=(action:string,input:object)=>Promise<unknown>;
 export default function MfaEnrollment({csrf,request:fixture,open=true,disabled=false,onOpen,onBusy,onActivated,methods,onToggle}:{methods?:{password:boolean};csrf:string;request?:Request;open?:boolean;disabled?:boolean;onOpen?:()=>void;onToggle?:()=>void;onBusy?:(busy:boolean)=>void;onActivated?:()=>Promise<unknown>}){
   const [enrollment,setEnrollment]=useState<Enrollment|null>(null),[codes,setCodes]=useState<Codes|null>(null);

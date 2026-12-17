@@ -5,7 +5,7 @@ import {formatMemberNumber} from '../lib/member-number';
 const states={active:'Active',disabled:'Disabled',deactivated:'Deactivated','admin-disabled':'Administrator-disabled',deleting:'Deletion in progress'};
 
 export default function RoleAssignedMembers({roleId}:{roleId:string}){
- const [pages,setPages]=useState<string[]>([]);
+ const [pages,setPages]=useState<Array<string>>([]);
  const params=new URLSearchParams({roleId,status:'all',limit:'20'});
  const cursor=pages.at(-1);
  if(cursor!==undefined){params.set('cursor',cursor);}

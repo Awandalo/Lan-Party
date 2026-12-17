@@ -33,7 +33,7 @@ export class LoginLimiter {
     const now = this.now();
     await this.db.prepare(`DELETE FROM ${table} WHERE key_hash IN
       (SELECT key_hash FROM ${table} WHERE expires_at<=? ORDER BY expires_at LIMIT 100)`).bind(now).run();
-    const statements: D1PreparedStatement[] = [], volumeKeys: string[] = [], failureKeys: string[] = [];
+    const statements: Array<D1PreparedStatement> = [], volumeKeys: Array<string> = [], failureKeys: Array<string> = [];
     for (const scope of ['ip', 'global'] as const) {
       const volume = await this.signalKeys(scope, 'volume', now), failure = await this.signalKeys(scope, 'failure', now);
       const first = await this.digest([volume.key, 0]), overflow = await this.digest([volume.key, 1]);
@@ -61,7 +61,7 @@ export class LoginLimiter {
       ['mfa-challenge',challenge,5],['mfa-pair',[userId,this.ip],5],['mfa-account',userId,10],
     ]);
   }
-  private async reserveGroups(identity:unknown, scopes:[string,unknown,number][]):Promise<LoginReservation> {
+  private async reserveGroups(identity:unknown, scopes:Array<[string,unknown,number]>):Promise<LoginReservation> {
     const lease=await this.digest(identity);
     const groups=await Promise.all(scopes.map(([name,value,n])=>Promise.all(Array.from({length:n},(_,i)=>this.digest([name,value,i])))));
     const allowed=groups.map(g=>`(SELECT COUNT(*) FROM ${table} WHERE key_hash IN (${marks(g.length)}) AND expires_at>?)<${g.length}`).join(' AND ');
@@ -93,8 +93,8 @@ export class LoginLimiter {
 }
 
 export class LoginReservation {
-  constructor(private db: D1Database, private lease: string, private owner: string, private expires: number, private groups: string[][],
-    private signals: { key: string; end: number }[], private clock: () => number) {}
+  constructor(private db: D1Database, private lease: string, private owner: string, private expires: number, private groups: Array<Array<string>>,
+    private signals: Array<{ key: string; end: number }>, private clock: () => number) {}
   activeCondition(){
     return {sql:`EXISTS(SELECT 1 FROM ${table} WHERE key_hash=? AND hits=1 AND expires_at=? AND expires_at>unixepoch())
       AND EXISTS(SELECT 1 FROM ${table} WHERE key_hash=? AND expires_at=?)`,

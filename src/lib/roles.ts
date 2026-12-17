@@ -1,11 +1,11 @@
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import {useAuth} from './auth';
 export interface Role {id:string;code:string;name:string;description:string|null;isActive:number;isProtected:number;assignedMemberCount?:number}
-export interface Catalogue {revision:number;administrator:boolean;deletionAvailable?:boolean;roles:Role[];permissions:{id:string;code:string;description:string;protected:boolean}[];mappings:{roleId:string;permissionId:string;grantedAt:number}[];assignments?:{roleId:string;assignedAt:number}[];effectivePermissions?:string[]}
+export interface Catalogue {revision:number;administrator:boolean;deletionAvailable?:boolean;roles:Array<Role>;permissions:Array<{id:string;code:string;description:string;protected:boolean}>;mappings:Array<{roleId:string;permissionId:string;grantedAt:number}>;assignments?:Array<{roleId:string;assignedAt:number}>;effectivePermissions?:Array<string>}
 export const builtIn=(role:Role)=>['1ff3ba6a-1567-4b90-bd5f-74d4d35a7ca7','193e06d9-4dfa-4ef9-80f2-9d457b6b7b5f'].includes(role.id);
 function validRead(value:unknown,activity:boolean):boolean {
  if(!value||typeof value!=='object'){return false;}
- const data=value as Catalogue&{entries:unknown[];nextBefore:unknown};
+ const data=value as Catalogue&{entries:Array<unknown>;nextBefore:unknown};
  if(activity){return Array.isArray(data.entries)&&data.entries.length<=20&&data.entries.every(entry=>{
   if(!entry||typeof entry!=='object'){return false;}const e=entry as Record<string,unknown>;
   return typeof e.sequence==='string'&&Number.isSafeInteger(e.occurredAt)&&['actorId','operation','roleId','delta','operationId'].every(k=>typeof e[k]==='string')&&(e.accountId===null||typeof e.accountId==='string')&&['actorName','accountName','roleName'].every(k=>e[k]===undefined||e[k]===null||typeof e[k]==='string');

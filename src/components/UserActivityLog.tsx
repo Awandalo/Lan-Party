@@ -6,7 +6,7 @@ import type {UserActivityEntry} from '../lib/user-activity';
 import '../CSS/UserActivity_style.css';
 function actor(entry:UserActivityEntry){return entry.dateOnly?'Identity removed':entry.actorName??(entry.actorKind==='system'?'System':'Unavailable member');}
 export default function UserActivityLog(){
- const empty={search:'',date:'',event:''},[draft,setDraft]=useState(empty),[filters,setFilters]=useState(empty),[pages,setPages]=useState<string[]>([]),[expanded,setExpanded]=useState<string[]>([]);
+ const empty={search:'',date:'',event:''},[draft,setDraft]=useState(empty),[filters,setFilters]=useState(empty),[pages,setPages]=useState<Array<string>>([]),[expanded,setExpanded]=useState<Array<string>>([]);
  const params=new URLSearchParams();for(const [key,value] of Object.entries(filters)){if(value){params.set(key,value);}}if(pages.length){params.set('before',pages.at(-1)!);}
  const read=useUserActivity('/api/manage/user-activity'+(params.size?'?'+params:''));
  function apply(next:typeof empty){setFilters(next);setPages([]);setExpanded([]);read.reload();}

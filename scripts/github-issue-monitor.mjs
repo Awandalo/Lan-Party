@@ -23,30 +23,31 @@ const labelsFor = (nodes) => watchedLabels.filter((name) => nodes.some((label) =
 // The Desktop task obtains both snapshots through the GitHub connector only.
 // This module performs no network requests and never reads CLI credentials.
 const commentRevision = (comments) => hash(JSON.stringify(comments.map(({ id, updatedAt }) => [id, updatedAt])));
+function normalize({ issue, comments }) {
+  if (!issue || !Number.isSafeInteger(issue.number) || issue.number <= 0 ||
+      issue.html_url !== `https://github.com/${repository}/issues/${issue.number}` ||
+      issue.state !== 'open' || !Array.isArray(issue.labels) ||
+      !labelsFor(issue.labels).length ||
+      typeof issue.body !== 'string' || typeof issue.title !== 'string' ||
+      !Number.isFinite(Date.parse(issue.updated_at)) || !Array.isArray(comments) ||
+      issue.comments !== comments.length) {throw new Error('invalid_connector_snapshot');}
+  const ids = new Set();
+  const normalized = comments.map((comment) => {
+    if (typeof comment.node_id !== 'string' || !comment.node_id || ids.has(comment.node_id) ||
+        typeof comment.body !== 'string' || !Number.isFinite(Date.parse(comment.updated_at))) {
+      throw new Error('invalid_connector_snapshot');
+    }
+    ids.add(comment.node_id);
+    return { id: comment.node_id, updatedAt: comment.updated_at, body: comment.body };
+  });
+  return { number: issue.number, title: issue.title, updatedAt: issue.updated_at,
+    state: 'OPEN', labels: { nodes: issue.labels.map(({ name }) => ({ name })) },
+    body: issue.body, comments: normalized };
+}
+
 export function connectorReader(snapshots) {
   if (!Array.isArray(snapshots)) {throw new Error('invalid_connector_snapshot');}
   const records = new Map();
-  function normalize({ issue, comments }) {
-    if (!issue || !Number.isSafeInteger(issue.number) || issue.number <= 0 ||
-        issue.html_url !== `https://github.com/${repository}/issues/${issue.number}` ||
-        issue.state !== 'open' || !Array.isArray(issue.labels) ||
-        !labelsFor(issue.labels).length ||
-        typeof issue.body !== 'string' || typeof issue.title !== 'string' ||
-        !Number.isFinite(Date.parse(issue.updated_at)) || !Array.isArray(comments) ||
-        issue.comments !== comments.length) {throw new Error('invalid_connector_snapshot');}
-    const ids = new Set();
-    const normalized = comments.map((comment) => {
-      if (typeof comment.node_id !== 'string' || !comment.node_id || ids.has(comment.node_id) ||
-          typeof comment.body !== 'string' || !Number.isFinite(Date.parse(comment.updated_at))) {
-        throw new Error('invalid_connector_snapshot');
-      }
-      ids.add(comment.node_id);
-      return { id: comment.node_id, updatedAt: comment.updated_at, body: comment.body };
-    });
-    return { number: issue.number, title: issue.title, updatedAt: issue.updated_at,
-      state: 'OPEN', labels: { nodes: issue.labels.map(({ name }) => ({ name })) },
-      body: issue.body, comments: normalized };
-  }
   for (const snapshot of snapshots) {
     const before = normalize(snapshot.before);
     const after = normalize(snapshot.after);

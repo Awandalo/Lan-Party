@@ -32,7 +32,7 @@ function readReactions(db: D1Database, articleId: string, viewer?: NewsMember) {
     GROUP BY r.reaction`).bind(viewer?.userId ?? null, viewer?.userId ?? null, viewer?.digest ?? null, articleId);
 }
 
-function reactionResponse(rows: ReactionRow[], viewer?: NewsMember) {
+function reactionResponse(rows: Array<ReactionRow>, viewer?: NewsMember) {
   if (!rows.length) {return reply(404, { error: 'Article not found' });}
   if (viewer && !rows[0].verified) {return reply(401, { error: 'Sign in again' });}
   const counts = Object.fromEntries(reactionChoices.map(({ id }) => [id, 0])) as NewsReactionState['counts'];

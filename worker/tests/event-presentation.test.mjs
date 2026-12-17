@@ -4,6 +4,12 @@ import {test} from 'node:test';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('wrangler/package.json'))('esbuild');
 const result=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import EventDescription from './src/components/EventDescription';import EventEditor from './src/components/EventEditor';export {eventRentalCents} from './src/lib/event-pricing';export {euro,euroAmount,euroCents} from './src/lib/currency';export {suggestedEventEndDate,eventInputErrors,formatEventDateEntry,eventInputFromInstant,eventInputDate,resolveEventInput} from './src/lib/event-date-input';export {eventInstant,eventLocalTime,eventDates} from './src/lib/event-time';export {validateEventDocument,eventDocument} from './src/lib/event-document';export {eventLink} from './src/lib/event-content';export {RoleReadCache} from './src/lib/role-read-cache';export {routeLabel,logDestination,contextualNavigation} from './src/lib/navigation';export const editor=()=>renderToStaticMarkup(<EventEditor row={null} duplicate={false} templates={[]} pending={false} message="" onSave={async()=>{}} onCancel={()=>{}}/>);export const render=source=>renderToStaticMarkup(<EventDescription source={source}/>);`},bundle:true,packages:'external',platform:'node',format:'cjs',write:false,loader:{'.css':'empty'},define:{'import.meta.env.DEV':'false','import.meta.env.VITE_AUTH_MODE':'"hosted-dev"'}});
 const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(process.cwd());mod._compile(result.outputFiles[0].text,import.meta.filename);const {eventInputErrors,formatEventDateEntry,eventInputFromInstant,eventInputDate,resolveEventInput,render,editor,validateEventDocument,eventDocument,eventLink,eventInstant,eventLocalTime,eventDates,RoleReadCache,routeLabel,logDestination,contextualNavigation}=mod.exports;
+const seconds=value=>Date.parse(value)/1000;
+
+const cell=(type,text)=>({type,attrs:{colspan:1,rowspan:1,colwidth:null},content:[{type:'paragraph',content:[{type:'text',text}]}]});
+
+const documentWith=node=>({type:'doc',content:[node]});
+
 test('description supports safe headings, emphasis, actual lists and links; untrusted HTML remains escaped text',()=>{
  const html=render('# Welcome\n**Games** and *friends*\n- cables\n- chairs\n1. setup\n2. play\n[Venue](https://example.test/maps)\n<script>alert(1)</script>\n<img src=x onerror=alert(1)>');
  for(const fragment of ['<h2>Welcome</h2>','<strong>Games</strong>','<em>friends</em>','<ul><li><p>cables</p></li><li><p>chairs</p></li></ul>','<li><p>setup</p></li><li><p>play</p></li>','href="https://example.test/maps"','&lt;script&gt;alert(1)&lt;/script&gt;','&lt;img src=x onerror=alert(1)&gt;']){assert.ok(html.includes(fragment),fragment);}
@@ -21,7 +27,6 @@ test('Events-only accounts reach central Logs; losing the permission clears priv
 });
 
 test('inclusive Netherlands days handle midnight, month/year boundaries and DST without fixed-hour stepping',()=>{
- const seconds=value=>Date.parse(value)/1000;
  assert.deepEqual(eventDates(seconds('2030-11-13T17:00:00Z'),seconds('2030-11-15T18:00:00Z')),['2030-11-13','2030-11-14','2030-11-15']);
  assert.deepEqual(eventDates(seconds('2030-03-30T23:00:00Z'),seconds('2030-03-31T22:00:00Z')),['2030-03-31','2030-04-01']);
  assert.deepEqual(eventDates(seconds('2030-10-26T22:00:00Z'),seconds('2030-10-27T23:00:00Z')),['2030-10-27','2030-10-28']);
@@ -34,7 +39,6 @@ test('creation has four steps with Pricing before review and settings on page tw
  assert.equal((html.match(/aria-current="step"/g)??[]).length,1);
 });
 test('allowlisted rich text supports tables, headings and marks while rejecting executable or unbounded input',()=>{
- const cell=(type,text)=>({type,attrs:{colspan:1,rowspan:1,colwidth:null},content:[{type:'paragraph',content:[{type:'text',text}]}]});
  const doc={type:'doc',content:[{type:'heading',attrs:{level:2},content:[{type:'text',text:'LAN',marks:[{type:'bold'},{type:'underline'}]}]},{type:'paragraph',content:[{type:'text',text:'Venue',marks:[{type:'link',attrs:{href:'https://example.test',target:'_blank',rel:'noopener',class:null,title:null}}]}]},{type:'table',content:[{type:'tableRow',content:[cell('tableHeader','Day'),cell('tableHeader','Game')]},{type:'tableRow',content:[cell('tableCell','Friday'),cell('tableCell','<script>alert(1)</script>')]}]}]};
  const canonical=validateEventDocument(doc),html=render(JSON.stringify(canonical));for(const fragment of ['<h2>','<strong>','<u>','<table>','<th scope="col">','Friday','&lt;script&gt;alert(1)&lt;/script&gt;']){assert.ok(html.includes(fragment),fragment);}
  assert.deepEqual(canonical.content[1].content[0].marks[0].attrs,{href:'https://example.test/'});
@@ -45,9 +49,8 @@ test('allowlisted rich text supports tables, headings and marks while rejecting 
 
 test('rich-text validation treats null and omitted attributes alike while rejecting falsy literals',()=>{
  const paragraph={type:'paragraph',content:[]};
- const doc=node=>({type:'doc',content:[node]});
- const list=attrs=>doc({type:'orderedList',attrs,content:[{type:'listItem',content:[paragraph]}]});
- const table=attrs=>doc({type:'table',content:[{type:'tableRow',content:[{type:'tableCell',attrs,content:[paragraph]}]}]});
+ const list=attrs=>documentWith({type:'orderedList',attrs,content:[{type:'listItem',content:[paragraph]}]});
+ const table=attrs=>documentWith({type:'table',content:[{type:'tableRow',content:[{type:'tableCell',attrs,content:[paragraph]}]}]});
  assert.deepEqual(validateEventDocument(list({type:null})),validateEventDocument(list({})));
  assert.deepEqual(validateEventDocument(table({colwidth:null,align:null})),validateEventDocument(table({})));
  for(const value of [false,0,'']){

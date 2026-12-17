@@ -53,5 +53,5 @@ export async function news(request:Request,env:AuthenticationEnvironment){
   let raw:unknown;try{raw=JSON.parse(text+decoder.decode());}catch{throw new NewsError(400,'Invalid request');}
   if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new NewsError(400,'Invalid request');}
   return reply(200,await writeNews(env.DB,account.userId,digest,raw as Record<string,unknown>));
- }catch(e){return e instanceof NewsError?reply(e.status,{error:e.message}):reply(503,{error:'News could not be confirmed. Reload before trying again'});}
+ }catch(error){return error instanceof NewsError?reply(error.status,{error:error.message}):reply(503,{error:'News could not be confirmed. Reload before trying again'});}
 }

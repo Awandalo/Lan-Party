@@ -2,7 +2,7 @@ import {isMemberNumber} from './member-number';
 
 export interface Session {account: {userId: string; nickname: string; memberNumber: string}; csrfToken: string; emailVerified: boolean; recoveryCodesRemaining?: number}
 export type Section = 'users' | 'roles' | 'events' | 'activity' | 'userActivity' | 'feedback' | 'locations' | 'news';
-export interface AdministrationAccess {sections: Section[]; status: 'loading' | 'ready' | 'error'; revalidating?: boolean; revision?: number; authorization?: string}
+export interface AdministrationAccess {sections: Array<Section>; status: 'loading' | 'ready' | 'error'; revalidating?: boolean; revision?: number; authorization?: string}
 export interface ValidationState {session: Session | null; status: 'loading' | 'ready' | 'error'; access: AdministrationAccess}
 const empty = (): AdministrationAccess => ({sections: [], status: 'loading'});
 

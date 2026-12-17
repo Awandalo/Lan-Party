@@ -55,5 +55,5 @@ export async function eventRegistration(request:Request,env:AuthenticationEnviro
   const result=await mutateRegistration(env.DB,match[2],account.userId,digest,raw as Record<string,unknown>,manager);
   ctx.waitUntil(deliverRegistrationNotifications(request,env,String((raw as Record<string,unknown>).operationId)));
   return reply(200,result);
- }catch(e){if(e instanceof EventError){return reply(e.status,{error:e.message});}return reply(503,{error:'Registration could not be confirmed. Reload before trying again'});}
+ }catch(error){if(error instanceof EventError){return reply(error.status,{error:error.message});}return reply(503,{error:'Registration could not be confirmed. Reload before trying again'});}
 }

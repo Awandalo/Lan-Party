@@ -8,9 +8,13 @@ import LoginChallenge from './LoginChallenge';
 import '../CSS/MfaRecovery_style.css';
 
 interface Status {phase:'initial'|'pending'|'committed'|'acknowledged';expiresAt:number;csrfToken:string;password:boolean;primaryRequired:boolean}
+function validCodes(value:unknown):value is Array<string>{return Array.isArray(value)&&value.length===10
+ &&value.every(c=>typeof c==='string'&&/^[A-Z2-7]{26}$/.test(c.replaceAll('-','')))
+ &&new Set(value.map(c=>c.replaceAll('-',''))).size===10;}
+
 export default function MfaRecovery(){
  const [status,setStatus]=useState<Status|null>(null),[feedback,setFeedback]=useState(''),[busy,setBusy]=useState(false);
- const [setup,setSetup]=useState<{secret:string;uri:string}|null>(null),[qr,setQr]=useState(''),[codes,setCodes]=useState<string[]>([]);
+ const [setup,setSetup]=useState<{secret:string;uri:string}|null>(null),[qr,setQr]=useState(''),[codes,setCodes]=useState<Array<string>>([]);
  const [siteKey,setSiteKey]=useState(''),[proof,setProof]=useState<string|null>(null),[attempt,setAttempt]=useState(0);
  const [uncertain,setUncertain]=useState(false),[copied,setCopied]=useState(false),[outcome,setOutcome]=useState<'complete'|'closed'|null>(null);
  const lock=useRef(false),mounted=useRef(true),panel=useRef<HTMLDivElement>(null);
@@ -51,9 +55,6 @@ export default function MfaRecovery(){
   catch{if(mounted.current){setStatus(null);setUncertain(false);setFeedback('Recovery is unavailable or expired. If replacement completed, log in with your new authenticator and regenerate recovery codes in Account Security.');}}
   finally{lock.current=false;if(mounted.current){setBusy(false);}}
  }
- function validCodes(value:unknown):value is string[]{return Array.isArray(value)&&value.length===10
-  &&value.every(c=>typeof c==='string'&&/^[A-Z2-7]{26}$/.test(c.replaceAll('-','')))
-  &&new Set(value.map(c=>c.replaceAll('-',''))).size===10;}
  async function run(action:string,input:object={}){
   if(lock.current||!status||uncertain){return;}lock.current=true;setBusy(true);setFeedback('');
   try{

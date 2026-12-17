@@ -44,5 +44,5 @@ export async function displayCase(request:Request,env:AuthenticationEnvironment)
    env.DB.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('showcase conflict') END"),
   ]);
   return reply(200,{awards,selectedCode:raw.selectedCode,revision:Number(raw.revision)+1,titleSelectionAvailable,selectedTitleCode:effectiveTitleChoice(awards,selectedTitleCode)});
- }catch(e){return /malformed JSON|showcase conflict/i.test(String(e))?reply(409,{error:'Your showcase or session changed. Reload before saving.'}):reply(503,{error:'Display case could not be confirmed. Reload before trying again.'});}
+ }catch(error){return /malformed JSON|showcase conflict/i.test(String(error))?reply(409,{error:'Your showcase or session changed. Reload before saving.'}):reply(503,{error:'Display case could not be confirmed. Reload before trying again.'});}
 }

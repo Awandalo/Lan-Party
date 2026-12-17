@@ -8,7 +8,7 @@ import RolePermissions from './RolePermissions';
 import RoleReview from './RoleReview';
 import Icon from './Icon';
 export default function CreateRoleWizard({catalogue,onClose}:{catalogue:Catalogue;onClose:()=>void}){
- const dialog=useRef<HTMLDialogElement>(null),heading=useRef<HTMLHeadingElement>(null),[draft,setDraft]=useState(()=>roleDraft(catalogue)),[step,setStep]=useState(0),[modules,setModules]=useState<string[]>([]),[review,setReview]=useState(false),mutation=useRoleMutation();
+ const dialog=useRef<HTMLDialogElement>(null),heading=useRef<HTMLHeadingElement>(null),[draft,setDraft]=useState(()=>roleDraft(catalogue)),[step,setStep]=useState(0),[modules,setModules]=useState<Array<string>>([]),[review,setReview]=useState(false),mutation=useRoleMutation();
  const steps=['Role info','Select categories','Permissions','Review & confirm'];
  useEffect(()=>{dialog.current?.showModal();},[]);
  useEffect(()=>{heading.current?.focus();},[step]);

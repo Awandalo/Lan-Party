@@ -12,7 +12,7 @@ const memberColumns = `u.id AS userId,n.nickname,CAST(m.member_number AS TEXT) A
 interface Member {userId: string; nickname: string | null; memberNumber: string; status: string}
 class InvalidQuery extends Error {}
 function invalid(): never {throw new InvalidQuery();}
-async function roles(db: D1Database, ids: string[]) {
+async function roles(db: D1Database, ids: Array<string>) {
  if (!ids.length) {return [];}
  return (await db.prepare(`SELECT ur.user_id AS userId,r.code,r.name,r.is_active AS active
  FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id IN (${ids.map(()=>'?').join(',')})

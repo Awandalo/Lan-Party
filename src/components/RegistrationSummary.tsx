@@ -3,7 +3,7 @@ import {registrationDate} from '../lib/event-registration';
 import './RegistrationSummary.css';
 function CalendarIcon(){return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>;}
 const dayLabel=(day:string)=>new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
-export default function RegistrationSummary({people,places}:{people:{id:string;name:string;days:string[]}[];places:RegistrationPlace[]}){
+export default function RegistrationSummary({people,places}:{people:Array<{id:string;name:string;days:Array<string>}>;places:Array<RegistrationPlace>}){
  return <div className="registration-person-summaries">{people.map(person=>{
   const confirmed=person.days.filter(day=>places.some(p=>p.personId===person.id&&p.day===day&&p.status==='confirmed')).length;
   const waiting=person.days.filter(day=>places.some(p=>p.personId===person.id&&p.day===day&&p.status==='waitlisted')).length;

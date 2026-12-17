@@ -223,11 +223,13 @@ test('persistent forgot/reset admission bounds email/IP/global abuse and accepts
     const email = 'a'.repeat(64) + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(56) + '.test';
     assert.equal(email.length, 254); assert.equal((await request('forgot-password', { email })).status, 202);
   });
-  for (const action of ['forgot-password', 'reset-password']) {await local(async ({ request }) => {
+  for (const action of ['forgot-password', 'reset-password']) {
     const input = i => action === 'forgot-password' ? { email: `missing${i}@example.test` } : { userId: randomUUID(), token: 'aa'.repeat(32), password: newPassword };
-    const responses = await Promise.all(Array.from({ length: 8 }, (_, i) => request(action, input(i), { 'CF-Connecting-IP': '203.0.113.50' })));
-    assert.equal(responses.filter(r => r.status === 429).length, 3);
-  });}
+    await local(async ({ request }) => {
+      const responses = await Promise.all(Array.from({ length: 8 }, (_, i) => request(action, input(i), { 'CF-Connecting-IP': '203.0.113.50' })));
+      assert.equal(responses.filter(r => r.status === 429).length, 3);
+    });
+  }
   await local(async ({ request, db }) => {
     for (let i = 0; i < 30; i++) {assert.equal((await request('forgot-password', { email: `missing${i}@example.test` })).status, 202);}
     assert.equal((await request('forgot-password', { email: 'last@example.test' })).status, 429);

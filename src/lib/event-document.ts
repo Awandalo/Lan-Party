@@ -1,8 +1,8 @@
 import {eventLines,eventLink} from './event-content';
 export interface EventMark {type:string;attrs?:{href:string}}
-export interface EventNode {type:string;text?:string;attrs?:Record<string,unknown>;marks?:EventMark[];content?:EventNode[]}
+export interface EventNode {type:string;text?:string;attrs?:Record<string,unknown>;marks?:Array<EventMark>;content?:Array<EventNode>}
 const block=['paragraph','heading','bulletList','orderedList','table'];
-const children:Record<string,string[]>={doc:block,paragraph:['text','hardBreak'],heading:['text','hardBreak'],bulletList:['listItem'],orderedList:['listItem'],listItem:['paragraph','bulletList','orderedList'],table:['tableRow'],tableRow:['tableCell','tableHeader'],tableCell:['paragraph','heading','bulletList','orderedList'],tableHeader:['paragraph','heading','bulletList','orderedList']};
+const children:Record<string,Array<string>>={doc:block,paragraph:['text','hardBreak'],heading:['text','hardBreak'],bulletList:['listItem'],orderedList:['listItem'],listItem:['paragraph','bulletList','orderedList'],table:['tableRow'],tableRow:['tableCell','tableHeader'],tableCell:['paragraph','heading','bulletList','orderedList'],tableHeader:['paragraph','heading','bulletList','orderedList']};
 function object(value:unknown):value is Record<string,unknown>{return !!value&&typeof value==='object'&&!Array.isArray(value);}
 // Rebuild an allowlisted document; never trust attributes from the browser editor.
 export function validateEventDocument(raw:unknown):EventNode {
@@ -63,7 +63,7 @@ export function validateEventDocument(raw:unknown):EventNode {
 }
 // Root is intentionally separate from editor-supplied block types.
 children.root=['doc'];
-function legacyInline(source:string):EventNode[]{
+function legacyInline(source:string):Array<EventNode>{
  return source.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^\s)]+\))/g).filter(Boolean).map(part=>{
   if(part.startsWith('**')&&part.endsWith('**')){return {type:'text',text:part.slice(2,-2),marks:[{type:'bold'}]};}
   if(part.startsWith('*')&&part.endsWith('*')){return {type:'text',text:part.slice(1,-1),marks:[{type:'italic'}]};}
@@ -73,7 +73,7 @@ function legacyInline(source:string):EventNode[]{
 }
 export function eventDocument(source:string):EventNode{
  try{const value=JSON.parse(source);if(value?.type==='doc'){return validateEventDocument(value);}}catch{/* Historical plain descriptions remain text, never HTML. */}
- const content:EventNode[]=[];
+ const content:Array<EventNode>=[];
  for(const line of eventLines(source)){
   const paragraph:EventNode={type:'paragraph',content:legacyInline(line.text)};
   if(line.kind==='bullet'||line.kind==='number'){

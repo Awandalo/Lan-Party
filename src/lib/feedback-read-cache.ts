@@ -13,7 +13,7 @@ export class FeedbackReadCache {
  constructor(private readonly clock:()=>number=Date.now) {}
  subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};
  get=(path:string)=>{
-  const result=this.entries.get(path),data=result?.data as {request?:{closedAt:number|null};requests?:{closedAt:number|null}[]}|undefined;
+  const result=this.entries.get(path),data=result?.data as {request?:{closedAt:number|null};requests?:Array<{closedAt:number|null}>}|undefined;
   // A return visit must not resurrect a thread past its exact visibility cutoff.
   const items=data?.requests??(data?.request?[data.request]:[]);
   return items.some(i=>i.closedAt!==null&&this.clock()>=i.closedAt*1000+2_592_000_000)?undefined:result;

@@ -13,7 +13,7 @@ let revoked=false,revision=0,mutations=0,signedOut=false;
 let memberState=params.get('account')==='deactivated'?'deactivated':'active',memberVersion=0,invitationId:string|null=null;
 const commandResults=new Map<string,string>();
 const recipientScenario=params.get('reactivation');let recipientClaims=0,recipientCompletions=0,recipientInspections=0,recipientClaimed=false,recipientVerified=false;
-const requests:{path:string;start:number;end?:number}[]=[],delay=Math.min(3000,Math.max(0,Number(params.get('delay')??100)));
+const requests:Array<{path:string;start:number;end?:number}>=[],delay=Math.min(3000,Math.max(0,Number(params.get('delay')??100)));
 const actor='10000000-0000-4000-8000-000000000001',target='10000000-0000-4000-8000-000000000002';
 const roles=[{id:'1ff3ba6a-1567-4b90-bd5f-74d4d35a7ca7',code:'admin',name:'Administrator',description:'Built-in',isActive:1,isProtected:1},{id:'193e06d9-4dfa-4ef9-80f2-9d457b6b7b5f',code:'user',name:'User',description:'Built-in',isActive:1,isProtected:0},{id:'20000000-0000-4000-8000-000000000001',code:'fictional_news',name:'Fictional News Team',description:'Fictional team',isActive:1,isProtected:0}];
 const permissions=['news.create','users.view','roles.manage','roles.protect_admin','events.create','events.update','events.publish','events.cancel','events.manage_registrations','news.update','news.publish','news.archive','locations.manage','users.manage'].map((code,i)=>({id:'30000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),code,description:({
@@ -25,7 +25,7 @@ let mappings=[{roleId:roles[2].id,permissionId:permissions[0].id,grantedAt:0}];
 roles.push({id:'20000000-0000-4000-8000-000000000002',code:'fictional_events',name:'Fictional Event Planner',description:'Fictional event planning role',isActive:1,isProtected:0});
 mappings.push({roleId:roles[3].id,permissionId:permissions.find(p=>p.code==='events.create')!.id,grantedAt:0});
 const assignments=[{roleId:roles[1].id,assignedAt:0}];
-const entries:{sequence:string;operationId:string;occurredAt:number;actorId:string;operation:string;roleId:string;accountId:string|null;delta:string}[]=[
+const entries:Array<{sequence:string;operationId:string;occurredAt:number;actorId:string;operation:string;roleId:string;accountId:string|null;delta:string}>=[
  {sequence:'2',operationId:'40000000-0000-4000-8000-000000000002',occurredAt:1_793_361_600,actorId:actor,operation:'membership.add',roleId:roles[1].id,accountId:target,delta:JSON.stringify({assigned:{before:false,after:true}})},
  {sequence:'1',operationId:'40000000-0000-4000-8000-000000000001',occurredAt:1_793_300_000,actorId:actor,operation:'role.update',roleId:roles[2].id,accountId:null,delta:JSON.stringify({fields:['description'],active:{before:1,after:1},protected:{before:0,after:0},permissions:{before:[],after:[permissions[0].id]}})}
 ];

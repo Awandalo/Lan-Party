@@ -42,5 +42,5 @@ export async function polls(request:Request,env:AuthenticationEnvironment){
    env.DB.prepare('INSERT INTO news_poll_selections(poll_id,user_id,option_id) SELECT ?,?,value FROM json_each(?)').bind(id,account.userId,JSON.stringify(raw.selection)),
   ]);
   return reply(200,await own(env.DB,id,account.userId,poll.revision,digest));
- }catch(e){if(e instanceof NewsError){return reply(e.status,{error:e.message});}return /poll ballot conflict|malformed JSON|constraint|Single choice/i.test(String(e))?reply(409,{error:'Your vote or poll changed. Reload before saving'}):reply(503,{error:'Vote could not be confirmed. Reload to check before retrying'});}
+ }catch(error){if(error instanceof NewsError){return reply(error.status,{error:error.message});}return /poll ballot conflict|malformed JSON|constraint|Single choice/i.test(String(error))?reply(409,{error:'Your vote or poll changed. Reload before saving'}):reply(503,{error:'Vote could not be confirmed. Reload to check before retrying'});}
 }

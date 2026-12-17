@@ -1,8 +1,8 @@
-export interface ReviewPerson {registrationId:string;owner:string;id:string;name:string;kind:string;confirmed:string[];days:string[];complimentary?:boolean}
+export interface ReviewPerson {registrationId:string;owner:string;id:string;name:string;kind:string;confirmed:Array<string>;days:Array<string>;complimentary?:boolean}
 export interface EventReviewData {
- finalized?:boolean;skipPaymentEmails?:boolean;revision:number;ended:boolean;open:boolean;canFinance:boolean;rentalCents:number;days:string[];people:ReviewPerson[];
- anonymousDays:{date:string;total:number}[];anonymousPeople:number;deletedAccounts:number;
- settings?:{payment_url:string;instructions:string};activity:{action:string;personName:string|null;reason:string;detail:string;occurredAt:number}[];
+ finalized?:boolean;skipPaymentEmails?:boolean;revision:number;ended:boolean;open:boolean;canFinance:boolean;rentalCents:number;days:Array<string>;people:Array<ReviewPerson>;
+ anonymousDays:Array<{date:string;total:number}>;anonymousPeople:number;deletedAccounts:number;
+ settings?:{payment_url:string;instructions:string};activity:Array<{action:string;personName:string|null;reason:string;detail:string;occurredAt:number}>;
 }
 export class EventReviewRequestError extends Error {
  constructor(public status:number,message:string){super(message);}

@@ -22,9 +22,9 @@ async function plan(db:D1Database,id:string,userId:string){
  const review=await reviewSnapshot(db,id,userId);
  const bills=(await db.prepare(`SELECT b.id,b.owner_id,b.lines,b.total_cents,u.email,coalesce(n.nickname,'Member') AS name,p.draft FROM event_bills b JOIN users u ON u.id=b.owner_id LEFT JOIN user_nicknames n ON n.user_id=u.id JOIN registrations r ON r.event_id=b.event_id AND r.user_id=b.owner_id JOIN event_registration_parties p ON p.registration_id=r.id WHERE b.event_id=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) ORDER BY b.id`).bind(id).all<Record<string,unknown>>()).results;
  const records=(await db.prepare('SELECT bill_id,recipient_key,state FROM event_payment_info_emails WHERE bill_id IN (SELECT id FROM event_bills WHERE event_id=?)').bind(id).all<{bill_id:string;recipient_key:string;state:Recipient['state']}>()).results;
- const recipients:Recipient[]=[];
+ const recipients:Array<Recipient>=[];
  for(const bill of bills){
-  const lines=JSON.parse(String(bill.lines)) as BillLine[],owner=String(bill.owner_id),billId=String(bill.id),name=String(bill.name);
+  const lines=JSON.parse(String(bill.lines)) as Array<BillLine>,owner=String(bill.owner_id),billId=String(bill.id),name=String(bill.name);
   if(!lines.length){continue;}
   const info:PaymentInfo={name,event:String(review.snapshot.meta.title),dailyRateCents:Number(final.daily_rate_cents),lines,totalCents:Number(bill.total_cents),paymentUrl:String(final.payment_url),instructions:String(final.instructions)};
   const add=(recipientKey:string,email:string,name:string,kind:Recipient['kind'],info:PaymentInfo)=>{recipients.push({key:billId+':'+recipientKey,billId,recipientKey,owner,email:emailAddress(email).toLowerCase(),name,kind,info,state:records.find(r=>r.bill_id===billId&&r.recipient_key===recipientKey)?.state??'ready'});};
@@ -43,7 +43,7 @@ async function plan(db:D1Database,id:string,userId:string){
  return {revision:review.snapshot.state.revision,previewToken,missingInstructions:!final.payment_url&&!final.instructions,recipients};
 }
 function publicPreview(value:Awaited<ReturnType<typeof plan>>):PaymentInfoPreview{return {...value,recipients:value.recipients.map(({key,name,email,kind,info,state})=>({key,name,email,kind,text:paymentInfoText(info),state}))};}
-export function paymentInfoSendBlock(request:Request,env:AuthenticationEnvironment,recipients:{email:string;state:string}[]){
+export function paymentInfoSendBlock(request:Request,env:AuthenticationEnvironment,recipients:Array<{email:string;state:string}>){
  if(!hostedDev(request,env)){return undefined;}
  try{for(const recipient of recipients){if(['ready','failed'].includes(recipient.state)){assertDevEmailRecipient(env,recipient.email);}}}
  catch(error){if(error instanceof DevEmailPolicyError){return 'DEV email sending is blocked: a recipient is not approved for DEV, or DEV email settings are unavailable. Check the recipient addresses. Nothing was sent by this action.';}throw error;}
@@ -67,7 +67,7 @@ export async function paymentInfoAction(request:Request,env:AuthenticationEnviro
   statements.push(env.DB.prepare(`INSERT INTO event_payment_info_emails(bill_id,recipient_key,state,attempt,operation_id,updated_at) VALUES (?,?,'sending',1,?,unixepoch()) ON CONFLICT(bill_id,recipient_key) DO UPDATE SET state='sending',attempt=attempt+1,operation_id=excluded.operation_id,provider_id=NULL,updated_at=unixepoch() WHERE state='failed' AND ?=1`).bind(r.billId,r.recipientKey,raw.operationId,raw.retryFailed?1:0),env.DB.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('Payment email conflict') END"));
  }
  statements.push(env.DB.prepare(`INSERT INTO event_activity(operation_id,occurred_at,actor_id,event_id,event_reference,event_title,operation,fields) SELECT ?,unixepoch(),?,id,id,title,'event.update','["payment-info email"]' FROM events WHERE id=?`).bind(raw.operationId,userId,id));
- try{await env.DB.batch(statements);}catch(e){if(/malformed JSON|UNIQUE|Payment email conflict/.test(String(e))){throw new EventError(409,'Payment email request changed or was already processed. Check again');}throw e;}
+ try{await env.DB.batch(statements);}catch(error){if(/malformed JSON|UNIQUE|Payment email conflict/.test(String(error))){throw new EventError(409,'Payment email request changed or was already processed. Check again');}throw error;}
  let stopped=false;
  for(const r of pending){
   let state:'sent'|'failed'|'unknown',providerId:string|null=null;
@@ -83,7 +83,7 @@ export async function paymentInfoAction(request:Request,env:AuthenticationEnviro
     }
    }
    }
-  }catch(e){state=e instanceof EmailDeliveryError?e.outcome:e instanceof DevEmailPolicyError||e instanceof DevEmailBudgetExceeded?'failed':'unknown';}
+  }catch(error){state=error instanceof EmailDeliveryError?error.outcome:error instanceof DevEmailPolicyError||error instanceof DevEmailBudgetExceeded?'failed':'unknown';}
   if(state!=='sent'){stopped=true;}
   await env.DB.prepare("UPDATE event_payment_info_emails SET state=?,provider_id=?,updated_at=unixepoch() WHERE bill_id=? AND recipient_key=? AND operation_id=? AND state='sending'").bind(state,providerId,r.billId,r.recipientKey,raw.operationId).run();
  }

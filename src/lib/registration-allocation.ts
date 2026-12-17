@@ -1,18 +1,18 @@
 // Shared pure allocation policy. Worker callers enforce authentication and atomic persistence.
 import type {RegistrationDraft,RegistrationPlace} from './event-registration';
 export interface Party extends RegistrationDraft {owner:string;active:boolean}
-export interface Group {owner:string;day:string;people:string[];sequence:number}
-export interface PreviewRegistrationState {revision:number;sequence:number;open:boolean;ended:boolean;cancelled:boolean;capacity:number;days:string[];maxGuests:number;parties:Party[];confirmed:Group[];waiting:Group[];notices:{owner:string;action:string}[]}
+export interface Group {owner:string;day:string;people:Array<string>;sequence:number}
+export interface PreviewRegistrationState {revision:number;sequence:number;open:boolean;ended:boolean;cancelled:boolean;capacity:number;days:Array<string>;maxGuests:number;parties:Array<Party>;confirmed:Array<Group>;waiting:Array<Group>;notices:Array<{owner:string;action:string}>}
 export type PreviewCommand={action:'save';owner:string;draft:RegistrationDraft}|{action:'cancel';owner:string}|{action:'open'|'close'|'end'|'cancel-event'}|{action:'capacity';capacity:number};
 export function remaining(s:PreviewRegistrationState,day:string){return s.capacity-s.confirmed.filter(g=>g.day===day).reduce((n,g)=>n+g.people.length,0);}
 const email=(value:string)=>value.trim().toLowerCase();
-export function confirmedMembers(s:PreviewRegistrationState,members:{id:string;name:string}[],day:string|null){
+export function confirmedMembers(s:PreviewRegistrationState,members:Array<{id:string;name:string}>,day:string|null){
  return members.flatMap(member=>{
   const dates=s.days.filter(date=>(day===null||date===day)&&s.confirmed.some(group=>group.owner===member.id&&group.day===date&&group.people.includes(member.id)));
   return dates.length?[{...member,days:dates}]:[];
  });
 }
-export function ownPlaces(s:PreviewRegistrationState,owner:string):RegistrationPlace[]{
+export function ownPlaces(s:PreviewRegistrationState,owner:string):Array<RegistrationPlace>{
  return [...s.confirmed.flatMap(g=>g.owner===owner?g.people.map(personId=>({personId,day:g.day,status:'confirmed' as const})):[]),...s.waiting.filter(g=>g.owner===owner).flatMap(g=>g.people.map(personId=>({personId,day:g.day,status:'waitlisted' as const,position:s.waiting.filter(other=>other.day===g.day&&other.sequence<g.sequence).length+1})))];
 }
 export function changeRegistration(input:PreviewRegistrationState,revision:number,command:PreviewCommand):PreviewRegistrationState {
@@ -38,7 +38,7 @@ export function changeRegistration(input:PreviewRegistrationState,revision:numbe
    s.confirmed=s.confirmed.filter(g=>g.owner!==owner);s.waiting=s.waiting.filter(g=>g.owner!==owner);
    s.notices.push({owner,action:'registration cancelled'});
   }else if(command.action==='save'){
-   const draft=structuredClone(command.draft),validDays=(days:string[])=>Array.isArray(days)&&days.length>0&&new Set(days).size===days.length&&days.every(day=>s.days.includes(day));
+   const draft=structuredClone(command.draft),validDays=(days:Array<string>)=>Array.isArray(days)&&days.length>0&&new Set(days).size===days.length&&days.every(day=>s.days.includes(day));
    if(!validDays(draft.days)||!Array.isArray(draft.guests)||draft.guests.length>s.maxGuests){throw Error('Choose valid attendance days and respect the guest limit.');}
    const identifiers=new Set<string>(),emails=new Set<string>();
    for(const guest of draft.guests){
@@ -48,7 +48,7 @@ export function changeRegistration(input:PreviewRegistrationState,revision:numbe
     if(emails.has(guest.email)||s.parties.some(p=>p.active&&p.owner!==owner&&p.guests.some(g=>email(g.email)===guest.email))){throw Error('A guest email cannot be used for this event. Check the details or contact the organizer.');}
     emails.add(guest.email);
    }
-   const requests=new Map<string,string[]>([[owner,draft.days],...draft.guests.map(g=>[g.id,g.days] as [string,string[]])]);
+   const requests=new Map<string,Array<string>>([[owner,draft.days],...draft.guests.map(g=>[g.id,g.days] as [string,Array<string>])]);
    if(identifiers.has(owner)){throw Error('Invalid guest identifier.');}
    // Keep existing places and queue positions; remove only deselected people/days.
    for(const list of [s.confirmed,s.waiting]){for(const group of list.filter(g=>g.owner===owner)){group.people=group.people.filter(person=>requests.get(person)?.includes(group.day));}}

@@ -242,9 +242,10 @@ test('restricted recovery shares fail-closed DEV matrix and never makes aliases 
  },{overrides});}
 });
 
+const request=(origin,headers={})=>new Request(origin+'/api/auth/mfa/status',{headers});
+
 test('explicit PROD identity cannot authorize DEV and DEV/default identities cannot authorize PROD',()=>{
  const prodOrigin='https://www.lan-party.club',prod={...config,AUTH_ENVIRONMENT:'prod',AUTH_PUBLIC_ORIGIN:prodOrigin,AUTH_SESSION_MODE:'hosted-prod'};
- const request=(origin,headers={})=>new Request(origin+'/api/auth/mfa/status',{headers});
  assert.equal(gates.prod.mfaManagementEnvironment(request(prodOrigin),prod),'prod');
  for(const bundle of ['dev','default','wrong']){assert.equal(gates[bundle].mfaManagementEnvironment(request(prodOrigin),prod),null);}
  assert.equal(gates.prod.mfaManagementEnvironment(request(origin),config),null);

@@ -70,7 +70,7 @@ export async function writeNews(db:D1Database,userId:string,digest:string,raw:Re
   if(typeof raw.title!=='string'||!raw.title.trim()||raw.title.length>160||/[\u0000-\u001f\u007f]/.test(raw.title)){throw new NewsError(400,'Enter a title up to 160 characters');}title=raw.title.trim();
   if(raw.language!==undefined&&!isNewsLanguage(raw.language)){throw new NewsError(400,'Choose Dutch or English');}
   if(!storesLanguage&&language==='en'){throw new NewsError(503,'English content selection is awaiting a database update');}
-  let doc:EventNode;try{doc=validateEventDocument(raw.content);}catch(e){throw new NewsError(400,(e as Error).message);}
+  let doc:EventNode;try{doc=validateEventDocument(raw.content);}catch(error){throw new NewsError(400,(error as Error).message);}
   content=JSON.stringify(doc);excerpt=Array.from(newsText(doc)).slice(0,180).join('');
   if(old?.status==='published'&&!oldPoll&&!excerpt){throw new NewsError(400,'Published posts need content');}
  }
@@ -82,7 +82,7 @@ export async function writeNews(db:D1Database,userId:string,digest:string,raw:Re
  if(action==='unpublish'&&old?.status!=='published'){throw new NewsError(409,'Article is not published');}
  if(action==='delete'&&raw.confirmation!==old?.title){throw new NewsError(400,'Confirm the article title before deleting');}
  if(oldPoll?.locked&&action==='update'&&(title!==old?.title||draft&&(draft.mode!==oldPoll.mode||JSON.stringify(draft.options)!==JSON.stringify(oldPoll.options.map(o=>o.label))))){throw new NewsError(400,'Question, voting mode and choices lock after the first vote');}
- const statements:D1PreparedStatement[]=[];
+ const statements:Array<D1PreparedStatement>=[];
  const current=`coalesce((SELECT max(sequence) FROM news_activity WHERE article_id=news_articles.id),0)=?`;
  if(action==='create'){
   const stem=title.normalize('NFKD').replaceAll(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll(/[^a-z0-9]+/g,'-').replaceAll(/^-|-$/g,'').slice(0,60).replace(/-$/,'')||'news';

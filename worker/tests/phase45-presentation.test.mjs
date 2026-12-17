@@ -32,11 +32,12 @@ test('User Log cache never applies late records after role loss or identity swit
   resolve({data:{entries:['private']},message:''});await new Promise(r=>{ setImmediate(r); });assert.equal(cache.get('/api/manage/user-activity'),undefined);
  }
 });
+const read=()=>Promise.resolve({data:{private:'fictional'},message:''});
+
 test('effective-authority fingerprint changes clear member and log caches despite identical sections and session',async()=>{
  const state={session:{account:{userId:'fictional'},csrfToken:'proof'},status:'ready',access:{status:'ready',sections:['users','roles','userActivity'],authorization:'a'.repeat(64)}};
  for(const cache of [new MemberReadCache(),new RoleReadCache()]){
   cache.synchronize(state);
-  const read=()=>Promise.resolve({data:{private:'fictional'},message:''});
   if(cache instanceof MemberReadCache){cache.read('private',read);}else {cache.read('private','userActivity',read);}
   await new Promise(r=>{ setImmediate(r); });assert.ok(cache.get('private').data);
   cache.synchronize({...state,access:{...state.access,authorization:'b'.repeat(64)}});assert.equal(cache.get('private'),undefined);

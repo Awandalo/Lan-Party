@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {createRequire,Module} from 'node:module';
 import {test} from 'node:test';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('wrangler/package.json'))('esbuild');
-const bundle=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import {MemoryRouter} from 'react-router';import EventOverviewActions from './src/components/EventOverviewActions';import EventSections from './src/components/EventSections';export {eventMenuPosition} from './src/components/EventActionsMenu';export const render=(row,access,pending=false)=>renderToStaticMarkup(<MemoryRouter><EventOverviewActions row={row} access={access} onDelete={()=>{}} onDuplicate={()=>{}} onEdit={()=>{}} onLifecycle={()=>{}} onRegistration={()=>{}} onFinish={()=>{}} pending={pending}/></MemoryRouter>);export const sections=()=>renderToStaticMarkup(<EventSections/>);`},bundle:true,packages:'external',platform:'node',format:'cjs',write:false,loader:{'.css':'empty'}});
-const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(process.cwd());mod._compile(bundle.outputFiles[0].text,import.meta.filename);const {render,sections,eventMenuPosition}=mod.exports;
+const bundle=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import {MemoryRouter} from 'react-router';import EventOverviewActions from './src/components/EventOverviewActions';import EventSections from './src/components/EventSections';export {createRegistrationDeadline} from './src/lib/event-registration-deadline';export {eventMenuPosition} from './src/components/EventActionsMenu';export const render=(row,access,pending=false)=>renderToStaticMarkup(<MemoryRouter><EventOverviewActions row={row} access={access} onDelete={()=>{}} onDuplicate={()=>{}} onEdit={()=>{}} onLifecycle={()=>{}} onRegistration={()=>{}} onFinish={()=>{}} pending={pending}/></MemoryRouter>);export const sections=()=>renderToStaticMarkup(<EventSections/>);`},bundle:true,packages:'external',platform:'node',format:'cjs',write:false,loader:{'.css':'empty'}});
+const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(process.cwd());mod._compile(bundle.outputFiles[0].text,import.meta.filename);const {render,sections,eventMenuPosition,createRegistrationDeadline}=mod.exports;
 const row={id:'20000000-0000-4000-8000-000000000001',revision:0,status:'draft',listed:0,registrationHistory:0},all={canCreate:true,canUpdate:true,canDelete:true,canPublish:true,canCancel:true},none=Object.fromEntries(Object.keys(all).map(k=>[k,false]));
 test('Overview groups secondary actions in a closed accessible menu and retains the primary edit control',()=>{
  const html=render(row,all);assert.ok(html.includes('aria-haspopup="menu" aria-expanded="false"'));assert.ok(html.includes('aria-label="Event actions" aria-hidden="true" inert=""'));assert.equal((html.match(/role="menuitem"/g)??[]).length,4);
@@ -21,6 +21,33 @@ test('registration menu follows current status, explicit permission, event lifec
  assert.ok(render(published,access,true).includes('A change is being saved.'));
  for(const event of [{...published,status:'draft'},{...published,status:'cancelled'},{...published,status:'archived'},{...published,endsAt:1},{...published,revision:null}]){assert.equal(render(event,access).includes('Reopen registration'),false);}
  assert.equal(render(published,none).includes('Reopen registration'),false);
+});
+test('the event deadline notifies the menu to remove registration controls without a refresh',({mock})=>{
+ const now=Date.UTC(2030,10,1,18);
+ mock.timers.enable({apis:['Date','setTimeout'],now});
+ const event={...row,status:'published',registrationStatus:'closed',endsAt:(now+1000)/1000};
+ const access={...all,canManageRegistrations:true};
+ const deadline=createRegistrationDeadline(event.endsAt);
+ let html=render(event,access);
+ let updates=0;
+ const unsubscribe=deadline.subscribe(()=>{
+  updates++;
+  html=render(event,access);
+ });
+ try {
+  assert.ok(html.includes('Reopen registration'));
+  mock.timers.tick(999);
+  assert.equal(updates,0);
+  assert.equal(deadline.getSnapshot(),true);
+  mock.timers.tick(1);
+  assert.equal(updates,1);
+  assert.equal(deadline.getSnapshot(),false);
+  assert.equal(html.includes('Reopen registration'),false);
+  assert.ok(html.includes('Finish event'));
+  assert.equal(render({...event,registrationStatus:'open'},access).includes('Close registration'),false);
+ } finally {
+  unsubscribe();
+ }
 });
 test('history and current permissions control menu availability without bypassing disabled actions',()=>{
  const history=render({...row,registrationHistory:1},all);assert.equal((history.match(/ disabled=""/g)??[]).length,1);assert.equal((history.match(/Unavailable: this event has registration history./g)??[]).length,1);

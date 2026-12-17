@@ -9,7 +9,7 @@ export function eventMenuPosition(rect:{top:number;bottom:number;left:number},sp
  return {above:flip,height,left:Math.max(12,Math.min(rect.left,space.width-12-space.menuWidth)),top:flip?rect.top-space.gap-Math.min(height,space.menuHeight):rect.bottom+space.gap};
 }
 
-export default function EventActionsMenu({actions,label='Actions',menuLabel='Event actions',disabled=false}:{actions:EventMenuAction[];label?:string;menuLabel?:string;disabled?:boolean}){
+export default function EventActionsMenu({actions,label='Actions',menuLabel='Event actions',disabled=false}:{actions:Array<EventMenuAction>;label?:string;menuLabel?:string;disabled?:boolean}){
  const id=useId(),root=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null),menu=useRef<HTMLDivElement>(null),initial=useRef(0);
  const [open,setOpen]=useState(false),[position,setPosition]=useState({above:false,height:320,left:0,top:0});
  const enabled=()=>Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')??[]);

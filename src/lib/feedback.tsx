@@ -10,8 +10,8 @@ export const progressStates=['new','under_review','planned','in_progress','compl
 export const feedbackLabel=(v:string)=>v.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
 export interface FeedbackItem {id:string;kind:'bug'|'feature';title:string;description?:string;decision:string;progress:string;revision:number;githubNumber:number|null;closedAt:number|null;createdAt:number;updatedAt:number;unread?:boolean;nickname?:string|null;memberNumber?:string|null}
 export interface FeedbackEvent {sequence:string;actorKind:string;anonymized:number;kind:string;body:string|null;delta:string|null;occurredAt:number}
-export interface FeedbackPage {requests:FeedbackItem[];nextCursor:string|null}
-export interface FeedbackDetail {request:FeedbackItem;events:FeedbackEvent[];nextBefore:string|null;through:string}
+export interface FeedbackPage {requests:Array<FeedbackItem>;nextCursor:string|null}
+export interface FeedbackDetail {request:FeedbackItem;events:Array<FeedbackEvent>;nextBefore:string|null;through:string}
 export function validFeedbackRead(value:unknown):boolean {
  if(!value||typeof value!=='object'){return false;}
  const data=value as Record<string,unknown>,item=(v:unknown)=>{if(!v||typeof v!=='object'){return false;}const r=v as FeedbackItem;return /^[a-f0-9-]{36}$/.test(r.id)&&typeof r.title==='string'&&['bug','feature'].includes(r.kind)&&decisions.includes(r.decision as typeof decisions[number])&&progressStates.includes(r.progress as typeof progressStates[number])&&Number.isSafeInteger(r.revision)&&r.revision>0;};

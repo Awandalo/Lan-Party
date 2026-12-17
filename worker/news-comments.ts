@@ -41,7 +41,7 @@ function payload(value: unknown) {
   return value as Record<string, unknown>;
 }
 
-function fields(input: Record<string, unknown>, expected: string[]) {
+function fields(input: Record<string, unknown>, expected: Array<string>) {
   if (Object.keys(input).length !== expected.length || expected.some(key => !Object.hasOwn(input, key))) {
     throw new NewsError(400, 'Invalid comment fields');
   }
@@ -109,8 +109,8 @@ async function changeComment(db: D1Database, articleId: string, viewer: NewsMemb
   if (action === 'edit' || action === 'redact') {
     const row = await db.prepare(`SELECT body ${find}`).bind(...identity).first<{ body: string }>();
     if (!row) {throw new NewsError(409, 'Comment or thread changed. Reload before trying again');}
-    const parts: StoredCommentPart[] = JSON.parse(row.body);
-    let revised: StoredCommentPart[];
+    const parts: Array<StoredCommentPart> = JSON.parse(row.body);
+    let revised: Array<StoredCommentPart>;
     if (action === 'edit') {revised = await editParts(parts, input.parts, secret, id);}
     else {
       reason = moderationReason(input.reason);

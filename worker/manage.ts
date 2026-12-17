@@ -46,10 +46,11 @@ async function administrationAuthority(db:D1Database,userId:string,now:number) {
   return {rolesReady,admin,newsInstalled,permissions:rows.results.map(row => row.code)};
 }
 
+const reply = (status: number, data: object) => Response.json(data, {
+  status, headers: {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'},
+});
+
 export async function manage(request: Request, env: AuthenticationEnvironment,ctx?:ExecutionContext): Promise<Response> {
-  const reply = (status: number, data: object) => Response.json(data, {
-    status, headers: {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'},
-  });
   const url = new URL(request.url);
   const members = url.pathname === '/api/manage/users' || url.pathname.startsWith('/api/manage/users/');
   const userLog=url.pathname==='/api/manage/user-activity';

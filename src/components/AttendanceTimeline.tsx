@@ -3,7 +3,7 @@ import type {RegistrationPlace} from '../lib/event-registration';
 import {registrationDate} from '../lib/event-registration';
 import './AttendanceTimeline.css';
 
-export default function AttendanceTimeline({days,places,confirmedLabel='Confirmed'}:{days:string[];places:Pick<RegistrationPlace,'day'|'status'|'position'>[];confirmedLabel?:string}){
+export default function AttendanceTimeline({days,places,confirmedLabel='Confirmed'}:{days:Array<string>;places:Array<Pick<RegistrationPlace,'day'|'status'|'position'>>;confirmedLabel?:string}){
  const confirmed=days.map((day,index)=>places.some(p=>p.day===day&&p.status==='confirmed')?index:-1).filter(index=>index>=0);
  const first=confirmed[0]??-1,last=confirmed.at(-1)??-1;
  const steps=days.map((day,index)=>{

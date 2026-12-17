@@ -19,7 +19,7 @@ export async function feedbackRead(db:D1Database,c:FeedbackContext,admin:boolean
  if(kind&&!['bug','feature'].includes(kind)||decision&&!feedbackDecisions.includes(decision as typeof feedbackDecisions[number])||progress&&!feedbackProgress.includes(progress as typeof feedbackProgress[number])||Array.from(search).length>120||/[\u0000-\u001f\u007f]/.test(search)){throw new FeedbackError(400,'Invalid filters');}
  const criteria=await feedbackHash([c.userId,admin,kind,decision,progress,search]);let time=Number.MAX_SAFE_INTEGER,last='ffffffff-ffff-ffff-ffff-ffffffffffff';
  if(params.has('cursor')){const m=/^v1:([a-f0-9]{64}):([0-9]{1,12}):([a-f0-9-]{36})$/.exec(params.get('cursor')!);if(!m||m[1]!==criteria){throw new FeedbackError(400,'Invalid cursor');}time=Number(m[2]);last=m[3];}
- const filters:string[]=[visibleFeedback],args:(string|number)[]=[c.userId,audience,audience];
+ const filters:Array<string>=[visibleFeedback],args:Array<string|number>=[c.userId,audience,audience];
  if(!admin){filters.push('f.owner_id=?');args.push(c.userId);}
  for(const [name,value] of [['kind',kind],['decision',decision],['progress',progress]]){if(value){filters.push('f.'+name+'=?');args.push(value);}}
  if(search){filters.push(String.raw`f.title LIKE ? ESCAPE '\'`);args.push('%'+search.replaceAll(/[\\%_]/g,String.raw`\$&`)+'%');}

@@ -231,6 +231,8 @@ test('concurrent remote revision changes fail without acknowledging new work', a
   source.detail = async () => ({ ...detail, updatedAt: 'CHANGED' });
   await assert.rejects(inspect(source, initial()), /changed_during_read/);
 });
+const extract = (value) => JSON.parse(/```json\n([\s\S]*?)\n```/.exec(value)[1]);
+
 test('manual check persists ignored journal, no-op is quiet, errors preserve revisions', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lan-party-monitor-'));
   const path = join(directory, 'GIT_ISSUES.md');
@@ -240,7 +242,6 @@ test('manual check persists ignored journal, no-op is quiet, errors preserve rev
     const before = await readFile(path, 'utf8');
     await assert.rejects(checkNow({ metadata: async () => { throw new Error('PRIVATE PROVIDER PAYLOAD'); } }, path));
     const after = await readFile(path, 'utf8');
-    const extract = (value) => JSON.parse(/```json\n([\s\S]*?)\n```/.exec(value)[1]);
     assert.deepEqual(extract(before).issues, extract(after).issues);
     assert.equal(extract(after).error.code, 'check_failed');
     assert.ok(!after.includes('PRIVATE PROVIDER PAYLOAD'));

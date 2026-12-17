@@ -11,7 +11,7 @@ export const groupIcons:Record<string,string>={events:'calendar',news:'news',use
 export function permissionLabel(code:string){return labels[code]??code.replaceAll(/[._]/g,' ');}
 export function groups(catalogue:Catalogue){return [...new Set(catalogue.permissions.map(p=>p.code.split('.')[0]))].sort();}
 export function assignedPermissions(catalogue:Catalogue,role?:Role){return catalogue.mappings.filter(m=>m.roleId===role?.id).map(m=>m.permissionId);}
-export function enabledGroups(catalogue:Catalogue,ids:string[]){return [...new Set(catalogue.permissions.filter(p=>ids.includes(p.id)).map(p=>p.code.split('.')[0]))];}
+export function enabledGroups(catalogue:Catalogue,ids:Array<string>){return [...new Set(catalogue.permissions.filter(p=>ids.includes(p.id)).map(p=>p.code.split('.')[0]))];}
 // One saved-role rule for all surfaces. Only the genuine built-in Administrator
 // gets a shield; custom protection is a separate lock badge, never authority.
 export function roleIcon(catalogue:Catalogue,role:Role){
@@ -20,7 +20,7 @@ export function roleIcon(catalogue:Catalogue,role:Role){
  const categories=enabledGroups(catalogue,assignedPermissions(catalogue,role));
  return categories.length===1&&categories[0]!=='roles'?groupIcons[categories[0]]??'grid':'grid';
 }
-export interface RoleDraft {code:string;name:string;description:string;active:boolean;protected:boolean;permissionIds:string[]}
+export interface RoleDraft {code:string;name:string;description:string;active:boolean;protected:boolean;permissionIds:Array<string>}
 export function roleDraft(catalogue:Catalogue,role?:Role):RoleDraft{return {code:role?.code??'',name:role?.name??'',description:role?.description??'',active:role?!!role.isActive:true,protected:!!role?.isProtected,permissionIds:assignedPermissions(catalogue,role)};}
 // Normalize role metadata only; credentials and other form values must retain their own rules.
 export function normalizeRoleDraft(draft:RoleDraft):RoleDraft{return {...draft,code:draft.code.trim(),name:draft.name.trim(),description:draft.description.trim()};}
