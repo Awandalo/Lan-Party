@@ -27,7 +27,7 @@ export class EventPanelReads {
   }).then(data=>{
    if(entry.abort.signal.aborted||this.entries.get(panel)!==entry){throw new DOMException('Event access changed','AbortError');}
    entry.data=data;entry.at=this.clock();entry.pending=undefined;return data;
-  }).catch(error=>{
+  }).catch((error:unknown)=>{
    // A late response must not invalidate newer reads after an event/session switch.
    if(this.entries.get(panel)===entry){this.invalidate();}
    throw error;

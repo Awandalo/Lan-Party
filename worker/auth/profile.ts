@@ -46,7 +46,7 @@ export async function accountProfile(request:Request,env:AuthenticationEnvironme
    if(!input||Array.isArray(input)||Object.keys(input).sort().join(',')!=='firstName,lastName,nickname,prefixId,revision'||typeof input.revision!=='string'||!/^[a-f0-9]{64}$/.test(input.revision)){throw Error();}
    nickname=validateNickname(input.nickname).display;firstName=privateName(input.firstName);lastName=privateName(input.lastName);
    if(input.prefixId!==null&&(typeof input.prefixId!=='string'||input.prefixId!==current.prefixId&&!NAME_PREFIXES.some(p=>p.id===input.prefixId))){throw Error();}
-   prefixId=input.prefixId as string|null;
+   prefixId=input.prefixId;
   }catch{return reply(400,{error:'Check your display name, first and last names, and chosen prefix.'});}
   if(input.revision!==result.revision){return reply(409,{error:'Your profile changed elsewhere. Reload before saving.'});}
   if(nickname!==current.nickname&&!result.canChangeNickname){return reply(409,{error:'Your display name can be changed once every 14 days. Other profile details can still be updated.'});}

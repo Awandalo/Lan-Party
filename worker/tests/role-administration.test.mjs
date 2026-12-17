@@ -61,7 +61,7 @@ test('stale editors, concurrent role changes and replayed operation IDs cannot p
  const a=await f.user({genuine:true});const c=await catalogue(f,a);
  const body={action:'create',revision:c.revision,operationId:randomUUID(),code:'fictional_concurrent',name:'Fictional',description:'',active:true,protected:false,permissionIds:[]};
  const responses=await Promise.all([call(f,a,'manage/roles',body),call(f,a,'manage/roles',{...body,operationId:randomUUID(),code:'fictional_second'})]);
- assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);assert.equal(await f.sql('SELECT count(*) n FROM role_activity').first('n'),1);
+ assert.deepEqual(responses.map(r=>r.status).sort((a,b)=>a-b),[200,409]);assert.equal(await f.sql('SELECT count(*) n FROM role_activity').first('n'),1);
  assert.equal((await call(f,a,'manage/roles',body)).status,409);
 }));
 test('two administrators removing each other concurrently preserve at least one genuine administrator',()=>local(async f=>{
@@ -176,7 +176,7 @@ test('sequential multi-role edits and admin disable preserve per-operation audit
  }
  const disable=await f.request('auth/lifecycle/command',a,{userId:u.id,action:'disable',version:member.version,issuedAt:member.issuedAt,invitationId:member.invitationId,operationId:randomUUID()},headers(a));assert.equal(disable.status,200,await disable.clone().text());
  assert.equal(await f.sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'disabled');
- assert.deepEqual((await f.sql('SELECT role_id FROM user_roles WHERE user_id=? ORDER BY role_id',u.id).all()).results.map(r=>r.role_id).sort(),ids.slice(1).sort());
+ assert.deepEqual((await f.sql('SELECT role_id FROM user_roles WHERE user_id=? ORDER BY role_id',u.id).all()).results.map(r=>r.role_id).sort((a,b)=>a<b?-1:a>b?1:0),ids.slice(1).sort((a,b)=>a<b?-1:a>b?1:0));
  assert.equal(await f.sql("SELECT count(*) n FROM role_activity WHERE account_id=? AND operation LIKE 'membership.%'",u.id).first('n'),4);
  assert.equal(await f.sql("SELECT count(*) n FROM user_activity WHERE target_id=? AND event='account.deactivated'",u.id).first('n'),1);
  assert.equal((await call(f,u)).status,401);

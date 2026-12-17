@@ -31,7 +31,7 @@ export default function EventFinance({id,title,onChange,mode='browse',onClosureC
  const data=state?.context===context?state.data:null,pending=saving||refreshing,closureConfirmed=confirmedEvent===id;
  useEffect(()=>{onBusyChange?.(pending);return()=>onBusyChange?.(false);},[pending,onBusyChange]);
  useEffect(()=>{if(closureConfirmed&&!pending){recoveryHeading.current?.focus();}},[closureConfirmed,pending]);
- useEffect(()=>{if(!proof){return;}const controller=new AbortController();setRefreshing(true);(reader.current?reader.current(controller.signal,retry>0):financeRequest<FinanceData>(id,proof,true,undefined,controller.signal)).then(data=>{if(!controller.signal.aborted){setRefreshing(false);setState({context,data});setMessage('');}}).catch(e=>{if(!controller.signal.aborted){setRefreshing(false);setState(null);setMessage(e.message);}});return()=>controller.abort();},[context,id,proof,retry]);
+ useEffect(()=>{if(!proof){return;}const controller=new AbortController();setRefreshing(true);(reader.current?reader.current(controller.signal,retry>0):financeRequest<FinanceData>(id,proof,true,undefined,controller.signal)).then(data=>{if(!controller.signal.aborted){setRefreshing(false);setState({context,data});setMessage('');}}).catch((e:unknown)=>{if(!controller.signal.aborted){setRefreshing(false);setState(null);setMessage(e instanceof Error?e.message:'Finance details could not be loaded.');}});return()=>controller.abort();},[context,id,proof,retry]);
  async function refreshBills(sessionProof:string,captured:string,finished:boolean){
   const latest=await financeRequest<FinanceData>(id,sessionProof,true);
   if(current.current!==captured){return;}

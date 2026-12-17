@@ -39,7 +39,7 @@ test('only Planner plus Finance may preview/send; proof, origin, CSRF, stale rev
 
 test('concurrent send clicks claim recipients once, while a changed or replayed operation cannot resend',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize();const p=await s.preview(),body={action:'send-payment-info',revision:p.revision,operationId:randomUUID(),previewToken:p.previewToken,retryFailed:false};
- const results=await Promise.all([s.call(s.admin,body),s.call(s.admin,body)]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);assert.equal((await s.mails()).length,2);
+ const results=await Promise.all([s.call(s.admin,body),s.call(s.admin,body)]);assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,409]);assert.equal((await s.mails()).length,2);
  assert.equal((await s.call(s.admin,body)).status,409);assert.equal((await s.mails()).length,2);
 },35));
 

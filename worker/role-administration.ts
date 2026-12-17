@@ -119,7 +119,7 @@ export async function mutateRole(db:D1Database,userId:string,digest:string,raw:u
  const privileged=old?.isProtected===1 || id===ADMIN_ROLE_ID || previous.some(p=>protectedIds.has(p));
  if(!admin && privileged){throw new RoleDenied();}
  const statements:D1PreparedStatement[]=[];
- let delta:object={},accountId:string|null=null,operation:string;
+ let delta:object,accountId:string|null=null,operation:string;
  if(action==='delete') {
   if(body.confirmed!==true){throw new RoleInvalid();}
   if(!catalogue.deletionAvailable){throw new RoleConflict();}
@@ -175,7 +175,7 @@ export async function mutateRole(db:D1Database,userId:string,digest:string,raw:u
  const gate=actorSql+(admin?` AND EXISTS(SELECT 1 FROM users u WHERE u.id=? AND ${administratorPredicate()})`:'');
  try {
   await db.batch([
-   db.prepare(`UPDATE rbac_state SET revision=revision+1 WHERE id=1 AND revision=? AND ${gate}`).bind(body.revision as number,userId,digest,...(admin?[userId]:[])),assertOne(db),
+   db.prepare(`UPDATE rbac_state SET revision=revision+1 WHERE id=1 AND revision=? AND ${gate}`).bind(body.revision,userId,digest,...(admin?[userId]:[])),assertOne(db),
    ...statements,
    db.prepare('INSERT INTO role_activity(operation_id,occurred_at,actor_id,operation,role_id,account_id,delta,revision) SELECT ?,unixepoch(),?,?,?,?,?,revision FROM rbac_state WHERE id=1')
     .bind(body.operationId as string,userId,operation,id,accountId,JSON.stringify(delta)),

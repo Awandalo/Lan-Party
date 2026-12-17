@@ -70,7 +70,7 @@ export async function paymentInfoAction(request:Request,env:AuthenticationEnviro
  try{await env.DB.batch(statements);}catch(e){if(/malformed JSON|UNIQUE|Payment email conflict/.test(String(e))){throw new EventError(409,'Payment email request changed or was already processed. Check again');}throw e;}
  let stopped=false;
  for(const r of pending){
-  let state:'sent'|'failed'|'unknown'='unknown',providerId:string|null=null;
+  let state:'sent'|'failed'|'unknown',providerId:string|null=null;
   try{
    if(stopped){state='failed';}else{
    // Recheck the sender and recipient after claiming, immediately before disclosure.

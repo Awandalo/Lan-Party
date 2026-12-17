@@ -137,7 +137,9 @@ async function updateJournal(transform, path) {
       await writeFile(temporary, `# GitHub issue monitoring cache\n\nNo issue contents or credentials are stored here.\n\n\u0060\u0060\u0060json\n${JSON.stringify(state, null, 2)}\n\u0060\u0060\u0060\n`, { flag: 'wx' });
       await rename(temporary, path);
     } finally {
-      await unlink(temporary).catch((error) => { if (error.code !== 'ENOENT') {throw error;} });
+      await unlink(temporary).catch(/** @param {unknown} error */ (error) => {
+        if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'ENOENT') {throw error;}
+      });
     }
   }
   try {

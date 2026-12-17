@@ -108,7 +108,7 @@ test('D1 groups wait together, preserve confirmed places, promote first fitting 
 test('concurrent requests and replay cannot overbook or duplicate audit/notification effects',()=>local(async f=>{
  const {id,a,b,read,days}=await setup(f,1),s=await read();
  const body={action:'save',operationId:randomUUID(),revision:s.revision,draft:{days,guests:[]}};
- const result=await Promise.all([call(f,id,a,body),call(f,id,b,{...body,operationId:randomUUID()})]);assert.deepEqual(result.map(r=>r.status).sort(),[200,409]);
+ const result=await Promise.all([call(f,id,a,body),call(f,id,b,{...body,operationId:randomUUID()})]);assert.deepEqual(result.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
  assert.equal(await f.sql("SELECT count(*) n FROM event_registration_places WHERE event_id=? AND state='confirmed'",id).first('n'),3);
  assert.equal((await call(f,id,a,body)).status,409);
  assert.equal(await f.sql("SELECT count(*) n FROM event_registration_operations WHERE event_id=? AND action='save'",id).first('n'),1);

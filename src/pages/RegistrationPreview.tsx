@@ -8,7 +8,7 @@ import {changeRegistration,remaining,ownPlaces,confirmedMembers} from '../lib/re
 import type {PreviewCommand,PreviewRegistrationState} from '../lib/registration-preview-model';
 import '../CSS/Roles_style.css';
 import '../CSS/EventDetails_style.css';
-const images=import.meta.glob('../../worker/tests/fixtures/lan-art/*.png',{eager:true,query:'?url',import:'default'}) as Record<string,string>;
+const images=import.meta.glob<string>('../../worker/tests/fixtures/lan-art/*.png',{eager:true,query:'?url',import:'default'});
 const imageUrl=(index:number)=>images['../../worker/tests/fixtures/lan-art/lan-'+String(index).padStart(2,'0')+'.png'];
 const members=[{id:'alice',name:'Pixel Alice'},{id:'bob',name:'Byte Bob'},{id:'charlie',name:'Console Charlie'}];
 const initial=():PreviewRegistrationState=>({revision:0,sequence:0,open:true,ended:false,cancelled:false,capacity:3,days:['2030-11-01','2030-11-02','2030-11-03'],maxGuests:2,parties:[],confirmed:[],waiting:[],notices:[]});

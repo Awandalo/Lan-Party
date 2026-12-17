@@ -30,7 +30,7 @@ function canonical(value:unknown,depth=0):unknown {if(depth>8){throw new Feedbac
 export async function feedbackHash(value:unknown){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(canonical(value))));return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');}
 export function feedbackText(value:unknown,max:number,multiline=false){
  if(typeof value!=='string'){throw new FeedbackError(400,'Invalid text');}const text=value.trim();
- if(!text||[...text].length>max||new TextEncoder().encode(text).length>max*4|| (multiline?/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/:/[\u0000-\u001f\u007f]/).test(text)){throw new FeedbackError(400,'Invalid text');}return text;
+ if(!text||Array.from(text).length>max||new TextEncoder().encode(text).length>max*4|| (multiline?/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/:/[\u0000-\u001f\u007f]/).test(text)){throw new FeedbackError(400,'Invalid text');}return text;
 }
 export function githubIssueNumber(value:unknown){
  if(value===null||value===''){return null;}

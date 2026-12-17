@@ -92,8 +92,8 @@ export async function verification(request: Request, env: AuthenticationEnvironm
         if (Object.keys(input).length !== 2 || typeof input.userId !== 'string' || !isValidToken(input.token as string)) {throw new Error('Invalid link');}
         accountId(input.userId);
       } catch { return reply(400, badToken); }
-      await limit('account', input.userId as string);
-      const completed = await new D1ActionTokenStore(env.DB).completeEmailVerification(input.token as string, input.userId as string, now);
+      await limit('account', input.userId);
+      const completed = await new D1ActionTokenStore(env.DB).completeEmailVerification(input.token as string, input.userId, now);
       return completed ? reply(200, { message: 'Email verified. You can now log in.' }) : reply(400, badToken);
     }
     let email: string, account: (AccountIdentity & { email: string }) | null;

@@ -7,7 +7,7 @@ import './EventFinance.css';
 export default function MemberEventBill({id}:{id:string}){
  const auth=useAuth(),proof=auth.status==='ready'?auth.session?.csrfToken:undefined,context=id+':'+proof;
  const [state,setState]=useState<{context:string;data:MemberBillData}|null>(null),[message,setMessage]=useState(''),[retry,setRetry]=useState(0);
- useEffect(()=>{if(!proof){return;}const controller=new AbortController();setMessage('');financeRequest<MemberBillData>(id,proof,false,undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setState({context,data});}}).catch(e=>{if(!controller.signal.aborted&&!(e instanceof FinanceRequestError&&e.status===503&&e.message==='Event finalization is awaiting its database migration')){setMessage(e.message);}});return()=>controller.abort();},[id,proof,context,retry]);
+ useEffect(()=>{if(!proof){return;}const controller=new AbortController();setMessage('');financeRequest<MemberBillData>(id,proof,false,undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setState({context,data});}}).catch((e:unknown)=>{if(!controller.signal.aborted&&!(e instanceof FinanceRequestError&&e.status===503&&e.message==='Event finalization is awaiting its database migration')){setMessage(e instanceof Error?e.message:'The event bill could not be loaded.');}});return()=>controller.abort();},[id,proof,context,retry]);
  const data=state?.context===context?state.data:null;
  if(message){return <section className="member-final-bill"><h2>Your final bill</h2><p role="alert">{message}</p><button className="button button-secondary" onClick={()=>setRetry(n=>n+1)}>Check again</button></section>;}
  if(!data?.finalized){return null;}

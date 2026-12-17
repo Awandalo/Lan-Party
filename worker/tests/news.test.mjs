@@ -57,7 +57,7 @@ test('only editors/admins access management, proof/CSRF protect writes and capab
 test('drafts never appear publicly, publish/unpublish hide direct links and preserve original dates',()=>local(async f=>{
  const u=await actor(f),id=await create(f,u);let a=await article(f,u,id);
  assert.equal((await f.request('news/'+a.slug)).status,404);assert.deepEqual((await (await f.request('news')).json()).articles,[]);
- assert.equal((await change(f,u,a,'publish')).status,200);a=await article(f,u,id);
+ assert.equal((await change(f,u,a,'publish')).status,200);await article(f,u,id);
  await f.sql('UPDATE news_articles SET created_at=0,published_at=1,updated_at=2 WHERE id=?',id).run();
  a=await article(f,u,id);assert.equal((await change(f,u,a,'update',{title:'Edited title',content:doc('Updated content')})).status,200);a=await article(f,u,id);assert.equal(a.publishedAt,1);
  const response=await f.request('news/'+a.slug);assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');const publicArticle=(await response.json()).article;

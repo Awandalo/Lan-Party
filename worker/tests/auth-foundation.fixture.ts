@@ -157,8 +157,9 @@ const cases: Record<string, () => Promise<void>> = {
       const response = authFailureResponse(code);
       check(response.status === status, 'Safe status');
       check(response.headers.get('Cache-Control') === 'no-store', 'No authentication caching');
-      const body = await response.json() as { error: string };
-      check(typeof body.error === 'string' && Object.keys(body).length === 1, 'Fixed public error');
+      const body: unknown = await response.json();
+      check(body !== null && typeof body === 'object' && 'error' in body
+        && typeof body.error === 'string' && Object.keys(body).length === 1, 'Fixed public error');
     }
     const recovery = passwordRecoveryResponse();
     check(recovery.status === 202 && recovery.headers.get('Cache-Control') === 'no-store', 'Generic recovery');

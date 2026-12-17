@@ -153,7 +153,7 @@ test('concurrent resets have one winner and leave only that password usable', ()
   await register(); await login(); // Verify before resetting; recovery never verifies an address.
   const input = await forgot(), candidates = [newPassword, 'different fictional replacement'];
   const results = await Promise.all(candidates.map(password => request('reset-password', { ...input, password })));
-  assert.deepEqual(results.map(r => r.status).sort(), [200, 400]);
+  assert.deepEqual(results.map(r => r.status).sort((a,b)=>a-b), [200, 400]);
   const winner = results.findIndex(r => r.status === 200);
   assert.equal((await login(candidates[winner])).status, 200);
   assert.equal((await login(candidates[1 - winner])).status, 401);
@@ -174,7 +174,7 @@ test('only a committed reset sends one notification, preserves account identity 
  await db.exec('DROP TRIGGER fixture_reset_failure;');
  const results=await Promise.all([request('reset-password',{...input,password:newPassword}),request('reset-password',{...input,password:newPassword})]);
  // The invalid and failed writes above consume two of this account's three attempts.
- assert.deepEqual(results.map(r=>r.status).sort(),[200,429]);
+ assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,429]);
  assert.deepEqual(await notice(),{changed:true});assert.deepEqual(await notice(),{changed:false});
  assert.equal((await snapshot()).userId,account.userId);
  assert.equal((await request('session',undefined,{Cookie:cookie})).status,401);

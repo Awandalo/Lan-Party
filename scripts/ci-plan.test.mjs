@@ -111,7 +111,7 @@ test('real Git multi-commit, rename/deletion, unavailable history and CLI comple
     const before = commit();
     put('README.md', '# Updated'); commit();
     put('TODO.md', '# Tasks'); const after = commit();
-    assert.deepEqual(changedPaths(before, after, root).sort(), ['README.md', 'TODO.md']);
+    assert.deepEqual(changedPaths(before, after, root).sort((a,b)=>a<b?-1:a>b?1:0), ['README.md', 'TODO.md']);
     assert.equal(planEvent('push', { before, after }, 'refs/heads/dev', root).mode, 'docs');
     const event = join(root, '.git/event.json'), output = join(root, '.git/output.txt'), summary = join(root, '.git/summary.md'), plan = join(root, '.git/plan.json');
     writeFileSync(event, JSON.stringify({ before, after }));

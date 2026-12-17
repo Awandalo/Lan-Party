@@ -133,7 +133,7 @@ const enrollmentJourney = async({request,session,call,finish,db})=>{
  assert.deepEqual(await(await request('mfa/status',undefined,headers)).json(),{enabled:false,enrollmentAvailable:true});
  const start=await request('mfa/enroll/start',{},headers);assert.equal(start.status,200);const setup=await start.json();
  const proof=await request('mfa/enroll/verify',{token:setup.token,code:await call('otp',setup.secret)},headers);assert.equal(proof.status,200);const codes=await proof.json();
- const activated=await request('mfa/enroll/activate',{token:setup.token,acknowledgment:codes.acknowledgment},headers);assert.equal(activated.status,200);headers=await session(activated);
+ const activated=await request('mfa/enroll/activate',{token:setup.token,acknowledgment:codes.acknowledgment},headers);assert.equal(activated.status,200);await session(activated);
  const login=await request('login',{email:'r3@example.test',password});assert.equal((await login.clone().json()).next,'/mfa');
  assert.notEqual((await request('session',undefined,{Cookie:cookieJar(login)})).status,200);
  headers=await session(await finish(login,codes.codes[0]));

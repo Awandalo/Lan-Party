@@ -24,7 +24,7 @@ export function ProfileEditor({proof,refresh}:{proof:string;refresh:()=>Promise<
   const controller=new AbortController();setSnapshot(null);setDraft(null);setMessage('');
   void fetch('/api/auth/profile',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])})
   .then(async response=>{const data=await response.json();if(!response.ok){throw Error(data.error??'Profile unavailable.');}if(!validSnapshot(data)){throw Error('Profile unavailable. Reload to try again.');}if(!controller.signal.aborted){setSnapshot(data);setDraft(data.profile);}})
-  .catch(error=>{if(!controller.signal.aborted){setMessage(error instanceof Error?error.message:'Profile unavailable. Reload to try again.');}});
+  .catch((error:unknown)=>{if(!controller.signal.aborted){setMessage(error instanceof Error?error.message:'Profile unavailable. Reload to try again.');}});
   return()=>controller.abort();
  },[proof,retry]);
  async function save(event:FormEvent){

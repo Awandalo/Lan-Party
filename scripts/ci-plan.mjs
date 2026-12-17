@@ -16,7 +16,7 @@ const validPath = (path) => typeof path === 'string' && path.length > 0 &&
 
 export function classify(paths, { event, baseBranch, ref, diffAvailable = true } = {}) {
   if (!Array.isArray(paths) || paths.some(path => !validPath(path))) {throw new Error('Invalid changed-path inventory');}
-  const changed = [...new Set(paths)].sort();
+  const changed = [...new Set(paths)].sort((a,b)=>a<b?-1:a>b?1:0);
   const plan = (mode, reason) => ({ mode, reason, paths: changed });
   if (event === 'workflow_dispatch') {return plan('full', 'Manual full regression');}
   if (event === 'pull_request' && baseBranch === 'main' || ref === 'refs/heads/main')
