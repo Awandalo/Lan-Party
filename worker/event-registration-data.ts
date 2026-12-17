@@ -34,7 +34,13 @@ export function registrationProjection(snapshot:RegistrationSnapshot,userId:stri
  const crew=members.flatMap(m=>{const days=state.days.filter(day=>state.confirmed.some(g=>g.owner===m.id&&g.day===day&&g.people.includes(m.id)));return days.length?[{...m,days}]:[];});
  // Anonymous attendance is historical evidence, not an occupied seat.
  const daily=state.days.map(day=>({date:day,confirmed:state.confirmed.filter(g=>g.day===day).reduce((n,g)=>n+g.people.length,0),waiting:state.waiting.filter(g=>g.day===day).reduce((n,g)=>n+g.people.length,0),capacity:state.capacity}));
- return {revision:state.revision,open:state.open&&!state.ended&&!state.cancelled,ended:state.ended,cancelled:state.cancelled,maxGuests:state.maxGuests,startsAt:Number(meta.starts_at),endsAt:Number(meta.ends_at),days:daily,own:party?{days:party.days,guests:party.guests,active:party.active,places}:null,crew,...manager?{participants:state.parties.filter(p=>p.active).flatMap(p=>[{id:p.owner,name:members.find(m=>m.id===p.owner)?.name??'Member',kind:'Member',owner:p.owner,places:ownPlaces(state,p.owner).filter(x=>x.personId===p.owner)},...p.guests.map(g=>({id:g.id,name:g.name,kind:'Invited guest',owner:p.owner,places:ownPlaces(state,p.owner).filter(x=>x.personId===g.id)}))]),total:new Set(state.confirmed.flatMap(g=>g.people.map(person=>g.owner+':'+person))).size}:{} };
+ return {revision:state.revision,open:state.open&&!state.ended&&!state.cancelled,ended:state.ended,cancelled:state.cancelled,maxGuests:state.maxGuests,startsAt:Number(meta.starts_at),endsAt:Number(meta.ends_at),days:daily,own:party?{days:party.days,guests:party.guests,active:party.active,places}:null,crew,...manager?{
+  participants:state.parties.flatMap(p=>p.active?[
+   {id:p.owner,name:members.find(m=>m.id===p.owner)?.name??'Member',kind:'Member',owner:p.owner,places:ownPlaces(state,p.owner).filter(x=>x.personId===p.owner)},
+   ...p.guests.map(g=>({id:g.id,name:g.name,kind:'Invited guest',owner:p.owner,places:ownPlaces(state,p.owner).filter(x=>x.personId===g.id)})),
+  ]:[]),
+  total:new Set(state.confirmed.flatMap(g=>g.people.map(person=>g.owner+':'+person))).size,
+ }:{} };
 }
 export const memberActor=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id WHERE u.id=? AND s.token_digest=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND u.updated_at<=unixepoch() AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.created_at<=unixepoch() AND s.expires_at>unixepoch() AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) AND ${mfaSessionCondition})`;
 function draftInput(raw:unknown):RegistrationDraft{
@@ -87,7 +93,11 @@ export async function effectiveRegisteredAttendance(db:D1Database,id:string,snap
  const corrections=ready?(await db.prepare("SELECT r.user_id,v.person_id,v.removed_days,v.added_days FROM event_attendance_review v JOIN registrations r ON r.id=v.registration_id WHERE r.event_id=? AND r.status='registered'").bind(id).all<{user_id:string;person_id:string;removed_days:string;added_days:string}>()).results:[];
  // Person keys stay inside the Worker. Only anonymous aggregate guest counts
  // leave this helper; cancelled parties and removed guests cannot reappear.
- const people=[...new Map(state.parties.filter(p=>p.active).flatMap(p=>[{owner:p.owner,id:p.owner,member:true},...p.guests.map(g=>({owner:p.owner,id:g.id,member:false}))]).map(person=>[person.owner+':'+person.id,person])).values()].map(person=>{
+ const activePeople=state.parties.flatMap(p=>p.active?[
+  {owner:p.owner,id:p.owner,member:true},
+  ...p.guests.map(g=>({owner:p.owner,id:g.id,member:false})),
+ ]:[]);
+ const people=[...new Map(activePeople.map(person=>[person.owner+':'+person.id,person])).values()].map(person=>{
   const selected=state.days.filter(day=>state.confirmed.some(g=>g.owner===person.owner&&g.day===day&&g.people.includes(person.id)));
   const correction=corrections.find(c=>c.user_id===person.owner&&c.person_id===person.id);
   const removed=correction?JSON.parse(correction.removed_days) as string[]:[],added=correction?JSON.parse(correction.added_days) as string[]:[];

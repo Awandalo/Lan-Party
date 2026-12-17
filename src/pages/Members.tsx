@@ -16,7 +16,8 @@ export default function Members(){
  const {userId}=useParams();
  const [search,setSearch]=useState(''),[status,setStatus]=useState('active');
  const [criteria,setCriteria]=useState({search:'',status:'active'}),[cursors,setCursors]=useState<string[]>([]);
- const params=new URLSearchParams({...criteria,limit:'20'});if(cursors.length){params.set('cursor',cursors[cursors.length-1]);}
+ const params=new URLSearchParams({...criteria,limit:'20'}),cursor=cursors.at(-1);
+ if(cursor!==undefined){params.set('cursor',cursor);}
  const href=userId?'/api/manage/users/'+encodeURIComponent(userId):'/api/manage/users?'+params.toString();
  const read=useMemberRead(href,!!userId),page=read.data && 'members' in read.data?read.data as MemberPage:null;
  const detail=read.data && 'member' in read.data?read.data.member as MemberDetail:null;

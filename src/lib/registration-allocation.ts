@@ -65,7 +65,7 @@ export function changeRegistration(input:PreviewRegistrationState,revision:numbe
  if(s.open&&!s.ended&&!s.cancelled){
   // First fitting group wins; skipped groups keep their original sequence.
   s.waiting.sort((a,b)=>a.sequence-b.sequence);
-  for(const group of [...s.waiting]){if(group.people.length<=remaining(s,group.day)){
+  for(const group of s.waiting){if(group.people.length<=remaining(s,group.day)){
    s.confirmed.push(group);s.waiting=s.waiting.filter(g=>g!==group);
    if(input.waiting.some(old=>old.sequence===group.sequence)){s.notices.push({owner:group.owner,action:'waitlist promotion'});}
   }}

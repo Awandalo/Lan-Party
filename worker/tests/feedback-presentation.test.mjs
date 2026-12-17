@@ -30,7 +30,7 @@ test('manual GitHub brief is a blank technical scaffold and opens only the fixed
 test('private feedback DTOs reject malformed or oversized pages and events',()=>{
  const row={id:'50000000-0000-4000-8000-000000000001',kind:'bug',title:'Fictional',decision:'pending',progress:'new',revision:1};
  assert.equal(ui.validFeedbackRead({requests:[row],nextCursor:null}),true);
- for(const value of [{requests:Array(21).fill(row),nextCursor:null},{requests:[{...row,progress:'unknown'}],nextCursor:null},{request:{...row,description:'Test'},events:[{sequence:'bad'}],through:'1',nextBefore:null}]){assert.equal(ui.validFeedbackRead(value),false);}
+ for(const value of [{requests:Array.from({length:21},()=>({...row})),nextCursor:null},{requests:[{...row,progress:'unknown'}],nextCursor:null},{request:{...row,description:'Test'},events:[{sequence:'bad'}],through:'1',nextBefore:null}]){assert.equal(ui.validFeedbackRead(value),false);}
 });
 
 test('member compose uses a named native dialog with required bounded fields and explicit cancel/submit controls',()=>{

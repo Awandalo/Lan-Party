@@ -16,7 +16,7 @@ export default function EventActionsMenu({actions,label='Actions',menuLabel='Eve
  function place(){
   if(!trigger.current||!menu.current){return;}
   // Reserve the sticky header and the CSS half-rem gap when flipping upward.
-  setPosition(eventMenuPosition(trigger.current.getBoundingClientRect(),{width:document.documentElement.clientWidth,height:innerHeight,headerBottom:document.querySelector('.site-header')?.getBoundingClientRect().bottom??0,menuWidth:menu.current.offsetWidth,menuHeight:menu.current.scrollHeight+menu.current.offsetHeight-menu.current.clientHeight,gap:parseFloat(getComputedStyle(document.documentElement).fontSize)/2}));
+  setPosition(eventMenuPosition(trigger.current.getBoundingClientRect(),{width:document.documentElement.clientWidth,height:innerHeight,headerBottom:document.querySelector('.site-header')?.getBoundingClientRect().bottom??0,menuWidth:menu.current.offsetWidth,menuHeight:menu.current.scrollHeight+menu.current.offsetHeight-menu.current.clientHeight,gap:Number.parseFloat(getComputedStyle(document.documentElement).fontSize)/2}));
  }
  function show(last=false){initial.current=last?-1:0;place();setOpen(true);}
  function close(restore=false){setOpen(false);if(restore){trigger.current?.focus({preventScroll:true});}}

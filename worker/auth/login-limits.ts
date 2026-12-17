@@ -122,7 +122,7 @@ export class LoginReservation {
     statements.push(this.db.prepare(`DELETE FROM ${table} WHERE key_hash=? AND hits=2 AND expires_at=? RETURNING key_hash`).bind(this.owner, this.expires));
     const result = await this.db.batch(statements);
     return result[0].results.length === 1 && (!failed || result.slice(1,1+this.groups.length).every(r=>r.results.length===1))
-      && result[result.length - 2].results.length === 1
-      && result[result.length - 1].results.length === 1;
+      && result.at(-2)?.results.length === 1
+      && result.at(-1)?.results.length === 1;
   }
 }
