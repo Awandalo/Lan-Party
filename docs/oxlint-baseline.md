@@ -88,5 +88,10 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 - `no-unused-expressions` replaces three side-effect-only ternaries with explicit branches.
 - `prefer-const` uses constant bindings for test data and fixtures whose variables are never reassigned.
 - `unicorn/prefer-import-meta-properties` uses Node's `import.meta.filename` in the CI planner and issue monitor entry points.
+- `unicorn/no-array-fill-with-reference-type` builds separate rows for the oversized feedback and attendance fixtures.
+- `unicorn/no-useless-spread` iterates the sorted waitlist directly while promotions replace the waiting list with a new array.
+- `unicorn/prefer-array-flat-map` projects people from active registration parties in one pass.
+- `unicorn/prefer-at` uses end-relative indexing for pagination cursors and login-attempt batch results.
+- `unicorn/prefer-number-properties` uses `Number.parseFloat` and `Number.NaN` where their global equivalents were used.
 
 Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.

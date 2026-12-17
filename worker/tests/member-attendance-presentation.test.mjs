@@ -22,6 +22,6 @@ test('member reader validates the attendance projection and rejects malformed/un
  try{
   assert.equal((await read({available:true,events:[event],hasMore:false})).data.member.attendance.events.length,1);
   assert.equal((await read({available:false,events:[],hasMore:false})).message,'');
-  for(const history of [undefined,{available:false,events:[event],hasMore:false},{available:true,events:[{...event,days:[42]}],hasMore:false},{available:true,events:Array(101).fill(event),hasMore:true}]){const result=await read(history);assert.equal(result.data,null);assert.ok(result.message);}
+  for(const history of [undefined,{available:false,events:[event],hasMore:false},{available:true,events:[{...event,days:[42]}],hasMore:false},{available:true,events:Array.from({length:101},()=>({...event})),hasMore:true}]){const result=await read(history);assert.equal(result.data,null);assert.ok(result.message);}
  }finally{globalThis.fetch=original;}
 });

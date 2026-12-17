@@ -119,7 +119,7 @@ const cases: Record<string, () => Promise<void>> = {
     check(!isTokenUsable(token, now - 1), 'Future token');
     check(!isTokenUsable({ ...token, consumedAt: now }, now), 'Consumed token');
     check(!isTokenUsable({ ...token, expiresAt: now }, now), 'Invalid lifetime');
-    check(!isTokenUsable(token, NaN), 'Invalid clock');
+    check(!isTokenUsable(token, Number.NaN), 'Invalid clock');
     throws(() => expiresAt(-1, 1800));
     throws(() => expiresAt(now, 0));
     throws(() => expiresAt(Number.MAX_SAFE_INTEGER, 1));
@@ -147,7 +147,7 @@ const cases: Record<string, () => Promise<void>> = {
       'https://user:pass@example.test', 'https://example.test?query', 'https://example.test#fragment']) {
       throws(() => validateAuthConfiguration({ ...config, publicOrigin }));
     }
-    for (const sessionLifetimeSeconds of [0, 59, NaN, 3600.5, 31 * 86400]) {
+    for (const sessionLifetimeSeconds of [0, 59, Number.NaN, 3600.5, 31 * 86400]) {
       throws(() => validateAuthConfiguration({ ...config, sessionLifetimeSeconds }));
     }
   },

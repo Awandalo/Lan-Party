@@ -53,7 +53,7 @@ export default defineConfig({
       'no-control-regex',
     ]),
     defer(['src/components/EventEditor.tsx'], ['preserve-caught-error']),
-    defer(['src/lib/registration-allocation.ts'], ['quality/no-array-filter-map', 'unicorn/no-useless-spread']),
+    defer(['src/lib/registration-allocation.ts'], ['quality/no-array-filter-map']),
     defer(['src/components/FeedbackDisplay.tsx'], ['react/error-boundaries']),
     defer(['src/components/EventEditor.tsx', 'src/pages/Events.tsx', 'src/pages/Registration.tsx', 'src/pages/ResetPassword.tsx'], [
       'react/no-unescaped-entities',
@@ -65,10 +65,6 @@ export default defineConfig({
     defer(['src/components/EventDescription.tsx', 'src/components/MfaRecovery.tsx', 'src/lib/payment-info.ts'], [
       'unicorn/consistent-function-scoping',
     ]),
-    defer(['src/components/RoleAssignedMembers.tsx', 'src/pages/Members.tsx'], [
-      'unicorn/prefer-at',
-    ]),
-    defer(['src/components/EventActionsMenu.tsx'], ['unicorn/prefer-number-properties']),
     // Worker
     defer(['worker/**'], [
       '@nkzw/no-instanceof',
@@ -91,7 +87,7 @@ export default defineConfig({
     defer(['worker/auth/password-notification.ts', 'worker/auth/recovery.ts'], [
       'no-console',
     ]),
-    defer(['worker/auth/login-limits.ts'], ['no-promise-executor-return', 'unicorn/prefer-at']),
+    defer(['worker/auth/login-limits.ts'], ['no-promise-executor-return']),
     defer(['worker/auth/email.ts'], ['preserve-caught-error']),
     defer(['worker/news-comment-text.ts'], ['quality/no-array-filter-map']),
     defer(['worker/auth/lifecycle-http.ts', 'worker/event-registration-data.ts', 'worker/role-administration.ts'], [
@@ -116,7 +112,6 @@ export default defineConfig({
     defer(['worker/auth/mfa-environment.ts', 'worker/auth/production.ts'], [
       'unicorn/no-typeof-undefined',
     ]),
-    defer(['worker/event-registration-data.ts'], ['unicorn/prefer-array-flat-map']),
     defer(['worker/auth/login-limits.ts', 'worker/event-data.ts', 'worker/event-registration-removal.ts', 'worker/news-data.ts'], [
       'unicorn/prefer-single-call',
     ]),
@@ -157,7 +152,7 @@ export default defineConfig({
       'react/button-has-type',
     ]),
     defer(['worker/tests/authorization.test.mjs'], ['typescript/no-misused-spread']),
-    defer(['worker/tests/auth-foundation.fixture.ts'], ['typescript/no-unnecessary-type-assertion', 'unicorn/prefer-number-properties']),
+    defer(['worker/tests/auth-foundation.fixture.ts'], ['typescript/no-unnecessary-type-assertion']),
     defer(['worker/tests/fixtures/feedback-ui.tsx', 'worker/tests/fixtures/mfa-regeneration-ui.tsx', 'worker/tests/fixtures/roles-ui.tsx'], [
       'typescript/no-unsafe-call',
     ]),
@@ -166,9 +161,6 @@ export default defineConfig({
     ]),
     defer(['worker/tests/fixtures/events-ui.tsx', 'worker/tests/fixtures/locations-ui.tsx', 'worker/tests/fixtures/mfa-regeneration-ui.tsx'], [
       'typescript/no-unsafe-type-assertion',
-    ]),
-    defer(['worker/tests/feedback-presentation.test.mjs', 'worker/tests/member-attendance-presentation.test.mjs'], [
-      'unicorn/no-array-fill-with-reference-type',
     ]),
     defer(['worker/tests/authentication-state.test.mjs', 'worker/tests/bill-presentation.test.mjs'], [
       'unicorn/prefer-set-has',
