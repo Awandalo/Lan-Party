@@ -58,6 +58,16 @@ async function click(name) {
 }
 const ack = 'document.querySelector(".finance-final-confirm input[required]")';
 const finish = () => click('Finish event');
+const instructionsField = 'document.querySelector(".review-payment-settings textarea")';
+const reasonField = 'document.querySelector(".review-payment-settings input[required]")';
+
+async function enterInstructions(text,reason) {
+  await inPage(instructionsField + '.focus()');
+  await cdp('Input.insertText', {text});
+  await until(() => inPage('Boolean(' + reasonField + ')'), 'reason input');
+  await inPage(reasonField + '.focus()');
+  await cdp('Input.insertText', {text:reason});
+}
 
 async function open(scenario) {
   states.set(scenario, { revision: 1, instructions: '', instructionPosts: 0, finalizeRevisions: [], finalized: false, failedRead: false });
@@ -106,7 +116,15 @@ before(async () => {
       for await (const chunk of req) {raw += chunk;}
       const body = JSON.parse(raw);
       if (body.action === 'instructions') {
-        if (++state.instructionPosts === 1) {return json(400, { error: 'Fictional save rejected. Check the instructions and retry.' });}
+        if (++state.instructionPosts === 1) {
+          if (route[2] === 'review-retry' || route[2] === 'review-conflict') {
+            state.revision++;
+            if (route[2] === 'review-conflict') {state.instructions = 'New server instructions';}
+            return json(409, {error:'The review changed. Reload before continuing.'});
+          }
+          return json(400, {error:'Fictional save rejected. Check the instructions and retry.'});
+        }
+        state.instructionRevision = body.revision;
         state.instructions = body.instructions;
         return json(200, { revision: ++state.revision });
       }
@@ -118,6 +136,10 @@ before(async () => {
       }
       state.finalized = true;
       return json(200, { revision: ++state.revision });
+    }
+    if (route[1] === 'review' && route[2] === 'review-retry' && state.instructionPosts === 1 && !state.failedRead) {
+      state.failedRead = true;
+      return json(503, {error:'Fictional attendance refresh unavailable.'});
     }
     if (route[1] === 'review') {return json(200, {
       revision: state.revision, ended: true, open: false, canFinance: true, rentalCents: 10_000,
@@ -179,11 +201,7 @@ after(async () => {
 
 void test('Q01: rejected payment instructions keep input and expose a retry on Bills', async () => {
   await open('instructions');
-  await inPage('document.querySelector(".review-payment-settings textarea").focus()');
-  await cdp('Input.insertText', { text: 'Fictional payment instructions' });
-  await until(() => inPage('Boolean(document.querySelector(".review-payment-settings input[required]"))'), 'reason input');
-  await inPage('document.querySelector(".review-payment-settings input[required]").focus()');
-  await cdp('Input.insertText', { text: 'Fictional update' });
+  await enterInstructions('Fictional payment instructions','Fictional update');
   await click('Save payment instructions');
   await until(() => states.get('instructions').instructionPosts === 1, 'rejected save');
   await until(() => inPage('Boolean(' + button('Save payment instructions') + ' && !' + button('Save payment instructions') + '.matches(":disabled"))'), 're-enabled save');
@@ -194,6 +212,38 @@ void test('Q01: rejected payment instructions keep input and expose a retry on B
   await until(() => states.get('instructions').instructionPosts === 2, 'successful retry');
   await until(() => inPage('document.querySelector(".review-payment-settings").innerText.includes("Review saved.")'), 'save confirmation');
   assert.equal(states.get('instructions').instructions, 'Fictional payment instructions');
+});
+
+void test('attendance refresh failures keep instructions and reason until the latest revision is available', async () => {
+  await open('review-retry');
+  await enterInstructions('Keep this draft','Retain this reason');
+  await click('Save payment instructions');
+  await click('Check again');
+  await until(() => inPage('document.querySelector(".event-attendance-review").textContent.includes("Fictional attendance refresh unavailable.")'), 'failed attendance refresh');
+  assert.equal(await inPage(instructionsField + '.value'), 'Keep this draft');
+  assert.equal(await inPage(reasonField + '.value'), 'Retain this reason');
+  assert.equal(await inPage(button('Save payment instructions') + '.disabled'), true);
+  assert.equal(await inPage(button('Next: confirm') + '.disabled'), true);
+  assert.equal(states.get('review-retry').instructionPosts,1);
+  await click('Check again');
+  await click('Save payment instructions');
+  await until(() => inPage('document.querySelector(".event-attendance-review").textContent.includes("Review saved.")'), 'confirmed write');
+  assert.equal(states.get('review-retry').instructionRevision,2);
+  assert.equal(states.get('review-retry').instructions,'Keep this draft');
+});
+
+void test('concurrent changes to saved instructions cannot be overwritten by an open draft', async () => {
+  await open('review-conflict');
+  await enterInstructions('Fictional unsaved draft','Fictional reason');
+  await click('Save payment instructions');
+  await click('Check again');
+  await until(() => inPage('document.querySelector(".event-attendance-review").textContent.includes("The saved payment instructions changed")'), 'payment instructions conflict');
+  assert.equal(await inPage(instructionsField + '.value'),'Fictional unsaved draft');
+  assert.equal(await inPage(button('Save payment instructions') + '.disabled'),true);
+  assert.equal(states.get('review-conflict').instructionPosts,1);
+  await click('Discard draft and load saved instructions');
+  assert.equal(await inPage(instructionsField + '.value'),'New server instructions');
+  assert.equal(states.get('review-conflict').instructions,'New server instructions');
 });
 
 void test('Q02: reloading a changed bill requires acknowledgement again', async () => {
