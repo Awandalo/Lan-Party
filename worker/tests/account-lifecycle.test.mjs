@@ -448,6 +448,32 @@ async function memberCommand(f,admin,target,action='invite',overrides={}) {
  const snapshot=await f.sql("SELECT auth_version version,unixepoch() issuedAt,(SELECT operation_id FROM account_reactivation WHERE user_id=users.id AND phase IN ('invited','claimed') AND expires_at>unixepoch()) invitationId FROM users WHERE id=?",target.id).first();
  return {userId:target.id,action,operationId:randomUUID(),...snapshot,...overrides};
 }
+void test('malformed member commands are rejected before creating invitations or activity',()=>local(async f=>{
+ const admin=await f.user({admin:true}),user=await f.user();
+ await f.value('deactivateAccount',user.id,0,user.digest);
+ const command=await memberCommand(f,admin,user);
+ const activityBefore=await f.sql('SELECT count(*) FROM user_activity').first('count(*)');
+ const invalidCommands=[
+  ['unknown action',{action:'enable'}],
+  ['unexpected field',{extra:true}],
+  ['missing invitation field',{invitationId:undefined}],
+  ['non-string invitation ID',{invitationId:1}],
+  ['invalid target ID',{userId:'invalid'}],
+  ['invalid operation ID',{operationId:'invalid'}],
+  ['numeric string version',{version:String(command.version)}],
+  ['fractional version',{version:0.5}],
+  ['numeric string issue time',{issuedAt:String(command.issuedAt)}],
+  ['expired issue time',{issuedAt:command.issuedAt-86_400}],
+ ];
+ for(const [label,overrides] of invalidCommands){
+  const response=await f.request('command',admin,{...command,...overrides});
+  assert.equal(response.status,400,label);
+  assert.deepEqual(await response.json(),{error:'Invalid or expired member command'},label);
+ }
+ assert.equal(await f.sql('SELECT count(*) FROM account_reactivation WHERE user_id=?',user.id).first('count(*)'),0);
+ assert.equal(await f.sql('SELECT count(*) FROM lifecycle_commands').first('count(*)'),0);
+ assert.equal(await f.sql('SELECT count(*) FROM user_activity').first('count(*)'),activityBefore);
+},21));
 void test('member commands need genuine authority and CSRF but no fresh primary or MFA step-up',()=>local(async f=>{
  const admin=await f.user({admin:true,mfa:true}),u=await f.user(),ordinary=await f.user();
  await f.value('deactivateAccount',u.id,0,u.digest);
