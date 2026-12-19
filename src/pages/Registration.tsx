@@ -1,3 +1,4 @@
+import { isHtmlInput } from '../lib/dom-elements';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -44,9 +45,9 @@ export default function Registration() {
     } finally {
       input.password = '';
       const passwordInput = form.elements.namedItem('password');
-      if (passwordInput instanceof HTMLInputElement) {passwordInput.value = '';}
+      if (isHtmlInput(passwordInput)) {passwordInput.value = '';}
       const setupInput = form.elements.namedItem('ownerSetupCode');
-      if (setupInput instanceof HTMLInputElement) {setupInput.value = '';}
+      if (isHtmlInput(setupInput)) {setupInput.value = '';}
       data.delete('ownerSetupCode');
       setBusy(false);
       requestAnimationFrame(() => feedbackRef.current?.focus());

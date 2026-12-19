@@ -11,7 +11,7 @@ async function event(f,{status='published',listed=1,title='Fictional LAN',text='
 }
 const get=(f,id,options)=>f.fetch(origin+'/events/'+id,options);
 const meta=(html,key)=>html.match(new RegExp('<meta (?:property|name)="'+key+'" content="([^"]*)"'))?.[1];
-test('anonymous initial HTML carries escaped event metadata, canonical/image URLs and the unchanged SPA shell',()=>local(async f=>{
+void test('anonymous initial HTML carries escaped event metadata, canonical/image URLs and the unchanged SPA shell',()=>local(async f=>{
  const id=await event(f,{title:'Fictional "LAN" <script>alert(1)</script> & crew',text:'Welcome <img src=x onerror=evil> & game night'});
  const response=await get(f,id+'?tracking=discarded',{headers:{'If-None-Match':'"fixture-shell"'}}),html=await response.text();
  assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');assert.equal(response.headers.get('ETag'),null);assert.equal(response.headers.get('Last-Modified'),null);
@@ -28,7 +28,7 @@ test('anonymous initial HTML carries escaped event metadata, canonical/image URL
  const trailing=await get(f,id+'/');assert.equal(trailing.status,200);assert.equal(meta(await trailing.text(),'og:url'),origin+'/events/'+id);
  const registration=await get(f,id+'/registration?day=2026-11-13');assert.equal(registration.status,200);assert.equal(meta(await registration.text(),'og:url'),origin+'/events/'+id);
 }));
-test('Draft, unpublished, cancelled and unknown pages share a generic no-store fallback even with an owner session',()=>local(async f=>{
+void test('Draft, unpublished, cancelled and unknown pages share a generic no-store fallback even with an owner session',()=>local(async f=>{
  const owner=await f.user({genuine:true}),ids=[];
  for(const state of [{status:'draft',listed:0},{status:'published',listed:0},{status:'cancelled',listed:0},{status:'archived',listed:1}]){ids.push(await event(f,{...state,title:'Private fictional event',text:'Private fictional description'}));}
  ids.push(randomUUID(),'invalid','invalid/extra');
@@ -41,15 +41,15 @@ test('Draft, unpublished, cancelled and unknown pages share a generic no-store f
  const id=await event(f);assert.equal((await get(f,id)).status,200);await f.sql('UPDATE event_management SET is_listed=0 WHERE event_id=?',id).run();assert.equal((await get(f,id,{headers:{'If-None-Match':'"fixture-shell"'}})).status,404);
  assert.equal((await get(f,id+'/registration')).status,404);
 }));
-test('metadata omits management/venue data, bounds plain descriptions and does not activate on PROD or aliases',()=>local(async f=>{
+void test('metadata omits management/venue data, bounds plain descriptions and does not activate on PROD or aliases',()=>local(async f=>{
  const id=await event(f,{text:'A'.repeat(300)});await f.sql("UPDATE events SET location_visibility='authenticated' WHERE id=?",id).run();
  const html=await(await get(f,id)).text();assert.equal(Array.from(meta(html,'og:description')).length,180);assert.equal(meta(html,'og:description').endsWith('…'),true);assert.equal(html.includes('Fictional Hall'),false);
  for(const host of ['https://www.lan-party.club','https://lan-party-dev.workers.dev','https://preview.example.test']){const r=await f.fetch(host+'/events/'+id);assert.equal(meta(await r.text(),'og:title'),undefined);}
 }));
-test('missing publication schema returns generic 503 without an event projection',()=>local(async f=>{
+void test('missing publication schema returns generic 503 without an event projection',()=>local(async f=>{
  const response=await get(f,randomUUID()),html=await response.text();assert.equal(response.status,503);assert.equal(meta(html,'og:title'),'LAN Party | Events');assert.equal(meta(html,'og:url'),origin+'/events');
 },27));
-test('optimized artwork is a JPEG and known HTML pages go through Worker routing',async()=>{
+void test('optimized artwork is a JPEG and known HTML pages go through Worker routing',async()=>{
  const art=await readFile('public/lan-hall.jpg');assert.deepEqual([...art.subarray(0,3)],[255,216,255]);
  assert.ok(art.length < (await readFile('public/lan-hall.png')).length / 6);
  const source=await readFile('wrangler.jsonc','utf8'),config=JSON.parse(source.replaceAll(/^\s*\/\/.*$/gm,''));

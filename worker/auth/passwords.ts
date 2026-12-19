@@ -7,10 +7,11 @@ const legacyPrefix = 'lp-pbkdf2-sha256-v1';
 
 // Supply PASSWORD_PEPPER from a Worker secret. Never persist it with the record.
 async function pepperKey(pepper: unknown): Promise<CryptoKey> {
-  if (typeof pepper !== 'string' || pepper.length !== 64 || !/^[0-9a-f]{64}$/.test(pepper)) {
+  const bytes = typeof pepper === 'string' ? fromHex(pepper, 32) : null;
+  if (!bytes) {
     throw new Error('Password pepper configuration is unavailable');
   }
-  return crypto.subtle.importKey('raw', fromHex(pepper, 32)!,
+  return crypto.subtle.importKey('raw', bytes,
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
 

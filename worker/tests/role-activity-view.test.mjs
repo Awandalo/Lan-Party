@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {randomUUID} from 'node:crypto';
 import {local} from './helpers/role-fixture.mjs';
-test('activity filters are bounded and current labels do not change append-only records',()=>local(async f=>{
+void test('activity filters are bounded and current labels do not change append-only records',()=>local(async f=>{
  const admin=await f.user({genuine:true}),ordinary=await f.user(),delegate=await f.user({admin:true});
  const call=(user,suffix='')=>f.request('manage/role-activity'+suffix,user,undefined,{'X-LAN-Session-Proof':user.csrf});
  const role=randomUUID();await f.sql("INSERT INTO roles(id,code,name,is_active,created_at,updated_at) VALUES (?,'fictional_activity','Current fictional role',1,0,0)",role).run();

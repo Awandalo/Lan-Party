@@ -4,23 +4,28 @@ import {useAdministration} from './administration';
 import {isMemberNumber} from './member-number';
 import {ACHIEVEMENTS} from './achievements';
 import type {MemberDetail, MemberPage, MemberSummary} from './members';
-function member(value: MemberSummary): boolean {
- return !!value && typeof value.userId==='string' && (value.nickname===null || typeof value.nickname==='string')
-  && isMemberNumber(value.memberNumber) && ['active','disabled','deactivated','admin-disabled','deleting'].includes(value.status)
-  && Array.isArray(value.roles) && value.roles.every(r=>r && typeof r.code==='string' && typeof r.name==='string' && typeof r.active==='boolean');
+import {arrayOf,hasFields,isBoolean,isInteger,isObject,isString,nullable} from './response-fields';
+function member(value:unknown):value is MemberSummary {
+ return hasFields<MemberSummary>(value,{userId:isString,nickname:nullable(isString),memberNumber:isMemberNumber,
+  status:(v):v is MemberSummary['status']=>v==='active'||v==='disabled'||v==='deactivated'||v==='admin-disabled'||v==='deleting',
+  roles:arrayOf((role):role is MemberSummary['roles'][number]=>hasFields(role,{code:isString,name:isString,active:isBoolean}))});
 }
-function validAttendance(history:MemberDetail['attendance']):boolean {
- return !!history && typeof history.available==='boolean' && typeof history.hasMore==='boolean' && Array.isArray(history.events) && history.events.length<=100 && (history.available || !history.events.length&&!history.hasMore) && history.events.every(event=>event && typeof event.id==='string' && typeof event.title==='string' && (event.venue===null||typeof event.venue==='string') && typeof event.achievementsEnabled==='boolean' && Array.isArray(event.days) && event.days.length>0 && event.days.every(day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)));
+const validAttendanceEvent=(value:unknown):value is MemberDetail['attendance']['events'][number]=>hasFields(value,{id:isString,title:isString,venue:nullable(isString),achievementsEnabled:isBoolean,
+  days:(days):days is Array<string>=>arrayOf((day):day is string=>isString(day)&&/^\d{4}-\d{2}-\d{2}$/.test(day))(days)&&days.length>0});
+function validAttendance(history:unknown):history is MemberDetail['attendance'] {
+ return hasFields<MemberDetail['attendance']>(history,{available:isBoolean,hasMore:isBoolean,events:arrayOf(validAttendanceEvent,100)})&&(history.available||!history.events.length&&!history.hasMore);
 }
-function validTitle(title:MemberDetail['achievementTitle']):boolean {
- return !!title&&typeof title.available==='boolean'&&(title.code===null||title.available&&ACHIEVEMENTS.some(def=>def.code===title.code));
+function validTitle(title:unknown):title is MemberDetail['achievementTitle'] {
+ return hasFields<MemberDetail['achievementTitle']>(title,{available:isBoolean,code:(code):code is MemberDetail['achievementTitle']['code']=>code===null||ACHIEVEMENTS.some(def=>def.code===code)})&&(title.code===null||title.available);
+}
+function detailRow(row:unknown):row is MemberDetail {
+ return member(row)&&hasFields(row,{email:isString,firstName:nullable(isString),lastName:nullable(isString),prefix:nullable(isString),
+  verified:isBoolean,createdAt:isInteger,attendance:validAttendance,achievementTitle:validTitle});
 }
 function valid(value: unknown, detail: boolean): value is MemberPage | {member:MemberDetail} {
- if (!value || typeof value!=='object') {return false;}
- if (detail) {const row=(value as {member:MemberDetail}).member;return member(row) && typeof row.email==='string'
-  && [row.firstName,row.lastName,row.prefix].every(v=>v===null || typeof v==='string') && typeof row.verified==='boolean' && Number.isSafeInteger(row.createdAt) && validAttendance(row.attendance) && validTitle(row.achievementTitle);}
- const page=value as MemberPage;return Array.isArray(page.members) && page.members.length<=50 && page.members.every(member)
-  && (page.nextCursor===null || typeof page.nextCursor==='string' && page.nextCursor.length<=140);
+ if (!isObject(value)) {return false;}
+ if (detail) {return 'member'in value&&detailRow(value.member);}
+ return hasFields<MemberPage>(value,{members:arrayOf(member,50),nextCursor:nullable((cursor):cursor is string=>isString(cursor)&&cursor.length<=140)});
 }
 export function useMemberRead(href: string, detail: boolean) {
  const {session,status,memberReads}=useAuth(),access=useAdministration(),[retry,setRetry]=useState(0);

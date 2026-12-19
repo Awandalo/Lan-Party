@@ -1,6 +1,6 @@
 // Shared, self-contained transactional email shell. Callers escape their content.
 export function escapeEmailHtml(value:string){
- return value.replaceAll(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+ return value.replaceAll(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c));
 }
 export function brandedEmailHtml(subject:string,heading:string,contentHtml:string,footerHtml:string){
  return `<!doctype html>

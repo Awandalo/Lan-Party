@@ -24,5 +24,5 @@ export default function SiteNavigation({open,onClose}:{open:boolean;onClose:()=>
  // must not steal focus back from the destination's main content.
  useLayoutEffect(()=>{if(dialog.current?.open){dialog.current.close();}onClose();},[pathname,onClose]);
  useEffect(()=>{if(open&&!dialog.current?.open){dialog.current?.showModal();}else if(!open&&dialog.current?.open){dialog.current.close();}},[open]);
- return <><aside className="site-sidebar"><Navigation/></aside><dialog ref={dialog} className="navigation-drawer" aria-label="Site navigation" onClose={onClose} onClick={event=>{if(event.target===event.currentTarget){onClose();}}}><button className="drawer-close button button-secondary" onClick={onClose} aria-label="Close navigation">✕</button><Navigation/></dialog></>;
+ return <><aside className="site-sidebar"><Navigation/></aside><dialog ref={dialog} className="navigation-drawer" aria-label="Site navigation" onClose={onClose} onClick={event=>{if(event.target===event.currentTarget){onClose();}}}><button type="submit" className="drawer-close button button-secondary" onClick={onClose} aria-label="Close navigation">✕</button><Navigation/></dialog></>;
 }

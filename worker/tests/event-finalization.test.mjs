@@ -27,7 +27,7 @@ const finance=(f,s,u=s.admin,body,manager=true,headers={})=>f.request('event-fin
 const close=(f,s,u=s.planner,extra={})=>finance(f,s,u,{action:'finalize',revision:undefined,operationId:randomUUID(),confirmation:'Fictional review LAN',...extra});
 const finalize=async(f,s,u=s.planner,extra={})=>{const p=await(await finance(f,s,u)).json();return close(f,s,u,{revision:p.revision,...extra});};
 
-test('Planner alone permanently closes an ended closed event; bills include member/guest lines and no mail is sent',()=>local(async f=>{
+void test('Planner alone permanently closes an ended closed event; bills include member/guest lines and no mail is sent',()=>local(async f=>{
  const s=await setup(f);await s.end();const notices=await f.sql('SELECT count(*) n FROM event_registration_notifications').first('n');
  const before=await finance(f,s,s.member,undefined,false);assert.deepEqual(await before.json(),{finalized:false});
  const preview=await(await finance(f,s,s.planner)).json();assert.equal(preview.dailyRateCents,7500);assert.equal(preview.participantDays,4);assert.equal(preview.bills.length,1);
@@ -38,7 +38,7 @@ test('Planner alone permanently closes an ended closed event; bills include memb
  assert.equal(await f.sql('SELECT count(*) n FROM event_activity WHERE fields=?',JSON.stringify(['finalization'])).first('n'),1);
 },32));
 
-test('closure retains complimentary days, locks instructions, and rounds upward to a half euro',()=>local(async f=>{
+void test('closure retains complimentary days, locks instructions, and rounds upward to a half euro',()=>local(async f=>{
  const s=await setup(f);await s.end();const guest=(await s.read()).people.find(p=>p.kind==='Invited guest');
  assert.equal((await s.change(s.admin,'complimentary',{registrationId:guest.registrationId,personId:guest.id,complimentary:true})).status,200);
  assert.equal((await s.change(s.admin,'instructions',{paymentUrl:'https://betaalverzoek.rabobank.nl/betaalverzoek/?id=fictional',instructions:'Fictional bank reference'})).status,200);
@@ -48,7 +48,7 @@ test('closure retains complimentary days, locks instructions, and rounds upward 
  const days=await s.change(s.admin,'attendance',{registrationId:guest.registrationId,personId:guest.id,days:[]});assert.equal(days.status,409);
 },32));
 
-test('finalization requires early acknowledgement, exact name, migration readiness and staff authority',()=>local(async f=>{
+void test('finalization requires early acknowledgement, exact name, migration readiness and staff authority',()=>local(async f=>{
  const s=await setup(f);assert.equal((await finalize(f,s)).status,409);
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:'yes'})).status,400);
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:true,confirmation:'wrong'})).status,400);assert.equal((await finance(f,s,s.member,{action:'finalize'})).status,403);
@@ -56,7 +56,7 @@ test('finalization requires early acknowledgement, exact name, migration readine
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:true})).status,503);assert.equal(await f.sql('SELECT count(*) n FROM event_finalizations').first('n'),0);
 },32));
 
-test('one acknowledged early finish closes open registration and locks bills without email or date changes',()=>local(async f=>{
+void test('one acknowledged early finish closes open registration and locks bills without email or date changes',()=>local(async f=>{
  const s=await setup(f),dates=await f.sql('SELECT starts_at,ends_at FROM event_management WHERE event_id=?',s.id).first();
  const notices=await f.sql('SELECT count(*) n FROM event_registration_notifications').first('n');
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:true})).status,200);
@@ -67,12 +67,12 @@ test('one acknowledged early finish closes open registration and locks bills wit
  const denied=await f.request('event-registration/'+s.id,s.member,{action:'save',revision:await f.sql('SELECT revision FROM event_management WHERE event_id=?',s.id).first('revision'),operationId:randomUUID(),draft:{days:s.days,guests:[s.guest]}},proof(s.member));assert.equal(denied.status,409);
 },32));
 
-test('ended events with registration still open finish without a separate Close registration action',()=>local(async f=>{
+void test('ended events with registration still open finish without a separate Close registration action',()=>local(async f=>{
  const s=await setup(f);await f.sql('UPDATE event_management SET starts_at=1,ends_at=2 WHERE event_id=?',s.id).run();
  assert.equal((await finalize(f,s)).status,200);assert.equal(await f.sql('SELECT registration_status FROM events WHERE id=?',s.id).first('registration_status'),'closed');
 },32));
 
-test('early finish audit failure rolls back registration closure, revision and all bill locks',()=>local(async f=>{
+void test('early finish audit failure rolls back registration closure, revision and all bill locks',()=>local(async f=>{
  const s=await setup(f),revision=await f.sql('SELECT revision FROM event_management WHERE event_id=?',s.id).first('revision');
  await f.sql("CREATE TRIGGER reject_early_finish BEFORE INSERT ON event_activity WHEN json_extract(NEW.fields,'$[0]')='finalization' BEGIN SELECT RAISE(ABORT,'Fictional early finish failure'); END").run();
  assert.equal((await finalize(f,s,s.admin,{acknowledgeEarly:true})).status,503);
@@ -80,7 +80,7 @@ test('early finish audit failure rolls back registration closure, revision and a
  assert.equal(await f.sql('SELECT count(*) n FROM event_finalizations').first('n'),0);assert.equal(await f.sql('SELECT count(*) n FROM event_bills').first('n'),0);
 },32));
 
-test('registration edit racing an early finish either wins first or is rejected; final bills never retain open registration',()=>local(async f=>{
+void test('registration edit racing an early finish either wins first or is rejected; final bills never retain open registration',()=>local(async f=>{
  const s=await setup(f),preview=await(await finance(f,s)).json(),body={action:'finalize',revision:preview.revision,operationId:randomUUID(),confirmation:'Fictional review LAN',acknowledgeEarly:true};
  const responses=await Promise.all([finance(f,s,s.planner,body),f.request('event-registration/'+s.id,s.member,{action:'save',revision:preview.revision,operationId:randomUUID(),draft:{days:[s.days[0]],guests:[s.guest]}},proof(s.member))]);
  assert.deepEqual(responses.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
@@ -88,7 +88,7 @@ test('registration edit racing an early finish either wins first or is rejected;
  const review=await s.read();assert.equal(await f.sql('SELECT registration_status FROM events WHERE id=?',s.id).first('registration_status'),'closed');assert.equal(await f.sql('SELECT participant_days FROM event_finalizations WHERE event_id=?',s.id).first('participant_days'),review.people.reduce((n,p)=>n+p.days.length,0));
 },32));
 
-test('concurrent closure, stale revisions and replay cannot duplicate bills or reprice an event',()=>local(async f=>{
+void test('concurrent closure, stale revisions and replay cannot duplicate bills or reprice an event',()=>local(async f=>{
  const s=await setup(f);await s.end();const p=await(await finance(f,s)).json(),body={action:'finalize',revision:p.revision,operationId:randomUUID(),confirmation:'Fictional review LAN'};
  const responses=await Promise.all([finance(f,s,s.planner,body),finance(f,s,s.planner,body)]);assert.deepEqual(responses.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
  assert.equal((await finance(f,s,s.planner,body)).status,409);assert.equal(await f.sql('SELECT count(*) n FROM event_bills').first('n'),1);
@@ -97,7 +97,7 @@ test('concurrent closure, stale revisions and replay cannot duplicate bills or r
  const edit=await f.request('manage/events',s.admin,{action:'unpublish',id:s.id,revision:p.revision+1,operationId:randomUUID()},proof(s.admin));assert.equal(edit.status,409);
 },32));
 
-test('revocation at commit and failed audit roll back all finalization state',()=>local(async f=>{
+void test('revocation at commit and failed audit roll back all finalization state',()=>local(async f=>{
  const s=await setup(f);await s.end();const preview=await(await finance(f,s,s.planner)).json();
  const revoked=await finance(f,s,s.planner,{action:'finalize',revision:preview.revision,operationId:randomUUID(),confirmation:'Fictional review LAN'},true,{'X-Fixture-Registration-Fence':'permission','X-Fixture-Actor':s.planner.id});assert.equal(revoked.status,409);
  assert.equal(await f.sql('SELECT count(*) n FROM event_finalizations').first('n'),0);
@@ -106,7 +106,7 @@ test('revocation at commit and failed audit roll back all finalization state',()
  await f.sql('DROP TRIGGER fictional_finalization_audit').run();assert.equal((await finalize(f,s,s.admin)).status,200);
 },32));
 
-test('account erasure after closure scrubs bill identity but preserves locked totals and other accounts cannot read it',()=>local(async f=>{
+void test('account erasure after closure scrubs bill identity but preserves locked totals and other accounts cannot read it',()=>local(async f=>{
  const s=await setup(f);await s.end();await f.sql("INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES (?,'30000000-0000-4000-8000-000000000001',0)",s.member.id).run();assert.equal((await finalize(f,s,s.member)).status,200);const locked=await f.sql('SELECT participant_days,daily_rate_cents FROM event_finalizations WHERE event_id=?',s.id).first();
  await f.sql("INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,'password',unixepoch(),unixepoch()+300)",s.member.digest,s.member.id).run();
  const deletion=await f.request('auth/lifecycle/delete',s.member,{confirm:'DELETE',acknowledged:true},{'X-CSRF-Token':s.member.csrf});assert.equal(deletion.status,200,await deletion.clone().text());
@@ -114,12 +114,12 @@ test('account erasure after closure scrubs bill identity but preserves locked to
  assert.equal((await finance(f,s,s.member,undefined,false)).status,401);const other=(await(await finance(f,s,s.outsider,undefined,false)).json());assert.equal(other.bill,null);
 },32));
 
-test('deleted accounts before closure contribute no billable days; historical records remain separate',()=>local(async f=>{
+void test('deleted accounts before closure contribute no billable days; historical records remain separate',()=>local(async f=>{
  const s=await setup(f);await s.end();await f.sql("INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,'password',unixepoch(),unixepoch()+300)",s.member.digest,s.member.id).run();assert.equal((await f.request('auth/lifecycle/delete',s.member,{confirm:'DELETE',acknowledged:true},{'X-CSRF-Token':s.member.csrf})).status,200);
  const p=await(await finance(f,s)).json();assert.equal(p.participantDays,0);assert.equal(p.bills.length,0);assert.equal((await finalize(f,s)).status,503);assert.equal(await f.sql('SELECT sum(total) n FROM anonymous_day_registrations').first('n'),4);assert.equal(await f.sql('SELECT count(*) n FROM event_bills').first('n'),0);
 },32));
 
-test('finance routes enforce proof, origin, CSRF and member-only own projections',()=>local(async f=>{
+void test('finance routes enforce proof, origin, CSRF and member-only own projections',()=>local(async f=>{
  const s=await setup(f);await s.end();assert.equal((await finance(f,s,null,undefined,false)).status,401);assert.equal((await finance(f,s,s.member,undefined,true)).status,403);
  assert.equal((await finance(f,s,s.admin,undefined,true,{'X-LAN-Session-Proof':''})).status,409);assert.equal((await finance(f,s,s.admin,{action:'finalize'},true,{'X-CSRF-Token':''})).status,403);assert.equal((await finance(f,s,s.admin,undefined,true,{Origin:'https://evil.example.test'})).status,403);
 },32));
@@ -127,27 +127,27 @@ test('finance routes enforce proof, origin, CSRF and member-only own projections
 
 const person=(owner,id,count,complimentary=false)=>({owner,id,name:id,kind:'Member',days:Array.from({length:count},(_,i)=>'2030-11-'+String(i+1).padStart(2,'0')),complimentary});
 
-test('worked daily price examples cover rounding, 1/2/3 days, mixed Free and combined guest bills',()=>{
+void test('worked daily price examples cover rounding, 1/2/3 days, mixed Free and combined guest bills',()=>{
  const result=calculateEventBills(30_000,[person('one','one',1),person('two','two',2),person('three','three',3),person('two','guest',1),person('free','free',11,true)]);
  assert.equal(result.participantDays,18);assert.equal(result.dailyRateCents,1700);assert.equal(result.bills.find(b=>b.owner==='one').totalCents,1700);assert.equal(result.bills.find(b=>b.owner==='two').totalCents,5100);assert.equal(result.bills.find(b=>b.owner==='three').totalCents,5100);assert.equal(result.bills.find(b=>b.owner==='free').totalCents,0);
  assert.equal(calculateEventBills(30_000,[person('a','a',20)]).dailyRateCents,1500);assert.equal(calculateEventBills(0,[person('a','a',1)]).dailyRateCents,0);assert.equal(calculateEventBills(30_001,[person('a','a',20)]).dailyRateCents,1550);
  const zero=calculateEventBills(30_000,[]);assert.equal(zero.participantDays,0);assert.equal(zero.bills.length,0);assert.equal(Number.isFinite(zero.dailyRateCents),true);
 });
 
-test('a changed attendance review invalidates the previously previewed closure',()=>local(async f=>{
+void test('a changed attendance review invalidates the previously previewed closure',()=>local(async f=>{
  const s=await setup(f);await s.end();const old=await(await finance(f,s)).json(),person=(await s.read()).people[0];
  assert.equal((await s.change(s.admin,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]})).status,200);
  const response=await close(f,s,s.planner,{revision:old.revision});assert.equal(response.status,409);assert.equal(await f.sql('SELECT count(*) n FROM event_finalizations').first('n'),0);
 },32));
 
-test('0032 preserves populated registrations and grants, and a failed schema application rolls back',()=>local(async f=>{
+void test('0032 preserves populated registrations and grants, and a failed schema application rolls back',()=>local(async f=>{
  const s=await setup(f);await s.end();const registrations=(await f.sql('SELECT * FROM registrations ORDER BY id').all()).results,grants=(await f.sql('SELECT * FROM role_permissions ORDER BY role_id,permission_id').all()).results;
  await assert.rejects(f.migrate(32,["SELECT json('Fictional finalization schema failure')"]));assert.equal(await f.sql("SELECT count(*) n FROM sqlite_schema WHERE name='event_finalizations'").first('n'),0);
  await f.migrate(32);assert.deepEqual((await f.sql('SELECT * FROM registrations ORDER BY id').all()).results,registrations);assert.deepEqual((await f.sql('SELECT * FROM role_permissions ORDER BY role_id,permission_id').all()).results,grants);assert.equal(await f.sql('SELECT count(*) n FROM event_finalizations').first('n'),0);
  assert.equal((await finalize(f,s)).status,200);
 },31));
 
-test('deletion before closure removes days from pricing; deletion after closure preserves the locked five-day price',()=>local(async f=>{
+void test('deletion before closure removes days from pricing; deletion after closure preserves the locked five-day price',()=>local(async f=>{
  const s=await setup(f),former=await f.user();
  for(const [u,days] of [[s.outsider,[s.days[0]]],[former,s.days.slice(0,2)]]){
   const revision=await f.sql('SELECT revision FROM event_management WHERE event_id=?',s.id).first('revision');
@@ -171,7 +171,7 @@ const payment=async(f,s,u,paid,extra={},headers={})=>{
 };
 const grantFinance=f=>f.sql("INSERT INTO role_permissions(role_id,permission_id,granted_at) SELECT '30000000-0000-4000-8000-000000000001',id,0 FROM permissions WHERE code='finance.manage'").run();
 
-test('manual payment needs finalization and Planner plus Finance; combined bill toggles both ways with immutable amounts and no mail',()=>local(async f=>{
+void test('manual payment needs finalization and Planner plus Finance; combined bill toggles both ways with immutable amounts and no mail',()=>local(async f=>{
  const s=await setup(f);await s.end();assert.equal((await payment(f,s,s.admin,true)).status,409);assert.equal((await finalize(f,s)).status,200);
  assert.equal((await payment(f,s,s.planner,true)).status,403);assert.equal((await payment(f,s,s.member,true)).status,403);
  const before=await f.sql('SELECT lines,total_cents FROM event_bills').first(),notices=await f.sql('SELECT count(*) n FROM event_registration_notifications').first('n');
@@ -185,7 +185,7 @@ test('manual payment needs finalization and Planner plus Finance; combined bill 
  assert.equal(await f.sql('SELECT count(*) n FROM event_registration_notifications').first('n'),notices);
 },33));
 
-test('payment mutation enforces CSRF, types, bill ownership, free/erased exclusions and older-schema compatibility',()=>local(async f=>{
+void test('payment mutation enforces CSRF, types, bill ownership, free/erased exclusions and older-schema compatibility',()=>local(async f=>{
  const s=await setup(f);await s.end();await finalize(f,s);
  assert.equal((await(await finance(f,s)).json()).canManagePayments,false);assert.equal((await payment(f,s,s.admin,true)).status,503);
  const old=await f.sql('SELECT * FROM event_bills').first();await assert.rejects(f.migrate(33,["SELECT json('Fictional payment migration failure')"]));assert.equal(await f.sql("SELECT count(*) n FROM sqlite_schema WHERE name='event_bill_payment_activity'").first('n'),0);
@@ -198,18 +198,18 @@ test('payment mutation enforces CSRF, types, bill ownership, free/erased exclusi
  assert.equal(await f.sql('SELECT count(*) n FROM event_bill_payment_activity').first('n'),0);
 },32));
 
-test('zero-value bills have no payable status mutation',()=>local(async f=>{
+void test('zero-value bills have no payable status mutation',()=>local(async f=>{
  const s=await setup(f);await s.end();for(const p of(await s.read()).people){assert.equal((await s.change(s.admin,'complimentary',{registrationId:p.registrationId,personId:p.id,complimentary:true})).status,200);}
  await finalize(f,s);assert.equal((await payment(f,s,s.admin,true)).status,409);assert.equal(await f.sql('SELECT paid FROM event_bills').first('paid'),0);
 },33));
 
-for(const fence of ['permission','session','generation']){test('payment commit rechecks '+fence+' without a partial audit',()=>local(async f=>{
+for(const fence of ['permission','session','generation']){void test('payment commit rechecks '+fence+' without a partial audit',()=>local(async f=>{
  const s=await setup(f);await s.end();await finalize(f,s);await grantFinance(f);
  const headers={'X-Fixture-Registration-Fence':fence,'X-Fixture-Payment-Commit':'1','X-Fixture-Actor':s.planner.id,'X-Fixture-Digest':s.planner.digest};
  assert.equal((await payment(f,s,s.planner,true,{},headers)).status,409);assert.equal(await f.sql('SELECT paid FROM event_bills').first('paid'),0);assert.equal(await f.sql('SELECT count(*) n FROM event_bill_payment_activity').first('n'),0);
 },33));}
 
-test('payment audit failure rolls back status and revision; concurrent updates reject stale state',()=>local(async f=>{
+void test('payment audit failure rolls back status and revision; concurrent updates reject stale state',()=>local(async f=>{
  const s=await setup(f);await s.end();await finalize(f,s);const before=await f.sql('SELECT revision FROM event_management WHERE event_id=?',s.id).first('revision');
  await f.sql("CREATE TRIGGER fictional_payment_audit BEFORE INSERT ON event_activity WHEN json_extract(NEW.fields,'$[0]')='payment' BEGIN SELECT RAISE(ABORT,'Fictional audit failure'); END").run();
  assert.equal((await payment(f,s,s.admin,true)).status,503);assert.equal(await f.sql('SELECT paid FROM event_bills').first('paid'),0);assert.equal(await f.sql('SELECT revision FROM event_management WHERE event_id=?',s.id).first('revision'),before);assert.equal(await f.sql('SELECT count(*) n FROM event_bill_payment_activity').first('n'),0);
@@ -219,7 +219,7 @@ test('payment audit failure rolls back status and revision; concurrent updates r
 },33));
 
 
-test('adjusted event rental feeds preview and final bills, remains private before finalization and locks afterwards',()=>local(async f=>{
+void test('adjusted event rental feeds preview and final bills, remains private before finalization and locks afterwards',()=>local(async f=>{
  const s=await setup(f),row=await f.sql('SELECT starts_at,ends_at,revision FROM event_management WHERE event_id=?',s.id).first();
  const update={action:'update',operationId:randomUUID(),id:s.id,revision:row.revision,title:'Fictional review LAN',description:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Review'}]}]},startsAt:row.starts_at,endsAt:row.ends_at,minimumParticipants:1,maxGuests:2,rentalCents:20_000};
  const change=await f.request('manage/events',s.admin,update,proof(s.admin));assert.equal(change.status,200,await change.clone().text());
@@ -232,7 +232,7 @@ test('adjusted event rental feeds preview and final bills, remains private befor
 },34));
 
 
-test('empty attendance can be finalized with no bills or email claims; locks and replay guards remain',()=>local(async f=>{
+void test('empty attendance can be finalized with no bills or email claims; locks and replay guards remain',()=>local(async f=>{
  const s=await setup(f);
  for(const person of (await s.read()).people){assert.equal((await s.change(s.admin,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]})).status,200);}
  const before=await f.sql('SELECT count(*) AS n FROM event_registration_notifications').first('n');
@@ -249,7 +249,7 @@ test('empty attendance can be finalized with no bills or email claims; locks and
  await assert.rejects(f.sql('UPDATE event_management SET rental_cents=0 WHERE event_id=?',s.id).run(),/locked/);
 }));
 
-test('0036 preserves populated final bills, payment/email history, audit sequence and locks; failure rolls back',()=>local(async f=>{
+void test('0036 preserves populated final bills, payment/email history, audit sequence and locks; failure rolls back',()=>local(async f=>{
  const s=await setup(f);await s.end();assert.equal((await finalize(f,s)).status,200);
  const bill=await f.sql('SELECT id FROM event_bills WHERE event_id=?',s.id).first('id');
  await f.sql('INSERT INTO event_bill_payment_activity(sequence,operation_id,event_id,bill_id,actor_id,was_paid,paid,occurred_at) VALUES (120,?,?,?,?,0,1,0)',randomUUID(),s.id,bill,s.admin.id).run();
@@ -270,7 +270,7 @@ test('0036 preserves populated final bills, payment/email history, audit sequenc
  assert.equal((await finalize(f,empty,empty.planner,{acknowledgeEarly:true})).status,200);
 },35));
 
-test('a newly published event with no registration history can finish empty',()=>local(async f=>{
+void test('a newly published event with no registration history can finish empty',()=>local(async f=>{
  const s=await setup(f,true);assert.equal(await f.sql('SELECT count(*) AS n FROM registrations WHERE event_id=?',s.id).first('n'),0);
  assert.equal((await finalize(f,s,s.planner,{acknowledgeEarly:true})).status,200);
  assert.equal(await f.sql('SELECT participant_days FROM event_finalizations WHERE event_id=?',s.id).first('participant_days'),0);

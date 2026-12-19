@@ -1,3 +1,5 @@
+import type {JsonObject} from '../src/lib/json-value';
+import {parseStringArray} from './json-input';
 import { hasAsciiControl } from '../src/lib/ascii-control';
 import {validPaymentRequestUrl,paymentRequestProviders} from '../src/lib/payment-request';
 import {finalizedEvent} from './event-finalization-data';
@@ -8,7 +10,11 @@ import {UUID} from './role-administration';
 export async function reviewReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_review_activity'").first();}
 export async function reviewSnapshot(db:D1Database,id:string,userId:string){
  const snapshot=await registrationSnapshot(db,id);
- const rows=await db.batch<Record<string,unknown>>([
+ const rows=await db.batch<Partial<{
+  id:string;user_id:string;registration_id:string;person_id:string;removed_days:string;added_days:string;complimentary:number;
+  payment_url:string;instructions:string;excluded_people:number;added_people:number;deleted_accounts:number;
+  day:string;excluded:number;added:number;action:string;personName:string|null;reason:string;detail:string;occurredAt:number;
+ }>>([
   db.prepare('SELECT v.* FROM event_attendance_review v JOIN registrations r ON r.id=v.registration_id WHERE r.event_id=?').bind(id),
   db.prepare('SELECT id,user_id FROM registrations WHERE event_id=?').bind(id),
   db.prepare('SELECT payment_url,instructions FROM event_payment_instructions WHERE event_id=?').bind(id),
@@ -18,20 +24,21 @@ export async function reviewSnapshot(db:D1Database,id:string,userId:string){
  ]);
  const projection=registrationProjection(snapshot,userId,true);
  const people=(projection.participants??[]).map(p=>{
-  const registrationId=String(rows[1].results.find(r=>r.user_id===p.owner)!.id);
+  const registrationId=rows[1].results.find(r=>r.user_id===p.owner)?.id;
+  if(!registrationId){throw new EventError(503,'Registration history needs review before activation');}
   const review=rows[0].results.find(r=>r.registration_id===registrationId&&r.person_id===p.id);
-  const removed:Array<string>=review?JSON.parse(String(review.removed_days)):[];
-  const added:Array<string>=review?JSON.parse(String(review.added_days)):[];
+  const removed=review?parseStringArray(String(review.removed_days)):[];
+  const added=review?parseStringArray(String(review.added_days)):[];
   const confirmed=p.places.filter(d=>d.status==='confirmed').map(d=>d.day);
   return {registrationId,owner:p.owner,id:p.id,name:p.name,kind:p.kind,confirmed,days:snapshot.state.days.filter(d=>confirmed.includes(d)&&!removed.includes(d)||added.includes(d)),complimentary:review?.complimentary===1};
  });
- const anonymousDays=projection.days.map(d=>({date:d.date,total:Math.max(0,Number((snapshot.meta.anonymousDays as Record<string,number>)[d.date]??0)-Number(rows[4].results.find(r=>r.day===d.date)?.excluded??0)+Number(rows[4].results.find(r=>r.day===d.date)?.added??0))}));
+ const anonymousDays=projection.days.map(d=>({date:d.date,total:Math.max(0,Number(snapshot.meta.anonymousDays[d.date]??0)-Number(rows[4].results.find(r=>r.day===d.date)?.excluded??0)+Number(rows[4].results.find(r=>r.day===d.date)?.added??0))}));
  return {snapshot,people,anonymousDays,deletedAccounts:Number(rows[3].results[0]?.deleted_accounts??0),
   anonymousPeople:Math.max(0,Number(snapshot.meta.anonymousTotal??0)-Number(rows[3].results[0]?.excluded_people??0)+Number(rows[3].results[0]?.added_people??0)),
   settings:rows[2].results[0]??{payment_url:'',instructions:''},activity:rows[5].results};
 }
 function boundedText(value:unknown,max:number){if(typeof value!=='string'||value.length>max||hasAsciiControl(value, true)){throw new EventError(400,'Check the review fields');}return value.trim();}
-export async function writeReview(db:D1Database,id:string,userId:string,digest:string,raw:Record<string,unknown>){
+export async function writeReview(db:D1Database,id:string,userId:string,digest:string,raw:JsonObject){
  const action=String(raw.action),finance=['complimentary','instructions'].includes(action);
  const allowed=new Set(['action','revision','operationId','reason',...(action==='attendance'?['registrationId','personId','days']:action==='complimentary'?['registrationId','personId','complimentary']:action==='instructions'?['paymentUrl','instructions']:[])]);
  if(!['attendance','complimentary','instructions'].includes(action)||Object.keys(raw).some(k=>!allowed.has(k))||!Number.isSafeInteger(raw.revision)||!UUID.test(String(raw.operationId))){throw new EventError(400,'Invalid review request');}
@@ -44,11 +51,14 @@ export async function writeReview(db:D1Database,id:string,userId:string,digest:s
  if(action!=='instructions'&&!person){throw new EventError(400,'Participant not found');}
  let removed:Array<string>=[],added:Array<string>=[],detail:object,paymentUrl='',instructions='';
  if(action==='attendance'){
-  if(!Array.isArray(raw.days)||raw.days.length>31||new Set(raw.days).size!==raw.days.length||!raw.days.every(d=>typeof d==='string'&&snapshot.state.days.includes(d))){throw new EventError(400,'Choose only valid event days');}
-  removed=person!.confirmed.filter(d=>!(raw.days as Array<string>).includes(d));added=(raw.days as Array<string>).filter(d=>!person!.confirmed.includes(d));detail={before:person!.days,after:raw.days};
+  if(!person){throw new EventError(400,'Participant not found');}
+  const days=raw.days;
+  if(!Array.isArray(days)||days.length>31||new Set(days).size!==days.length||!days.every((d):d is string=>typeof d==='string'&&snapshot.state.days.includes(d))){throw new EventError(400,'Choose only valid event days');}
+  removed=person.confirmed.filter(d=>!days.includes(d));added=days.filter(d=>!person.confirmed.includes(d));detail={before:person.days,after:days};
  }else if(action==='complimentary'){
+  if(!person){throw new EventError(400,'Participant not found');}
   if(typeof raw.complimentary!=='boolean'){throw new EventError(400,'Choose Pay or Free');}
-  detail={before:person!.complimentary,after:raw.complimentary};
+  detail={before:person.complimentary,after:raw.complimentary};
  }else{
   paymentUrl=boundedText(raw.paymentUrl,2048);instructions=boundedText(raw.instructions,2000);
   if(paymentUrl&&!validPaymentRequestUrl(paymentUrl)){throw new EventError(400,'Use a full HTTPS payment request link from '+paymentRequestProviders);}
@@ -57,8 +67,8 @@ export async function writeReview(db:D1Database,id:string,userId:string,digest:s
  const values:Array<unknown>=[id,raw.revision,userId,digest];if(finance){values.push(userId,digest);}
  const guard=db.prepare(`UPDATE event_management SET revision=revision+1 WHERE event_id=? AND revision=? AND ${eventActor('events.manage_registrations')} ${finance?'AND '+eventActor('finance.manage'):''} AND EXISTS(SELECT 1 FROM events e WHERE e.id=event_id AND e.publication_status='published') AND (SELECT count(*) FROM event_review_activity WHERE actor_id=? AND occurred_at>unixepoch()-600)<40`).bind(...values,userId);
  const statements=[guard,db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('Review conflict') END")];
- if(action==='attendance'){statements.push(db.prepare(`INSERT INTO event_attendance_review(registration_id,person_id,removed_days,added_days) VALUES (?,?,?,?) ON CONFLICT(registration_id,person_id) DO UPDATE SET removed_days=excluded.removed_days,added_days=excluded.added_days`).bind(person!.registrationId,person!.id,JSON.stringify(removed),JSON.stringify(added)));}
- if(action==='complimentary'){statements.push(db.prepare(`INSERT INTO event_attendance_review(registration_id,person_id,complimentary) VALUES (?,?,?) ON CONFLICT(registration_id,person_id) DO UPDATE SET complimentary=excluded.complimentary`).bind(person!.registrationId,person!.id,raw.complimentary?1:0));}
+ if(action==='attendance'&&person){statements.push(db.prepare(`INSERT INTO event_attendance_review(registration_id,person_id,removed_days,added_days) VALUES (?,?,?,?) ON CONFLICT(registration_id,person_id) DO UPDATE SET removed_days=excluded.removed_days,added_days=excluded.added_days`).bind(person.registrationId,person.id,JSON.stringify(removed),JSON.stringify(added)));}
+ if(action==='complimentary'&&person){statements.push(db.prepare(`INSERT INTO event_attendance_review(registration_id,person_id,complimentary) VALUES (?,?,?) ON CONFLICT(registration_id,person_id) DO UPDATE SET complimentary=excluded.complimentary`).bind(person.registrationId,person.id,raw.complimentary?1:0));}
  if(action==='instructions'){statements.push(db.prepare(`INSERT INTO event_payment_instructions(event_id,payment_url,instructions) VALUES (?,?,?) ON CONFLICT(event_id) DO UPDATE SET payment_url=excluded.payment_url,instructions=excluded.instructions`).bind(id,paymentUrl,instructions));}
  statements.push(db.prepare('INSERT INTO event_review_activity(operation_id,event_id,actor_id,registration_id,person_id,person_name,action,reason,detail,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,unixepoch())').bind(raw.operationId,id,userId,person?.registrationId??null,person?.id??null,person?.name??null,action,reason,JSON.stringify(detail)));
  try{await db.batch(statements);}catch(error){if(/malformed JSON|UNIQUE constraint/i.test(String(error))){throw new EventError(409,'Event or permission changed, change already saved, or review limit reached. Reload before trying again.');}throw error;}

@@ -1,3 +1,4 @@
+import {hasFields,isInteger,isString} from './response-fields';
 export interface AccountSnapshot {version:number;issuedAt:number;status:string;origin:string|null;invitationId:string|null;eligible:number}
 export interface AccountCommand {operationId:string;userId:string;action:'invite'|'disable'|'cancel';version:number;issuedAt:number;invitationId:string|null}
 export interface RoleChange {roleId:string;action:'assign'|'remove'}
@@ -20,13 +21,15 @@ export async function saveMemberChanges(transport:typeof fetch,csrf:string,userI
    const r=await send('/api/manage/users/'+userId+'/roles',{...role,revision});
    if(!r.ok){return result('Remaining role changes and account action were not requested. Reload and review.',r.status>=500);}
    savedRoleIds.push(role.roleId);
-   const b=await r.json();if(!Number.isSafeInteger(b.revision)){return result('Role response could not be confirmed. No further action was requested. Reload to check.',true);}
+   const b:unknown=await r.json();if(!hasFields(b,{revision:isInteger})){return result('Role response could not be confirmed. No further action was requested. Reload to check.',true);}
    revision=b.revision;
   }
   if(!current()){return result('Session or selected member changed. No further action was requested.');}
   if(account){const r=await send('/api/auth/lifecycle/command',account);
    if(!r.ok){return result('Account action was not confirmed. Reload and check before explicitly requesting it again.',r.status>=500);}
-   const b=await r.json(),uncertain=!['accepted','disabled','cancelled','completed'].includes(b.outcome);
+   const b:unknown=await r.json();
+   if(!hasFields(b,{outcome:isString})){return result('Account result unknown. Reload to check.',true);}
+   const uncertain=!['accepted','disabled','cancelled','completed'].includes(b.outcome);
    return result(accountOutcomeLabels[b.outcome]??'Account result unknown. Reload to check.',uncertain,!uncertain,b.outcome);
   }
   return result('');

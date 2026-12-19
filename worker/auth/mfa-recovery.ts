@@ -13,7 +13,7 @@ export interface RecoveryOperation {
  display_ciphertext:string;display_nonce:string;display_key_id:string;created_at:number;expires_at:number;
  committed_at:number|null;display_expires_at:number|null;
 }
-export class RecoveryPrimaryRequired extends Error {}
+export class RecoveryPrimaryRequiredError extends Error {}
 const clear=`secret_ciphertext=NULL,secret_nonce=NULL,key_id=NULL,display_ciphertext=NULL,display_nonce=NULL,display_key_id=NULL`;
 // SQLite JSON errors are statement failures, unlike zero-row guarded writes.
 // Each assertion executes INSIDE the same D1 batch, so failures roll back proofs.
@@ -26,7 +26,7 @@ async function binding(c:RecoveryContext){
 function displayBinding(r:RecoveryOperation,environment:'local'|'dev'|'prod'){
  return JSON.stringify([environment,r.user_id,r.operation_digest,r.new_factor_id,r.new_set_id,r.auth_version+1,r.browser_digest,r.source_digest,r.display_expires_at]);
 }
-function fresh(r:RecoveryOperation,now:number){if(r.primary_authenticated_at<=now-120||r.primary_authenticated_at>now){throw new RecoveryPrimaryRequired();}}
+function fresh(r:RecoveryOperation,now:number){if(r.primary_authenticated_at<=now-120||r.primary_authenticated_at>now){throw new RecoveryPrimaryRequiredError();}}
 export async function recoveryOperation(db:D1Database,c:RecoveryContext){
  const [id,browser]=await binding(c);
  return db.prepare(`SELECT o.* FROM auth_mfa_recovery_operations o JOIN users u ON u.id=o.user_id
@@ -44,7 +44,7 @@ export async function cleanupRecovery(db:D1Database,now:number){
 }
 export async function startRecovery(db:D1Database,c:RecoveryContext,pending:MfaChallenge,code:string,keys:MfaKeys,environment:'local'|'dev'|'prod',held:LoginReservation){
  const existing=await recoveryOperation(db,c);if(existing){return {resumed:true};}
- if(pending.primary_authenticated_at<=c.now-120||pending.primary_authenticated_at>c.now){throw new RecoveryPrimaryRequired();}
+ if(pending.primary_authenticated_at<=c.now-120||pending.primary_authenticated_at>c.now){throw new RecoveryPrimaryRequiredError();}
  const [id,browser]=await binding(c);
  if(pending.token_digest!==await source(c)){throw Error('Recovery unavailable');}
  const verifier=await recoveryVerifier(pending.user_id,pending.recovery_set_id,code);

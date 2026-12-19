@@ -17,7 +17,7 @@ const tick=()=>new Promise(resolve=>{ setImmediate(resolve); });
 const page={entries:[],nextBefore:null};
 async function transport(run){const original=globalThis.fetch,calls=[];globalThis.fetch=async(path,options)=>{calls.push({path,options});return Response.json(page);};try{await run(calls);}finally{globalThis.fetch=original;}}
 
-test('Logs intent resolves the same landing destination and independently gates each log tab',()=>{
+void test('Logs intent resolves the same landing destination and independently gates each log tab',()=>{
  assert.equal(logDestination('/manage/logs',sections).section,'activity');
  assert.equal(logDestination('/manage/logs',['userActivity']).section,'userActivity');
  assert.equal(logDestination('/manage/activity',['userActivity']),null);
@@ -25,7 +25,7 @@ test('Logs intent resolves the same landing destination and independently gates 
  assert.equal(logDestination('/manage/logs',['roles','users']),null);
  assert.equal(logDestination('/manage/users',sections),null);
 });
-test('prefetch and mount share one authorized request for each log and retain data during stale refresh',()=>transport(async calls=>{
+void test('prefetch and mount share one authorized request for each log and retain data during stale refresh',()=>transport(async calls=>{
  let now=10_000;const c=new RoleReadCache(()=>now);c.synchronize(state());
  for(const [path,api,section,load] of [['/manage/logs','/api/manage/role-activity','activity',s=>loadRoleRead('/api/manage/role-activity','activity',proof,s)],['/manage/user-activity','/api/manage/user-activity','userActivity',s=>loadUserActivity('/api/manage/user-activity',proof,s)]]){
   const before=calls.length;prefetchLog(path,sections,c,proof);prefetchLog(path,sections,c,proof);await tick();
@@ -34,17 +34,17 @@ test('prefetch and mount share one authorized request for each log and retain da
   now+=5000;let complete;const wait=new Promise(resolve=>{complete=resolve;});c.read(api,section,()=>wait,5000);await tick();assert.deepEqual(c.get(api).data,page);assert.equal(c.get(api).loading,true);complete({data:page,message:''});await tick();
  }
 }));
-test('User Log-only access prefetches its landing page and never reads Role Activity',()=>transport(async calls=>{
+void test('User Log-only access prefetches its landing page and never reads Role Activity',()=>transport(async calls=>{
  const c=new RoleReadCache();c.synchronize(state(['userActivity']));prefetchLog('/manage/logs',['userActivity'],c,proof);prefetchLog('/manage/activity',['userActivity'],c,proof);await tick();assert.deepEqual(calls.map(c=>c.path),['/api/manage/user-activity']);
  c.synchronize(state(['roles']));prefetchLog('/manage/logs',['roles'],c,proof);await tick();assert.equal(calls.length,1);assert.equal(c.get('/api/manage/user-activity'),undefined);
 }));
-test('filters use separate cache entries and explicit reload bypasses fresh User Log data',()=>transport(async calls=>{
+void test('filters use separate cache entries and explicit reload bypasses fresh User Log data',()=>transport(async calls=>{
  const c=new RoleReadCache();c.synchronize(state());const api='/api/manage/user-activity',filtered=api+'?event=account.created';
  prefetchLog('/manage/user-activity',sections,c,proof);await tick();
  c.read(filtered,'userActivity',s=>loadUserActivity(filtered,proof,s),5000);await tick();assert.equal(calls.length,2);assert.deepEqual(c.get(api).data,page);
  c.expire(api);c.read(api,'userActivity',s=>loadUserActivity(api,proof,s),5000);await tick();assert.equal(calls.length,3);
 }));
-test('denied and malformed User Log prefetch erase other cached log data without retrying',async()=>{
+void test('denied and malformed User Log prefetch erase other cached log data without retrying',async()=>{
  for(const response of [()=>new Response('{}',{status:403}),()=>Response.json({entries:[{event:'invented'}],nextBefore:null})]){
   const original=globalThis.fetch,c=new RoleReadCache();c.synchronize(state());let calls=0;
   try{globalThis.fetch=async()=>{calls++;return Response.json(page);};prefetchLog('/manage/activity',sections,c,proof);await tick();globalThis.fetch=async()=>{calls++;return response();};prefetchLog('/manage/user-activity',sections,c,proof);await tick();assert.equal(c.get('/api/manage/role-activity'),undefined);assert.equal(c.get('/api/manage/user-activity').data,null);assert.ok(c.get('/api/manage/user-activity').message);assert.equal(calls,2);}finally{globalThis.fetch=original;}

@@ -9,4 +9,4 @@ export function mfaUiEligible(development:boolean,authMode:string|undefined,orig
   }catch{return false;}
 }
 export const MFA_ENROLLMENT_AVAILABLE=typeof window!=='undefined'
-  &&mfaUiEligible(import.meta.env.DEV,import.meta.env.VITE_AUTH_MODE,window.location.origin);
+  &&mfaUiEligible(import.meta.env.DEV,typeof import.meta.env.VITE_AUTH_MODE==='string'?import.meta.env.VITE_AUTH_MODE:undefined,window.location.origin);

@@ -24,7 +24,7 @@ async function state(response, expected) {
   assert.deepEqual(await response.json(), expected);
 }
 
-test('article reactions are public counts with exactly one private selection per member', () => local(async f => {
+void test('article reactions are public counts with exactly one private selection per member', () => local(async f => {
   const id = await article(f);
   const alice = await f.user(), bob = await f.user();
   await state(await read(f, id), { counts: counts(), reaction: null });
@@ -42,7 +42,7 @@ test('article reactions are public counts with exactly one private selection per
   }
 }));
 
-test('writes require live verified membership and proof, and reject invalid or unpublished targets', () => local(async f => {
+void test('writes require live verified membership and proof, and reject invalid or unpublished targets', () => local(async f => {
   const id = await article(f), draft = await article(f, 'draft'), user = await f.user();
   assert.equal((await write(f, id, null, 'heart')).status, 401);
   assert.equal((await write(f, id, user, 'heart', { 'X-LAN-Session-Proof': '' })).status, 401);
@@ -59,7 +59,7 @@ test('writes require live verified membership and proof, and reject invalid or u
   await state(await read(f, id), { counts: counts(), reaction: null });
 }));
 
-test('closed polls still accept reactions and unpublishing hides totals without affecting ballots', () => local(async f => {
+void test('closed polls still accept reactions and unpublishing hides totals without affecting ballots', () => local(async f => {
   const id = await article(f), user = await f.user(), option = randomUUID();
   await f.sql("INSERT INTO news_polls(article_id, mode) VALUES (?,'single')", id).run();
   await f.sql("INSERT INTO news_poll_options(poll_id,id,label,sort_order) VALUES (?,?,'Fictional choice',0)", id, option).run();
@@ -75,7 +75,7 @@ test('closed polls still accept reactions and unpublishing hides totals without 
   await state(await read(f, id), { counts: counts({ 'thumbs-up': 1 }), reaction: null });
 }));
 
-test('account deletion removes the identity link and preserves reactions from multiple deleted users', () => local(async f => {
+void test('account deletion removes the identity link and preserves reactions from multiple deleted users', () => local(async f => {
   const id = await article(f);
   for (let number = 0; number < 2; number++) {
     const user = await f.user();
@@ -94,7 +94,7 @@ test('account deletion removes the identity link and preserves reactions from mu
   assert.equal(await f.sql('SELECT count(*) total FROM news_article_reactions WHERE article_id=?', id).first('total'), 0);
 }));
 
-test('0044 is additive and the previous schema keeps public News readable', () => local(async f => {
+void test('0044 is additive and the previous schema keeps public News readable', () => local(async f => {
   const id = await article(f);
   const before = await f.sql('SELECT * FROM news_articles WHERE id=?', id).first();
   assert.equal((await read(f, id)).status, 503);

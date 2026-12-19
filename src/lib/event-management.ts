@@ -1,27 +1,54 @@
-import {useEffect,useState,useSyncExternalStore} from 'react';
+import {useEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import {useAuth} from './auth';
+import {validLocation,venueFields} from './locations';
 import type {LocationRow} from './locations';
+import {arrayOf,hasFields,isBoolean,isInteger,isNumber,isString,nullable,optional,responseError} from './response-fields';
 export type EventVenue=Pick<LocationRow,'name'|'addressLine'|'postalCode'|'city'|'countryCode'|'instructions'|'directionsUrl'>;
-export interface ManagedEvent {achievementsEnabled?:boolean;finalized?:boolean;id:string;title:string;description:string;locationId:string;status:string;listed:0|1;templateActive:0|1;registrationStatus:string;startsAt:number|null;endsAt:number|null;venue:EventVenue|null;days:Array<{date:string}>;revision:number|null;minimumParticipants:number;registrationHistory:0|1;rentalCents:number;capacity:number|null;maxGuests:number}
+export interface ManagedEvent {achievementsEnabled?:boolean;finalized?:boolean|0|1;id:string;title:string;description:string;locationId:string;status:string;listed:0|1|null;templateActive:0|1|null;registrationStatus:string;startsAt:number|null;endsAt:number|null;venue:EventVenue|null;days:Array<{date:string}>;revision:number|null;minimumParticipants:number|null;registrationHistory:0|1;rentalCents:number|null;capacity:number|null;maxGuests:number|null}
 export interface EventCatalogue {achievementsAvailable?:boolean;events:Array<ManagedEvent>;templates:Array<LocationRow>;canCreate:boolean;canUpdate:boolean;canDelete:boolean;canPublish:boolean;canCancel:boolean;canManageRegistrations?:boolean}
 export interface EventLog {sequence:string;occurredAt:number;operation:string;title:string;actorName:string|null;fields:string}
+interface EventActivityPage {entries:Array<EventLog>;nextBefore:string|null}
+export const validVenue=(value:unknown):value is EventVenue=>hasFields<EventVenue>(value,venueFields);
+const flag=(value:unknown):value is 0|1=>value===0||value===1;
+const validEvent=(value:unknown):value is ManagedEvent=>hasFields<ManagedEvent>(value,{
+ id:isString,title:isString,description:isString,locationId:isString,status:isString,registrationStatus:isString,
+ listed:nullable(flag),templateActive:nullable(flag),registrationHistory:flag,revision:nullable(isInteger),startsAt:nullable(isNumber),endsAt:nullable(isNumber),
+ minimumParticipants:nullable(isInteger),rentalCents:nullable(isInteger),capacity:nullable(isInteger),maxGuests:nullable(isInteger),
+ finalized:optional((v):v is boolean|0|1=>isBoolean(v)||flag(v)),achievementsEnabled:optional(isBoolean),
+ venue:nullable(validVenue),days:arrayOf((day):day is {date:string}=>hasFields(day,{date:isString})),
+});
+const validCatalogue=(value:unknown):value is EventCatalogue=>hasFields<EventCatalogue>(value,{
+ achievementsAvailable:optional(isBoolean),events:arrayOf(validEvent,200),templates:arrayOf(validLocation),
+ canCreate:isBoolean,canUpdate:isBoolean,canDelete:isBoolean,canPublish:isBoolean,canCancel:isBoolean,canManageRegistrations:optional(isBoolean),
+});
+const validActivity=(value:unknown):value is EventActivityPage=>hasFields<EventActivityPage>(value,{
+ nextBefore:nullable(isString),entries:arrayOf((entry):entry is EventLog=>hasFields<EventLog>(entry,{
+  sequence:(v):v is string=>isString(v)&&/^\d+$/.test(v),occurredAt:isInteger,title:isString,actorName:nullable(isString),
+  operation:(v):v is string=>isString(v)&&['event.create','event.update','event.duplicate','event.delete','event.publish','event.unpublish','event.cancel'].includes(v),
+  fields:(v):v is string=>{try{return isString(v)&&Array.isArray(JSON.parse(v));}catch{return false;}},
+ }),20),
+});
+const eventChecks={catalogue:validCatalogue,activity:validActivity};
+interface EventReaders {catalogue:EventCatalogue;activity:EventActivityPage}
+type EventRead<T>={data:T|null;loading:boolean;message:string;reload:()=>void};
 export async function loadEventRead(href:string,proof:string,signal:AbortSignal){
  try{
   const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
   if(!response.ok){return {data:null,message:response.status===503?'Events is unavailable. Its database migration may still be awaiting activation.':response.status===403||response.status===401?'Event access is restricted.':'Events could not be loaded. Reload to check again.'};}
-  const data:Partial<EventCatalogue>&{entries?:Array<EventLog>;nextBefore?:string|null}=await response.json();
-  if(href.startsWith('/api/manage/event-activity')){
-   if(!Array.isArray(data.entries)||data.entries.length>20||!data.entries.every((e:EventLog)=>e&&/^\d+$/.test(e.sequence)&&Number.isSafeInteger(e.occurredAt)&&typeof e.title==='string'&&['event.create','event.update','event.duplicate','event.delete','event.publish','event.unpublish','event.cancel'].includes(e.operation)&&(e.actorName===null||typeof e.actorName==='string')&&Array.isArray(JSON.parse(e.fields)))||!(data.nextBefore===null||typeof data.nextBefore==='string')){throw Error('Invalid log');}
-  }else if(!Array.isArray(data.events)||data.events.length>200||!Array.isArray(data.templates)||typeof data.canCreate!=='boolean'||typeof data.canUpdate!=='boolean'||!data.events.every((e:ManagedEvent)=>e&&typeof e.id==='string'&&typeof e.title==='string'&&typeof e.description==='string'&&Array.isArray(e.days)&&e.days.every(d=>typeof d.date==='string')&&(e.revision===null||Number.isInteger(e.revision)))){throw Error('Invalid events');}
+  const data:unknown=await response.json();
+  if(!(href.startsWith('/api/manage/event-activity')?validActivity:validCatalogue)(data)){throw Error('Invalid events response');}
   return {data,message:''};
  }catch{return {data:null,message:'Events could not be loaded. Reload to check again.'};}
 }
-export function useEventRead<T>(href:string){
+export function useEventRead<K extends keyof EventReaders>(href:string,kind:K):EventRead<EventReaders[K]>;
+export function useEventRead(href:string,kind:keyof EventReaders){
  const auth=useAuth(),cache=auth.roleReads,proof=auth.session?.csrfToken,principal=auth.session?.account.userId,revision=auth.administration?.revision;
  const allowed=auth.status==='ready'&&auth.administration?.status==='ready'&&auth.administration.sections.includes('events');
  const [retry,setRetry]=useState(0),result=useSyncExternalStore(cache.subscribe,()=>cache.get(href));
  useEffect(()=>{if(allowed&&proof){cache.read(href,'events',signal=>loadEventRead(href,proof,signal),5000);}},[allowed,cache,proof,principal,revision,href,retry]);
- return {data:allowed?result?.data as T??null:null,loading:!allowed||!result||result.loading,message:allowed?result?.message??'':'',reload:()=>{cache.expire(href);setRetry(n=>n+1);}};
+ const value=result?.data;
+ const data=useMemo(()=>allowed&&eventChecks[kind](value)?value:null,[allowed,kind,value]);
+ return {data,loading:!allowed||!result||result.loading,message:allowed?result?.message??'':'',reload:()=>{cache.expire(href);setRetry(n=>n+1);}};
 }
 export function useEventMutation(){
  const auth=useAuth(),[pending,setPending]=useState(false),[message,setMessage]=useState('');
@@ -31,7 +58,9 @@ export function useEventMutation(){
   try{
    const response=await fetch(registrationEventId?'/api/event-participants/'+encodeURIComponent(registrationEventId):'/api/manage/events',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':auth.session.csrfToken,'X-CSRF-Token':auth.session.csrfToken},body:JSON.stringify({...body,operationId:crypto.randomUUID()}),signal:AbortSignal.timeout(15_000)});
    if(response.ok){return true;}
-   setMessage([400,409].includes(response.status)?String((await response.json()).error):'The change could not be confirmed. Reload and check Events Logs before trying again.');return false;
+   const fallback='The change could not be confirmed. Reload and check Events Logs before trying again.';
+   const value:unknown=[400,409].includes(response.status)?await response.json():null;
+   setMessage(responseError(value,fallback));return false;
   }catch{setMessage('Outcome unknown. Reload and check Events Logs before trying again.');return false;}finally{setPending(false);}
  }
  return {save,pending,message:owner===context?message:''};

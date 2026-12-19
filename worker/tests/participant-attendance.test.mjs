@@ -11,7 +11,7 @@ function example(){
  const review={revision:5,open:false,anonymousPeople:20,anonymousDays:dates.map(date=>({date,total:20})),people:[{owner:'alice',id:'a',days:[dates[2]]},{owner:'alice',id:'g',days:[dates[0],dates[1]]}]};
  return {registration,review};
 }
-test('manager counters and cards use saved reviewed removals/additions, excluding anonymous history',async()=>{
+void test('manager counters and cards use saved reviewed removals/additions, excluding anonymous history',async()=>{
  const {registration,review}=example(),result=await loadParticipantAttendance(async()=>registration,async()=>review);
  assert.deepEqual(result.days.map(d=>d.confirmed),[1,1,1]);assert.equal(result.total,2);assert.equal(result.attendanceReviewed,true);
  assert.deepEqual(result.participants[0].places.map(p=>p.day),[dates[2]]);assert.deepEqual(result.participants[1].places.map(p=>p.day),[dates[0],dates[1]]);
@@ -19,12 +19,12 @@ test('manager counters and cards use saved reviewed removals/additions, excludin
  review.people[0].days=dates;registration.revision=6;review.revision=6;
  const refreshed=await loadParticipantAttendance(async()=>registration,async()=>review);assert.deepEqual(refreshed.days.map(d=>d.confirmed),[2,2,1]);
 });
-test('review joins use owner and person ID together; recorded attendance replaces waitlisted status on corrected dates',async()=>{
+void test('review joins use owner and person ID together; recorded attendance replaces waitlisted status on corrected dates',async()=>{
  const {registration,review}=example();registration.participants.push({owner:'bob',id:'g',places:[place('g',dates[2],'waitlisted')]});review.people.push({owner:'bob',id:'g',days:[dates[2]]});
  const result=await loadParticipantAttendance(async()=>registration,async()=>review);
  assert.deepEqual(result.participants.find(p=>p.owner==='bob').places,[place('g',dates[2])]);assert.deepEqual(result.participants.find(p=>p.owner==='alice'&&p.id==='g').places.map(p=>p.day),[dates[0],dates[1]]);
 });
-test('before event end no review request is needed; stale reads and real review failures never silently show original dates',async()=>{
+void test('before event end no review request is needed; stale reads and real review failures never silently show original dates',async()=>{
  const {registration,review}=example();registration.ended=false;assert.equal(await loadParticipantAttendance(async()=>registration,async()=>{throw Error('Unexpected review read');}),registration);
  registration.ended=true;review.revision++;await assert.rejects(loadParticipantAttendance(async()=>registration,async()=>review),/Attendance changed/);
  for(const error of [new EventReviewRequestError(403,'Restricted'),new EventReviewRequestError(503,'Review unavailable'),Error('Network failed')]){await assert.rejects(loadParticipantAttendance(async()=>registration,async()=>{throw error;}),error);}

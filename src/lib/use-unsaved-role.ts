@@ -1,3 +1,4 @@
+import { isDomElement } from './dom-elements';
 import {useEffect} from 'react';
 // BrowserRouter does not expose a navigation blocker. Guard ordinary link
 // navigation before React Router handles it, and retain the browser reload guard.
@@ -7,7 +8,7 @@ export function useUnsavedRole(dirty:boolean){
   const leaving=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
   const click=(event:MouseEvent)=>{
    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey){return;}
-   const anchor=event.target instanceof Element?event.target.closest<HTMLAnchorElement>('a[href]'):null;
+   const anchor=isDomElement(event.target)?event.target.closest<HTMLAnchorElement>('a[href]'):null;
    if(!anchor||anchor.target==='_blank'||anchor.hasAttribute('download')){return;}
    const url=new URL(anchor.href,location.href);
    if(url.origin===location.origin&&url.pathname===location.pathname&&url.search===location.search){return;}

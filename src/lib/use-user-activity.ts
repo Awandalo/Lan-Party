@@ -1,7 +1,6 @@
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import {useAuth} from './auth';
 import {validUserActivity} from './user-activity';
-import type {UserActivityPage} from './user-activity';
 export function useUserActivity(href:string){
  const auth=useAuth(),cache=auth.roleReads,proof=auth.session?.csrfToken,principal=auth.session?.account.userId;
  const allowed=auth.status==='ready'&&auth.administration?.status==='ready'&&auth.administration.sections.includes('userActivity');
@@ -11,7 +10,8 @@ export function useUserActivity(href:string){
   if(!allowed||!proof){return;}
   cache.read(href,'userActivity',signal=>loadUserActivity(href,proof,signal),5000);
  },[cache,href,allowed,proof,principal,revision,retry]);
- return {data:allowed?result?.data as UserActivityPage|null:null,message:allowed?result?.message??'':'',loading:!allowed||!result||result.loading,reload:()=>{cache.expire(href);setRetry(n=>n+1);}};
+ const data=result?.data;
+ return {data:allowed&&validUserActivity(data)?data:null,message:allowed?result?.message??'':'',loading:!allowed||!result||result.loading,reload:()=>{cache.expire(href);setRetry(n=>n+1);}};
 }
 export async function loadUserActivity(href:string,proof:string,signal:AbortSignal){
    try{

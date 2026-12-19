@@ -7,7 +7,7 @@ const { build } = createRequire(require.resolve('wrangler/package.json'))('esbui
 const { outputFiles } = await build({ entryPoints: [fileURLToPath(new URL('../auth/email-template.ts', import.meta.url))],
   bundle: true, write: false, format: 'esm', platform: 'node' });
 const { authenticationEmail } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
-test('MFA notifications describe committed changes without secret material or approval links',()=>{
+void test('MFA notifications describe committed changes without secret material or approval links',()=>{
  for(const purpose of ['mfa-enabled','mfa-disabled','mfa-regenerated','mfa-replaced']){
   const mail=authenticationEmail('https://dev.lan-party.club/account/security',purpose);
   assert.match(mail.text,/security notification/);assert.match(mail.text,/If you didn't make this change/);
@@ -17,7 +17,7 @@ test('MFA notifications describe committed changes without secret material or ap
  }
 });
 
-test('verification explains the registration request in HTML and plain text without changing either link or its lifetime',()=>{
+void test('verification explains the registration request in HTML and plain text without changing either link or its lifetime',()=>{
  for(const origin of ['https://dev.lan-party.club','https://www.lan-party.club']){
   const link=origin+'/verify-email#user=fictional&token=fictional';
   const mail=authenticationEmail(link,'email-verification');
@@ -36,7 +36,7 @@ test('verification explains the registration request in HTML and plain text with
  }
 });
 
-test('verification and recovery share branded HTML and explicit plain text without external assets', () => {
+void test('verification and recovery share branded HTML and explicit plain text without external assets', () => {
   for (const [purpose, path, subject, expiry, action] of [
     ['email-verification', 'verify-email', 'Confirm your email address for LAN Party', '24 hours', 'Confirm email address'],
     ['password-reset', 'reset-password', 'Reset your LAN Party password', '30 minutes', 'Reset password'],
@@ -64,7 +64,7 @@ test('verification and recovery share branded HTML and explicit plain text witho
 });
 
 
-test('template URLs reject unsafe destinations, credentials, queries and purpose crossover', () => {
+void test('template URLs reject unsafe destinations, credentials, queries and purpose crossover', () => {
   for (const url of ['http://dev.lan-party.club/verify-email#proof',
     'https://evil.example.test/verify-email#proof', 'https://dev.lan-party.club.evil.test/verify-email#proof',
     'https://user:password@dev.lan-party.club/verify-email#proof',
@@ -76,7 +76,7 @@ test('template URLs reject unsafe destinations, credentials, queries and purpose
   assert.throws(() => authenticationEmail('https://dev.lan-party.club/reset-password#proof', 'unknown'));
 });
 
-test('password-change notifications contain no action tokens',()=>{
+void test('password-change notifications contain no action tokens',()=>{
  for(const purpose of ['password-changed']){
   const mail=authenticationEmail('https://dev.lan-party.club/account/security',purpose);
   assert.equal(mail.subject,'Your LAN Party password was changed');
@@ -91,7 +91,7 @@ test('password-change notifications contain no action tokens',()=>{
  }
 });
 
-test('interpolated URL content cannot break HTML attributes or inject markup', () => {
+void test('interpolated URL content cannot break HTML attributes or inject markup', () => {
   const url = 'https://dev.lan-party.club/verify-email#x="\'><img/src=x>&token=fictional';
   const { html, text } = authenticationEmail(url);
   assert.doesNotMatch(html, /<img|href="[^"]*"\s*on/i);
@@ -100,7 +100,7 @@ test('interpolated URL content cannot break HTML attributes or inject markup', (
   assert.ok(text.includes(new URL(url).href));
 });
 
-test('reactivation invitation requires password and optional MFA, expires once in 30 minutes and has a dedicated safe path',()=>{
+void test('reactivation invitation requires password and optional MFA, expires once in 30 minutes and has a dedicated safe path',()=>{
  const url='https://dev.lan-party.club/reactivate#'+'a'.repeat(64);
  const mail=authenticationEmail(url,'account-reactivation');
  assert.equal(mail.subject,'Reactivate your LAN Party account');
@@ -109,7 +109,7 @@ test('reactivation invitation requires password and optional MFA, expires once i
  {assert.throws(()=>authenticationEmail(unsafe,'account-reactivation'));}
 });
 
-test('PROD templates accept only the canonical HTTPS origin and preserve safe purpose-specific links',()=>{
+void test('PROD templates accept only the canonical HTTPS origin and preserve safe purpose-specific links',()=>{
  for(const [purpose,path,hash]of [['email-verification','verify-email','#fictional'],['password-reset','reset-password','#fictional'],['account-reactivation','reactivate','#fictional'],['mfa-enabled','account/security','']]){
  const url='https://www.lan-party.club/'+path+hash;const mail=authenticationEmail(url,purpose);assert.ok(mail.text.includes(url));
  for(const origin of ['https://lan-party.club','http://www.lan-party.club','https://www.lan-party.club.evil.test','https://lan-party.servok.workers.dev']){assert.throws(()=>authenticationEmail(origin+'/'+path+hash,purpose));}

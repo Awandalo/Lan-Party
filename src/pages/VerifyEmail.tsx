@@ -51,7 +51,7 @@ export default function VerifyEmail() {
     {verified ? <><p>Your LAN Party account is ready. You can now sign in and join the party!</p>
       <Link className="button" to="/login">Continue to login</Link></>
       : proof && <p>Click the button below to confirm your email and activate your LAN Party account. This link is valid for 24 hours.</p>}
-    {proof && !verified && <button className="button" onClick={()=>void confirm()} disabled={busy}>{busy ? 'Verifying…' : 'Verify my email'}</button>}
+    {proof && !verified && <button type="submit" className="button" onClick={()=>void confirm()} disabled={busy}>{busy ? 'Verifying…' : 'Verify my email'}</button>}
     {!proof && !verified && <p>No pending confirmation is loaded. Open your latest verification message or request a new one.</p>}
     <div ref={feedbackRef} className="verification-feedback" tabIndex={-1} role="status" aria-live="polite">{feedback}</div>
     {!verified && !proof && <form onSubmit={event=>void resend(event)}><fieldset disabled={busy}>

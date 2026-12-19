@@ -41,7 +41,7 @@ async function local(run){
  assert.equal(await sql('PRAGMA quick_check').first('quick_check'),'ok');assert.deepEqual((await sql('PRAGMA foreign_key_check').all()).results,[]);
  }finally{await simulator.dispose();}
 }
-test('genuine built-in Administrator has intrinsic capability; protected identity cannot be edited',()=>local(async({request,user,sql})=>{
+void test('genuine built-in Administrator has intrinsic capability; protected identity cannot be edited',()=>local(async({request,user,sql})=>{
  assert.equal((await request('manage/capabilities')).status,401);
  const u=await user();assert.equal((await request('manage/capabilities',u)).status,403);
  await sql("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,0 FROM roles WHERE code='admin'",u.id).run();
@@ -50,7 +50,7 @@ test('genuine built-in Administrator has intrinsic capability; protected identit
  await assert.rejects(sql("UPDATE roles SET is_active=0 WHERE code='admin'").run(),/immutable/);
  await sql('DELETE FROM user_roles WHERE user_id=?',u.id).run();assert.equal((await request('manage/capabilities',u)).status,403);
 }));
-test('individual grants reveal only their section, never role-name privileges or private data',()=>local(async({request,user,sql})=>{
+void test('individual grants reveal only their section, never role-name privileges or private data',()=>local(async({request,user,sql})=>{
  const u=await user({admin:true});await sql('DELETE FROM role_permissions').run();await sql("UPDATE roles SET code='event_staff' WHERE code='fixture_admin'").run();
  for(const [permission,section] of [['users.view','users'],['users.manage','users'],['roles.manage','roles'],['events.create','events'],['events.update','events'],['events.publish','events'],['events.cancel','events'],['events.manage_registrations','events'],['news.create','news'],['news.update','news'],['news.publish','news'],['news.archive','news']]){
  await sql("INSERT INTO role_permissions(role_id,permission_id,granted_at) SELECT r.id,p.id,0 FROM roles r,permissions p WHERE r.code='event_staff' AND p.code=?",permission).run();
@@ -58,7 +58,7 @@ test('individual grants reveal only their section, never role-name privileges or
  }
  await sql("INSERT INTO role_permissions(role_id,permission_id,granted_at) SELECT r.id,p.id,0 FROM roles r,permissions p WHERE r.code='event_staff' AND p.code='finance.manage'").run();assert.equal((await request('manage/capabilities',u)).status,403);
 }));
-test('request boundaries and revoked, stale, unverified, disabled sessions deny access',()=>local(async({request,user,sql,value})=>{
+void test('request boundaries and revoked, stale, unverified, disabled sessions deny access',()=>local(async({request,user,sql,value})=>{
  const u=await user({admin:true});
  assert.equal((await request('manage/capabilities',u,{})).status,405);
  for(const headers of [{'X-LAN-Request':''},{Origin:'https://example.test'},{'Sec-Fetch-Site':'cross-site'}]){assert.equal((await request('manage/capabilities',u,undefined,headers)).status,403);}
@@ -70,10 +70,10 @@ test('request boundaries and revoked, stale, unverified, disabled sessions deny 
  const w=await user({admin:true}),expired=await value('session');await sql('INSERT INTO auth_sessions(id,user_id,token_digest,auth_version,created_at,expires_at) VALUES (?,?,?,0,0,1)',randomUUID(),w.id,expired.digest).run();assert.equal((await request('manage/capabilities',{...w,token:expired.token})).status,401);
 }));
 
-test('future assignments/grants and missing authorization tables fail closed',()=>local(async({user,request,sql})=>{
+void test('future assignments/grants and missing authorization tables fail closed',()=>local(async({user,request,sql})=>{
  const u=await user({admin:true});await sql('UPDATE user_roles SET assigned_at=unixepoch()+3600').run();assert.equal((await request('manage/capabilities',u)).status,403);
  await sql('UPDATE user_roles SET assigned_at=0').run();await sql('UPDATE role_permissions SET granted_at=unixepoch()+3600').run();assert.equal((await request('manage/capabilities',u)).status,403);
  await sql('ALTER TABLE role_permissions RENAME TO unavailable_permissions').run();assert.equal((await request('manage/capabilities',u)).status,503);
 }));
 
-test('session correlation rejects another session snapshot without returning grants',()=>local(async({user,request})=>{const a=await user({admin:true}),b=await user({admin:true});assert.equal((await request('manage/capabilities',a,undefined,{'X-LAN-Session-Proof':a.csrf})).status,200);assert.equal((await request('manage/capabilities',b,undefined,{'X-LAN-Session-Proof':a.csrf})).status,409);}));
+void test('session correlation rejects another session snapshot without returning grants',()=>local(async({user,request})=>{const a=await user({admin:true}),b=await user({admin:true});assert.equal((await request('manage/capabilities',a,undefined,{'X-LAN-Session-Proof':a.csrf})).status,200);assert.equal((await request('manage/capabilities',b,undefined,{'X-LAN-Session-Proof':a.csrf})).status,409);}));

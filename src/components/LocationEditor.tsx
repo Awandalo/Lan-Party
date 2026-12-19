@@ -1,3 +1,4 @@
+import {errorMessage} from '../lib/frontend-response';
 import {euro,euroAmount,euroCents} from '../lib/currency';
 import {useEffect,useId,useRef,useState} from 'react';
 import {locationDirections} from '../lib/locations';
@@ -13,7 +14,7 @@ export default function LocationEditor({row,creating,pending,message,onSave,onCa
  const directions=locationDirections(draft);
  function rentalAmount(){
   if(draft.directionsUrl&&!locationDirections(draft)){setValidation('Use an HTTPS Google Maps link, or leave the override empty.');return null;}
-  try{return euroCents(draft.rental.trim()||'0');}catch(error){setValidation((error as Error).message);return null;}
+  try{return euroCents(draft.rental.trim()||'0');}catch(error){setValidation(errorMessage(error,'The result could not be confirmed.'));return null;}
  }
  function next(){
   if(!form.current?.reportValidity()){return;}
@@ -42,6 +43,6 @@ export default function LocationEditor({row,creating,pending,message,onSave,onCa
  <label className="location-wide">Description and practical instructions<textarea rows={5} maxLength={8000} value={draft.instructions??''} onChange={e=>setDraft({...draft,instructions:e.target.value})}/></label></div>}
  {creating&&step===2&&<div className="location-review"><p>Review this template before creating it. You can complete optional details later.</p><dl><dt>Location name</dt><dd>{draft.name.trim()}</dd><dt>Address</dt><dd>{[draft.addressLine,draft.postalCode,draft.city,draft.countryCode?.toUpperCase()].filter(Boolean).join(', ')||'Not set'}</dd><dt>Capacity</dt><dd>{draft.capacity||'Not set'}</dd><dt>Default venue rental</dt><dd>{euro(euroCents(draft.rental.trim()||'0'))}</dd><dt>Practical instructions</dt><dd className="location-instructions">{draft.instructions||'Not set'}</dd></dl></div>}
  {directions&&(!creating||step>0)&&<a href={directions} target="_blank" rel="noreferrer">Preview directions in Google Maps ↗</a>}
- <p role="alert">{validation||message}</p><div className="wizard-actions"><button type="button" className="button button-secondary" onClick={onCancel}>Cancel</button><div>{creating&&step>0&&<button type="button" className="button button-secondary" onClick={()=>{setValidation('');setStep(step-1);}}>Back</button>}{creating&&step<2?<button type="submit" className="button">Next</button>:<button className="button" disabled={pending}>{pending?'Saving…':creating?'Create location':'Save changes'}</button>}</div></div></fieldset></form>
+ <p role="alert">{validation||message}</p><div className="wizard-actions"><button type="button" className="button button-secondary" onClick={onCancel}>Cancel</button><div>{creating&&step>0&&<button type="button" className="button button-secondary" onClick={()=>{setValidation('');setStep(step-1);}}>Back</button>}{creating&&step<2?<button type="submit" className="button">Next</button>:<button type="submit" className="button" disabled={pending}>{pending?'Saving…':creating?'Create location':'Save changes'}</button>}</div></div></fieldset></form>
  </dialog>;
 }

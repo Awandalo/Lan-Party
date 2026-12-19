@@ -3,7 +3,7 @@ import {authOrigin,authRouteEnabled,validAuthMutation} from './environment';
 import {readSessionCookie} from './cookies';
 import {resolveSession} from './sessions';
 import {digestToken} from './tokens';
-import {sessionCsrfToken} from './csrf';
+import {sessionCsrfBytes} from './csrf';
 import {fromHex} from './encoding';
 import {readInput} from './registration';
 import {privateName} from './accounts';
@@ -33,22 +33,24 @@ export async function accountProfile(request:Request,env:AuthenticationEnvironme
   const token=readSessionCookie(request),account=token?await resolveSession(env.DB,token,Math.floor(Date.now()/1000)):null;
   if(!token||!account){return reply(401,{error:'Sign in again.'});}
   if(!env.AUTH_RATE_LIMIT_SECRET){return reply(503,{error:'Profile unavailable.'});}
-  const digest=await digestToken(token,'session'),proof=await sessionCsrfToken(digest,env.AUTH_RATE_LIMIT_SECRET);
-  const supplied=fromHex(request.headers.get('X-LAN-Session-Proof')??'',32),expected=fromHex(proof,32)!;
+  const digest=await digestToken(token,'session'),expected=await sessionCsrfBytes(digest,env.AUTH_RATE_LIMIT_SECRET);
+  const supplied=fromHex(request.headers.get('X-LAN-Session-Proof')??'',32);
   if(!supplied||!crypto.subtle.timingSafeEqual(supplied,expected)){return reply(403,{error:'Reload to check your session.'});}
   const current=await read(env.DB,account.userId,digest,account.authVersion);if(!current){return reply(409,{error:'Profile unavailable. Reload before trying again.'});}
   const result=await view(env.DB,current);if(!result){return reply(503,{error:'Profile prefix catalogue is awaiting migration 0037.'});}
   if(request.method==='GET'){return reply(200,result);}
   if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET)){return reply(403,{error:'Request rejected'});}
-  let input:Record<string,unknown>,nickname:string,firstName:string,lastName:string,prefixId:string|null;
+  let revision:string,nickname:string,firstName:string,lastName:string,prefixId:string|null;
   try{
-   input=await readInput(request) as Record<string,unknown>;
-   if(!input||Array.isArray(input)||Object.keys(input).sort().join(',')!=='firstName,lastName,nickname,prefixId,revision'||typeof input.revision!=='string'||!/^[a-f0-9]{64}$/.test(input.revision)){throw Error();}
+   const input=await readInput(request);
+   if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='firstName,lastName,nickname,prefixId,revision'||typeof input.revision!=='string'||!/^[a-f0-9]{64}$/.test(input.revision)){throw Error();}
    nickname=validateNickname(input.nickname).display;firstName=privateName(input.firstName);lastName=privateName(input.lastName);
-   if(input.prefixId!==null&&(typeof input.prefixId!=='string'||input.prefixId!==current.prefixId&&!NAME_PREFIXES.some(p=>p.id===input.prefixId))){throw Error();}
-   prefixId=input.prefixId;
+   const selectedPrefix=input.prefixId;
+   if(selectedPrefix!==null&&(typeof selectedPrefix!=='string'||selectedPrefix!==current.prefixId&&!NAME_PREFIXES.some(p=>p.id===selectedPrefix))){throw Error();}
+   prefixId=selectedPrefix;
+   revision=input.revision;
   }catch{return reply(400,{error:'Check your display name, first and last names, and chosen prefix.'});}
-  if(input.revision!==result.revision){return reply(409,{error:'Your profile changed elsewhere. Reload before saving.'});}
+  if(revision!==result.revision){return reply(409,{error:'Your profile changed elsewhere. Reload before saving.'});}
   if(nickname!==current.nickname&&!result.canChangeNickname){return reply(409,{error:'Your display name can be changed once every 14 days. Other profile details can still be updated.'});}
   if(prefixId!==null&&prefixId!==current.prefixId&&!result.prefixes.some(p=>p.id===prefixId&&p.active)){return reply(400,{error:'Choose an available prefix.'});}
   // Recheck live session, MFA, original values and nickname cooldown inside the
@@ -62,7 +64,8 @@ export async function accountProfile(request:Request,env:AuthenticationEnvironme
    env.DB.prepare(`UPDATE users SET first_name=?,last_name=?,name_prefix_id=?,updated_at=CASE WHEN first_name=? AND last_name=? AND name_prefix_id IS ? THEN updated_at ELSE unixepoch() END WHERE id=? AND first_name=? AND last_name=? AND name_prefix_id IS ? AND updated_at=? AND ${live} AND (? IS NULL OR name_prefix_id IS ? OR EXISTS(SELECT 1 FROM name_prefixes p WHERE p.id=? AND p.is_active=1))`).bind(firstName,lastName,prefixId,firstName,lastName,prefixId,account.userId,current.firstName,current.lastName,current.prefixId,current.userUpdatedAt,...owner,prefixId,prefixId,prefixId),guard(),
   ]);
   const saved=await read(env.DB,account.userId,digest,account.authVersion);if(!saved){return reply(409,{error:'Reload to check your saved profile.'});}
-  return reply(200,(await view(env.DB,saved))!);
+  const updated=await view(env.DB,saved);
+  return updated?reply(200,updated):reply(503,{error:'Profile could not be confirmed. Reload before trying again.'});
  }catch(error){
   if(/UNIQUE constraint failed.*user_nicknames/i.test(String(error))){return reply(409,{error:'That display name is unavailable. Choose another.'});}
   if(/malformed JSON|profile guard failed/i.test(String(error))){return reply(409,{error:'Your profile or session changed. Reload before trying again.'});}

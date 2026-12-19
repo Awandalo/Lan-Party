@@ -4,10 +4,18 @@ import {administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
 export const feedbackDecisions=['pending','yes','no','maybe'] as const;
 export const feedbackProgress=['new','under_review','planned','in_progress','completed','closed'] as const;
+export const isFeedbackDecision=(value:unknown):value is typeof feedbackDecisions[number]=>feedbackDecisions.some(decision=>decision===value);
+export const isFeedbackProgress=(value:unknown):value is typeof feedbackProgress[number]=>feedbackProgress.some(progress=>progress===value);
 export const feedbackUUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const visibleFeedback="(f.closed_at IS NULL OR f.closed_at>unixepoch()-2592000)";
 export class FeedbackError extends Error {constructor(readonly status:number, message:string){super(message);}}
 export interface FeedbackContext {userId:string;digest:string;admin:boolean;ip:string;secret:string}
+export interface FeedbackSummaryRow {
+ id:string;kind:'bug'|'feature';title:string;decision:typeof feedbackDecisions[number];progress:typeof feedbackProgress[number];
+ revision:number;github_number:number|null;closed_at:number|null;created_at:number;updated_at:number;
+ nickname?:string|null;member_number?:string|null;unread?:0|1;
+}
+interface FeedbackRequestRow extends FeedbackSummaryRow {description:string}
 export async function feedbackReady(db:D1Database){
  const row=await db.prepare(`SELECT
   (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('feedback_requests','feedback_events','feedback_reads')) AS tables,
@@ -43,9 +51,9 @@ export function githubIssueNumber(value:unknown){
 export async function feedbackRequest(db:D1Database,id:string,c:FeedbackContext,admin:boolean){
  const row=await db.prepare(`SELECT f.*,n.nickname,CAST(m.member_number AS TEXT) AS member_number FROM feedback_requests f
  LEFT JOIN user_nicknames n ON n.user_id=f.owner_id LEFT JOIN member_numbers m ON m.user_id=f.owner_id
- WHERE f.id=? AND ${visibleFeedback} ${admin?'':'AND f.owner_id=?'}`).bind(id,...(admin?[]:[c.userId])).first<Record<string,unknown>>();
+ WHERE f.id=? AND ${visibleFeedback} ${admin?'':'AND f.owner_id=?'}`).bind(id,...(admin?[]:[c.userId])).first<FeedbackRequestRow>();
  if(!row){throw new FeedbackError(404,'Request not found');}return row;
 }
-export function feedbackSummary(row:Record<string,unknown>){
+export function feedbackSummary(row:FeedbackSummaryRow){
  return {id:row.id,kind:row.kind,title:row.title,decision:row.decision,progress:row.progress,revision:row.revision,githubNumber:row.github_number,closedAt:row.closed_at,createdAt:row.created_at,updatedAt:row.updated_at,unread:!!row.unread,...(row.nickname!==undefined && {nickname:row.nickname,memberNumber:row.member_number})};
 }

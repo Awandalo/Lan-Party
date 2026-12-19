@@ -8,7 +8,7 @@ const draft=(patch={})=>({action:'create',operationId:randomUUID(),name:'Fiction
 async function create(f,u,patch={}){const r=await call(f,u,draft(patch));assert.equal(r.status,200,await r.clone().text());return (await r.json()).id;}
 async function list(f,u,path='manage/locations'){const r=await call(f,u,undefined,path);assert.equal(r.status,200,await r.clone().text());return (await r.json()).locations;}
 
-test('name-only creation, complete editing, archive and restore preserve history with explicit revisions',()=>local(async f=>{
+void test('name-only creation, complete editing, archive and restore preserve history with explicit revisions',()=>local(async f=>{
  const u=await f.user({genuine:true}),id=await create(f,u);
  const [row]=await list(f,u);assert.equal(row.name,'Fictional Hall');assert.equal(row.capacity,null);assert.equal(row.addressLine,null);assert.equal(row.rentalCents,0);
  const change=draft({action:'update',id,revision:0,addressLine:'Example Street 1',postalCode:'0000 AA',city:'Fictional Town',countryCode:'NL',capacity:30,rentalCents:12_345,instructions:'Parking\nUse side door'});
@@ -23,7 +23,7 @@ test('name-only creation, complete editing, archive and restore preserve history
  assert.equal((await call(f,u,undefined,'manage/locations')).headers.get('Cache-Control'),'no-store');
 }));
 
-test('only explicit locations.manage or genuine Administrator permits API and navigation, including logs',()=>local(async f=>{
+void test('only explicit locations.manage or genuine Administrator permits API and navigation, including logs',()=>local(async f=>{
  const regular=await f.user(),delegated=await f.user({admin:true}),admin=await f.user({genuine:true});
  await f.sql("DELETE FROM role_permissions WHERE role_id='30000000-0000-4000-8000-000000000001'").run();
  for(const path of ['manage/locations','manage/location-activity']){
@@ -37,7 +37,7 @@ test('only explicit locations.manage or genuine Administrator permits API and na
  await f.sql("UPDATE users SET status='disabled' WHERE id=?",admin.id).run();assert.equal((await call(f,admin,undefined)).status,401);
 }));
 
-test('session proof, CSRF, origin, body/method/query and field validation fail closed',()=>local(async f=>{
+void test('session proof, CSRF, origin, body/method/query and field validation fail closed',()=>local(async f=>{
  const u=await f.user({genuine:true}),other=await f.user({genuine:true});
  assert.equal((await f.request('manage/locations',u)).status,403);
  assert.equal((await call(f,u,undefined,'manage/locations',{'X-LAN-Session-Proof':other.csrf})).status,409);
@@ -52,7 +52,7 @@ test('session proof, CSRF, origin, body/method/query and field validation fail c
  for(const url of ['https://www.google.com/maps/dir/?api=1&destination=Example','https://maps.google.com/?q=Example','https://maps.app.goo.gl/Fictional']){await create(f,u,{directionsUrl:url});}
 }));
 
-test('concurrent updates have one winner, replay rolls back and audit failure cannot leave unaudited changes',()=>local(async f=>{
+void test('concurrent updates have one winner, replay rolls back and audit failure cannot leave unaudited changes',()=>local(async f=>{
  const u=await f.user({genuine:true}),id=await create(f,u);
  const change=name=>draft({action:'update',id,revision:0,name});
  const results=await Promise.all([call(f,u,change('Fictional A')),call(f,u,change('Fictional B'))]);assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
@@ -64,7 +64,7 @@ test('concurrent updates have one winner, replay rolls back and audit failure ca
  assert.notEqual(await f.sql('SELECT name FROM locations WHERE id=?',id).first('name'),'Must roll back');
 }));
 
-test('migration preserves populated event/location/day/registration references and rolls back on failure',()=>local(async f=>{
+void test('migration preserves populated event/location/day/registration references and rolls back on failure',()=>local(async f=>{
  const u=await f.user(),location=randomUUID(),event=randomUUID(),day=randomUUID(),registration=randomUUID();
  await f.sql("INSERT INTO locations(id,name,address_line,postal_code,city,country_code,created_at,updated_at) VALUES (?,'Old Hall','Example 1','0000 AA','Example','NL',0,0)",location).run();
  await f.sql("INSERT INTO events(id,location_id,slug,title,description,publication_status,created_at,updated_at) VALUES (?,?,'fictional','Existing LAN','Existing','published',0,0)",event,location).run();
@@ -81,12 +81,12 @@ test('migration preserves populated event/location/day/registration references a
  await assert.rejects(f.sql('UPDATE events SET location_id=? WHERE id=?',randomUUID(),event).run(),/FOREIGN KEY/);
 },23));
 
-test('pre-migration Locations stays hidden and authenticated API fails safely',()=>local(async f=>{
+void test('pre-migration Locations stays hidden and authenticated API fails safely',()=>local(async f=>{
  const u=await f.user({genuine:true});assert.equal((await call(f,u,undefined)).status,503);
  assert.ok(!(await(await f.request('manage/capabilities',u)).json()).sections.includes('locations'));
 },23));
 
-test('location log numeric pagination and filters preserve stable bounded history',()=>local(async f=>{
+void test('location log numeric pagination and filters preserve stable bounded history',()=>local(async f=>{
  const u=await f.user({genuine:true}),id=await create(f,u);
  for(let revision=0;revision<22;revision++){assert.equal((await call(f,u,draft({action:'update',id,revision,name:'Fictional '+revision}))).status,200);}
  const first=await(await call(f,u,undefined,'manage/location-activity')).json(),second=await(await call(f,u,undefined,'manage/location-activity?before='+first.nextBefore)).json();

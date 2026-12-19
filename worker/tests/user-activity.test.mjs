@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {local} from './helpers/role-fixture.mjs';
 const call=(f,u,path='manage/user-activity',extra={})=>f.request(path,u,undefined,{'X-LAN-Session-Proof':u?.csrf??'a'.repeat(64),...extra});
-test('capability fingerprint detects fine-grained revocation that leaves section navigation unchanged',()=>local(async f=>{
+void test('capability fingerprint detects fine-grained revocation that leaves section navigation unchanged',()=>local(async f=>{
  const d=await f.user({admin:true});
  const before=await(await f.request('manage/capabilities',d)).json();
  await f.sql("DELETE FROM role_permissions WHERE role_id='30000000-0000-4000-8000-000000000001' AND permission_id IN (SELECT id FROM permissions WHERE code='users.view')").run();
@@ -11,7 +11,7 @@ test('capability fingerprint detects fine-grained revocation that leaves section
  assert.equal((await call(f,d,'manage/users')).status,403);
  assert.equal((await f.request('manage/capabilities',d)).status,200);
 }));
-test('User Log requires genuine current Administrator and session-correlated same-origin reads',()=>local(async f=>{
+void test('User Log requires genuine current Administrator and session-correlated same-origin reads',()=>local(async f=>{
  const a=await f.user({genuine:true}),d=await f.user({admin:true}),member=await f.user();
  assert.equal((await call(f,a)).status,200);
  for(const u of [d,member,null]){assert.equal((await call(f,u)).status,u?403:401);}
@@ -21,7 +21,7 @@ test('User Log requires genuine current Administrator and session-correlated sam
  assert.ok(!(await (await f.request('manage/capabilities',d)).json()).sections.includes('userActivity'));
  await f.sql('DELETE FROM user_roles WHERE user_id=?',a.id).run();assert.equal((await call(f,a)).status,403);
 }));
-test('User Log paginates with validated filters, safe projection and no retained contact data',()=>local(async f=>{
+void test('User Log paginates with validated filters, safe projection and no retained contact data',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user();
  await f.sql("INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,'Fictional Player',0,0)",u.id).run();
  await f.db.batch(Array.from({length:24},()=>f.sql("INSERT INTO user_activity(event,actor_kind,actor_id,target_id) VALUES ('invitation.prepared','administrator',?,?)",a.id,u.id)));
@@ -34,7 +34,7 @@ test('User Log paginates with validated filters, safe projection and no retained
  for(const query of ['before=0','before=9223372036854775808','before=1&before=2','date=2026-02-30','event=invitation.expired','unknown=x','search='+encodeURIComponent('\n'),'search='+'x'.repeat(81)]){assert.equal((await call(f,a,'manage/user-activity?'+query)).status,400,query);}
  assert.equal((await call(f,a,'manage/user-activity?search='+encodeURIComponent("' OR 1=1 --"))).status,200);
 }));
-test('read-time retention uses the database calendar cutoff, independently of purge',()=>local(async f=>{
+void test('read-time retention uses the database calendar cutoff, independently of purge',()=>local(async f=>{
  const a=await f.user({genuine:true});
  const cutoff=await f.sql("SELECT CAST(strftime('%s','now','-2 years') AS INTEGER) AS n").first('n');
  await f.db.batch([-1,0,100].map(offset=>f.sql("INSERT INTO user_activity(event,actor_kind,occurred_at) VALUES ('invitation.unconfirmed','system',?)",cutoff+offset)));
@@ -42,7 +42,7 @@ test('read-time retention uses the database calendar cutoff, independently of pu
  assert.equal(await f.sql("SELECT count(*) n FROM user_activity WHERE event='invitation.unconfirmed'").first('n'),3);
  const day=new Date((cutoff+100)*1000).toISOString().slice(0,10),filtered=await (await call(f,a,'manage/user-activity?event=invitation.unconfirmed&date='+day)).json();assert.equal(filtered.entries.length,1);
 }));
-test('hidden nicknames cannot be searched; deleted groups never regain identities and have day-only dates',()=>local(async f=>{
+void test('hidden nicknames cannot be searched; deleted groups never regain identities and have day-only dates',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user();
  await f.sql("INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,'Fictional Hidden',0,0)",u.id).run();
  await f.sql("INSERT INTO user_activity(event,actor_kind,actor_id,target_id,operation_id) VALUES ('invitation.prepared','administrator',?,?,'fictional-operation')",a.id,u.id).run();

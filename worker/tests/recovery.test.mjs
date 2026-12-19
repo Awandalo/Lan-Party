@@ -80,7 +80,7 @@ async function local(run, overrides = {}) {
   } finally { await instance.dispose(); }
 }
 
-test('forgot-password issues a digest-only purpose-bound 30-minute token without revoking current sessions', () => local(async ({ db, request, register, mail, proof, login }) => {
+void test('forgot-password issues a digest-only purpose-bound 30-minute token without revoking current sessions', () => local(async ({ db, request, register, mail, proof, login }) => {
   await register(); const session = await login(), cookie = session.headers.get('set-cookie').split(';')[0];
   const response = await request('forgot-password', { email: profile.email }); assert.equal(response.status, 202);
   const body = await response.json(); assert.deepEqual(Object.keys(body), ['message']);
@@ -96,7 +96,7 @@ test('forgot-password issues a digest-only purpose-bound 30-minute token without
   assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM auth_action_tokens WHERE purpose='email-verification' AND consumed_at IS NOT NULL").first('n'), 1); // Reset request preserves verification state.
 }));
 
-test('reset accepts 128 Unicode characters, stores an independently verified peppered hash and revokes all old sessions', () => local(async ({ db, request, register, forgot, login }) => {
+void test('reset accepts 128 Unicode characters, stores an independently verified peppered hash and revokes all old sessions', () => local(async ({ db, request, register, forgot, login }) => {
   await register();
   const cookies = [];
   for (let i = 0; i < 2; i++) {cookies.push((await login()).headers.get('set-cookie').split(';')[0]);}
@@ -120,7 +120,7 @@ test('reset accepts 128 Unicode characters, stores an independently verified pep
   assert.equal((await request('reset-password', { ...input, password: newPassword })).status, 400);
 }));
 
-test('invalid, verification-purpose and foreign-account proofs cannot change credentials', () => local(async ({ db, request, register, forgot, mail, proof }) => {
+void test('invalid, verification-purpose and foreign-account proofs cannot change credentials', () => local(async ({ db, request, register, forgot, mail, proof }) => {
   await register(); const input = await forgot(), verification = proof(await mail('email-verification'));
   await register({ ...profile, nickname: 'Other Recovery', email: 'other@example.test' });
   const other = await db.prepare("SELECT id FROM users WHERE email_normalized='other@example.test'").first('id');
@@ -131,7 +131,7 @@ test('invalid, verification-purpose and foreign-account proofs cannot change cre
   assert.equal((await request('reset-password', { ...input, password: newPassword })).status, 200);
 }));
 
-test('expired reset tokens are rejected and reissue invalidates earlier links', async () => {
+void test('expired reset tokens are rejected and reissue invalidates earlier links', async () => {
   await local(async ({ db, request, register, forgot }) => {
     await register(); const input = await forgot(), now = Math.floor(Date.now() / 1000);
     const row = await db.prepare("SELECT * FROM auth_action_tokens WHERE purpose='password-reset'").first();
@@ -149,7 +149,7 @@ test('expired reset tokens are rejected and reissue invalidates earlier links', 
   });
 });
 
-test('concurrent resets have one winner and leave only that password usable', () => local(async ({ db, request, register, forgot, login }) => {
+void test('concurrent resets have one winner and leave only that password usable', () => local(async ({ db, request, register, forgot, login }) => {
   await register(); await login(); // Verify before resetting; recovery never verifies an address.
   const input = await forgot(), candidates = [newPassword, 'different fictional replacement'];
   const results = await Promise.all(candidates.map(password => request('reset-password', { ...input, password })));
@@ -160,7 +160,7 @@ test('concurrent resets have one winner and leave only that password usable', ()
   assert.equal(await db.prepare('SELECT auth_version FROM users').first('auth_version'), 1);
 }));
 
-test('only a committed reset sends one notification, preserves account identity and requires normal login',()=>local(async({instance,db,request,register,forgot,login,snapshot})=>{
+void test('only a committed reset sends one notification, preserves account identity and requires normal login',()=>local(async({instance,db,request,register,forgot,login,snapshot})=>{
  await register();const cookie=(await login()).headers.get('set-cookie').split(';')[0];
  const account=await snapshot();
  const notice=async()=> (await instance.dispatchFetch(origin+'/fixture/notification')).json();
@@ -181,7 +181,7 @@ test('only a committed reset sends one notification, preserves account identity 
  assert.equal((await login()).status,401);assert.equal((await login(newPassword)).status,200);
 }));
 
-test('notification failure cannot reverse a reset; failed reset-email delivery remains generic and safely diagnosed',()=>local(async({instance,request,db,register,forgot,login})=>{
+void test('notification failure cannot reverse a reset; failed reset-email delivery remains generic and safely diagnosed',()=>local(async({instance,request,db,register,forgot,login})=>{
  await register();await login();const input=await forgot();
  await instance.dispatchFetch(origin+'/fixture/fail-notice');
  assert.equal((await request('reset-password',{...input,password:newPassword})).status,200);
@@ -195,14 +195,14 @@ test('notification failure cannot reverse a reset; failed reset-email delivery r
    'auth.password_notification_unconfirmed','auth.password_reset_delivery_unconfirmed']);
 }));
 
-test('password bounds reject short/129-character input without consumption and permit the 12-character minimum', () => local(async ({ db, request, register, forgot }) => {
+void test('password bounds reject short/129-character input without consumption and permit the 12-character minimum', () => local(async ({ db, request, register, forgot }) => {
   await register(); const input = await forgot();
   for (const password of ['a'.repeat(11), 'a'.repeat(129)]) {assert.equal((await request('reset-password', { ...input, password })).status, 400);}
   assert.equal(await db.prepare("SELECT consumed_at FROM auth_action_tokens WHERE purpose='password-reset'").first('consumed_at'), null);
   assert.equal((await request('reset-password', { ...input, password: 'a'.repeat(12) })).status, 200);
 }));
 
-test('forgot responses are identical for missing, disabled, verified, unverified, credential-less and undeliverable accounts', () => local(async ({ db, request, register }) => {
+void test('forgot responses are identical for missing, disabled, verified, unverified, credential-less and undeliverable accounts', () => local(async ({ db, request, register }) => {
   await register(); const first = await request('forgot-password', { email: profile.email }), expected = await first.text(); assert.equal(first.status, 202);
   const check = async email => { const response = await request('forgot-password', { email }); assert.equal(response.status, 202); assert.equal(await response.text(), expected); };
   await check('missing@example.test');
@@ -216,7 +216,7 @@ test('forgot responses are identical for missing, disabled, verified, unverified
     WHERE u.email_normalized IN ('provider@example.test','fictional@example.invalid') AND t.purpose='password-reset' AND t.revoked_at IS NULL`).first('n'), 0);
 }));
 
-test('persistent forgot/reset admission bounds email/IP/global abuse and accepts maximum-length email keys', async () => {
+void test('persistent forgot/reset admission bounds email/IP/global abuse and accepts maximum-length email keys', async () => {
   await local(async ({ request }) => {
     for (let i = 0; i < 3; i++) {assert.equal((await request('forgot-password', { email: i % 2 ? 'MISSING@example.test' : 'missing@example.test' })).status, 202);}
     assert.equal((await request('forgot-password', { email: 'missing@example.test' })).status, 429);
@@ -238,7 +238,7 @@ test('persistent forgot/reset admission bounds email/IP/global abuse and accepts
   });
 });
 
-test('credential write failure rolls back consumption and preserves old sessions/password until an explicit retry succeeds', () => local(async ({ db, request, register, forgot, login }) => {
+void test('credential write failure rolls back consumption and preserves old sessions/password until an explicit retry succeeds', () => local(async ({ db, request, register, forgot, login }) => {
   await register(); const cookie = (await login()).headers.get('set-cookie').split(';')[0], input = await forgot();
   const hash = await db.prepare('SELECT password_hash FROM user_password_credentials').first('password_hash');
   await db.exec("CREATE TRIGGER test_reset_failure BEFORE UPDATE ON user_password_credentials BEGIN SELECT RAISE(ABORT,'Fictional private failure'); END;");
@@ -252,7 +252,7 @@ test('credential write failure rolls back consumption and preserves old sessions
   assert.equal((await request('session', undefined, { Cookie: cookie })).status, 401);
 }));
 
-test('email or credential changes and account disabling make previously issued reset proofs stale', async () => {
+void test('email or credential changes and account disabling make previously issued reset proofs stale', async () => {
   for (const change of ["UPDATE users SET email='changed@example.test',email_normalized='changed@example.test',updated_at=unixepoch()",
     'UPDATE user_password_credentials SET password_changed_at=password_changed_at+1,updated_at=updated_at+1',
     "UPDATE users SET status='disabled',updated_at=unixepoch()"] ) {await local(async ({ db, request, register, forgot }) => {
@@ -261,7 +261,7 @@ test('email or credential changes and account disabling make previously issued r
   });}
 });
 
-test('recovery remains loopback-only/default-disabled and rejects cross-site, oversized and malformed requests', async () => {
+void test('recovery remains loopback-only/default-disabled and rejects cross-site, oversized and malformed requests', async () => {
   await local(async ({ request, instance, db }) => {
     assert.equal((await request('forgot-password')).status, 405);
     for (const headers of [{ Origin: 'null' }, { 'X-LAN-Request': '' }, { 'Content-Type': 'text/plain' }, { 'Content-Encoding': 'gzip' }]) {
@@ -282,7 +282,7 @@ test('recovery remains loopback-only/default-disabled and rejects cross-site, ov
   }
 });
 
-test('failed reset delivery revokes only its attempt and explicit reissue recovers through the same transport contract', () => local(async ({ db, register, snapshot }) => {
+void test('failed reset delivery revokes only its attempt and explicit reissue recovers through the same transport contract', () => local(async ({ db, register, snapshot }) => {
   await register(); const account = await snapshot(), now = Math.floor(Date.now() / 1000);
   let attempts = 0;
   assert.equal(await service.deliverPasswordReset(db, account, profile.email, origin, { async send() { attempts++; throw Error('private provider payload'); } }, now), false);
@@ -295,7 +295,7 @@ test('failed reset delivery revokes only its attempt and explicit reissue recove
   assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM auth_action_tokens WHERE purpose='email-verification' AND revoked_at IS NULL").first('n'), 1);
 }));
 
-test('prepared Resend adapter renders reset-specific content using fake HTTP only', async () => {
+void test('prepared Resend adapter renders reset-specific content using fake HTTP only', async () => {
   let attempts = 0;
   const adapter = new providers.ResendEmailTransport('fictional-key', 'sender@example.test', async (_url, init) => {
     attempts++; const mail = JSON.parse(init.body);
@@ -308,7 +308,7 @@ test('prepared Resend adapter renders reset-specific content using fake HTTP onl
   assert.equal(attempts, 1);
 });
 
-test('reset link bootstrap strips the proof before rendering and keeps verification/reset contexts separate', () => {
+void test('reset link bootstrap strips the proof before rendering and keeps verification/reset contexts separate', () => {
   const previous = globalThis.window, userId = randomUUID(), token = 'aa'.repeat(32), paths = [];
   globalThis.window = { location: { pathname: '/reset-password', hash: `#user=${userId}&token=${token}` },
     history: { replaceState(_state, _title, path) { paths.push(path); } } };
@@ -320,7 +320,7 @@ test('reset link bootstrap strips the proof before rendering and keeps verificat
   } finally { links.clearResetLink(); if (previous === undefined) {delete globalThis.window;} else {globalThis.window = previous;} }
 });
 
-test('same-password reset rotates generation, revokes the old session and preserves login after earlier failures and repeated logout',()=>local(async({db,request,register,forgot,login,snapshot})=>{
+void test('same-password reset rotates generation, revokes the old session and preserves login after earlier failures and repeated logout',()=>local(async({db,request,register,forgot,login,snapshot})=>{
  await register();const old=await login(),cookie=old.headers.get('set-cookie').split(';')[0];
  const ip={'CF-Connecting-IP':'203.0.113.70'};
  assert.equal((await request('login',{email:profile.email,password:'incorrect fictional password'},ip)).status,401);

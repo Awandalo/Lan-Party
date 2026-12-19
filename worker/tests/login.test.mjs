@@ -65,7 +65,7 @@ async function local(run, overrides = {}, omitLimits = false) {
   } finally { await instance.dispose(); }
 }
 
-test('registration → login → private account → CSRF logout revokes the digest and expires the secure cookie', () => local(async ({ db, request, register, login }) => {
+void test('registration → login → private account → CSRF logout revokes the digest and expires the secure cookie', () => local(async ({ db, request, register, login }) => {
   await register();
   const cookie = await login(), token = cookie.split('=')[1];
   assert.match(cookie, /^__Host-lan_session=[0-9a-f]{64}$/);
@@ -91,7 +91,7 @@ test('registration → login → private account → CSRF logout revokes the dig
   assert.equal((await request('logout', {}, { Cookie: cookie, 'X-CSRF-Token': body.csrfToken })).status, 401);
 }));
 
-test('login sets only the seven-day host-only secure HttpOnly cookie, not a token body', () => local(async ({ request, register }) => {
+void test('login sets only the seven-day host-only secure HttpOnly cookie, not a token body', () => local(async ({ request, register }) => {
   await register();
   const response = await request('login', { ...credentials, email: credentials.email.toUpperCase() });
   assert.equal(response.status, 200);
@@ -100,7 +100,7 @@ test('login sets only the seven-day host-only secure HttpOnly cookie, not a toke
   assert.deepEqual(await response.json(), { next:'/account',message: 'Logged in.' });
 }));
 
-test('incorrect, nonexistent and disabled accounts get identical generic authentication failures and no sessions', () => local(async ({ db, request, register }) => {
+void test('incorrect, nonexistent and disabled accounts get identical generic authentication failures and no sessions', () => local(async ({ db, request, register }) => {
   await register();
   let expected;
   for (const input of [{ ...credentials, password: 'incorrect fictional password' }, { ...credentials, email: 'missing@example.test' }]) {
@@ -113,7 +113,7 @@ test('incorrect, nonexistent and disabled accounts get identical generic authent
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_sessions').first('n'), 0);
 }));
 
-test('unauthenticated account access rejects missing, malformed, duplicated and tampered cookies', () => local(async ({ request, register, login }) => {
+void test('unauthenticated account access rejects missing, malformed, duplicated and tampered cookies', () => local(async ({ request, register, login }) => {
   await register(); const valid = await login();
   for (const cookie of ['', '__Host-lan_session=bad', '__Host-lan_session=' + 'ff'.repeat(32),
     `${valid}; ${valid}`, `${valid}x`, valid.slice(0, -1)]) {
@@ -123,7 +123,7 @@ test('unauthenticated account access rejects missing, malformed, duplicated and 
   }
 }));
 
-test('logout rejects missing, tampered, foreign-session and cross-site CSRF proofs without revoking', () => local(async ({ db, request, register, login }) => {
+void test('logout rejects missing, tampered, foreign-session and cross-site CSRF proofs without revoking', () => local(async ({ db, request, register, login }) => {
   await register(); const cookie = await login();
   const { csrfToken } = await (await request('session', undefined, { Cookie: cookie })).json();
   const otherCookie = await login();
@@ -137,7 +137,7 @@ test('logout rejects missing, tampered, foreign-session and cross-site CSRF proo
   assert.equal((await request('session', undefined, { Cookie: cookie })).status, 200);
 }));
 
-test('relogin rotates an existing cookie and credential changes invalidate every issued session', () => local(async ({ db, request, register, login }) => {
+void test('relogin rotates an existing cookie and credential changes invalidate every issued session', () => local(async ({ db, request, register, login }) => {
   await register(); const cookie = await login();
   const rotated = await request('login', credentials, { Cookie: cookie }); assert.equal(rotated.status, 200);
   assert.notEqual(rotated.headers.get('set-cookie').split(';')[0], cookie);
@@ -147,7 +147,7 @@ test('relogin rotates an existing cookie and credential changes invalidate every
   assert.equal((await request('session', undefined, { Cookie: second })).status, 401);
 }));
 
-test('expired sessions and sessions belonging to disabled accounts cannot read the account', () => local(async ({ db, request, register, login }) => {
+void test('expired sessions and sessions belonging to disabled accounts cannot read the account', () => local(async ({ db, request, register, login }) => {
   await register(); const cookie = await login();
   const row = await db.prepare('SELECT * FROM auth_sessions').first();
   await db.prepare('DELETE FROM auth_recent_authentication WHERE session_digest=?').bind(row.token_digest).run();
@@ -161,7 +161,7 @@ test('expired sessions and sessions belonging to disabled accounts cannot read t
   assert.equal((await request('session', undefined, { Cookie: active })).status, 401);
 }));
 
-test('login rejects cross-origin, unsupported methods, unsafe content, query strings and invalid fields', () => local(async ({ db, request, instance }) => {
+void test('login rejects cross-origin, unsupported methods, unsafe content, query strings and invalid fields', () => local(async ({ db, request, instance }) => {
   assert.equal((await request('login')).status, 405);
   assert.equal((await request('session', {})).status, 405);
   assert.equal((await request('logout')).status, 405);
@@ -177,7 +177,7 @@ test('login rejects cross-origin, unsupported methods, unsafe content, query str
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_sessions').first('n'), 0);
 }));
 
-test('repeated login failures have persistent email+IP limits independent of registration buckets', () => local(async ({ db, request, register }) => {
+void test('repeated login failures have persistent email+IP limits independent of registration buckets', () => local(async ({ db, request, register }) => {
   await register();
   for (let i = 0; i < 5; i++) {assert.equal((await request('login', { ...credentials, password: 'incorrect fictional password' }, { 'CF-Connecting-IP': '203.0.113.50' })).status, 401);}
   const response = await request('login', credentials, { 'CF-Connecting-IP': '203.0.113.50' }); assert.equal(response.status, 429);
@@ -187,14 +187,14 @@ test('repeated login failures have persistent email+IP limits independent of reg
   assert.equal(rows.includes(profile.email), false); assert.equal(rows.includes('203.0.113'), false);
 }));
 
-test('distinct unknown emails sharing one IP do not receive a blanket five-request lockout', () => local(async ({ request }) => {
+void test('distinct unknown emails sharing one IP do not receive a blanket five-request lockout', () => local(async ({ request }) => {
   const responses = await Promise.all(Array.from({ length: 8 }, (_, i) => request('login',
     { email: `missing${i}@example.test`, password: profile.password }, { 'CF-Connecting-IP': '203.0.113.50' })));
   assert.equal(responses.filter(r => r.status === 401).length, 8);
   assert.equal(responses.filter(r => r.status === 429).length, 0);
 }));
 
-test('shared malformed-request volume triggers a generic challenge and hosted aliases stay disabled', () => local(async ({ request, instance, db, setClock }) => {
+void test('shared malformed-request volume triggers a generic challenge and hosted aliases stay disabled', () => local(async ({ request, instance, db, setClock }) => {
   const second=await db.prepare('SELECT unixepoch() AS second').first('second');
   setClock(Math.floor(second/60)*60+10);
   for (let i = 0; i < 60; i++) {assert.equal((await request('login', null)).status, 400);}
@@ -205,7 +205,7 @@ test('shared malformed-request volume triggers a generic challenge and hosted al
   }
 }));
 
-test('shared malformed-request volume resets only at the next fixed minute boundary', () => local(async ({ request, db, setClock }) => {
+void test('shared malformed-request volume resets only at the next fixed minute boundary', () => local(async ({ request, db, setClock }) => {
   const second=await db.prepare('SELECT unixepoch() AS second').first('second'),minute=Math.floor(second/60)*60;
   setClock(minute+59);
   for(let i=0;i<60;i++){assert.equal((await request('login',null)).status,400);}
@@ -217,7 +217,7 @@ test('shared malformed-request volume resets only at the next fixed minute bound
   assert.equal((await request('login',credentials)).status,401);
 }));
 
-test('authentication is disabled by default and malformed/shared configuration fails closed', async () => {
+void test('authentication is disabled by default and malformed/shared configuration fails closed', async () => {
   await local(async ({ request }) => assert.equal((await request('login', credentials)).status, 404), { AUTH_SESSION_MODE: '' });
   for (const overrides of [{ PASSWORD_PEPPER: '' }, { AUTH_RATE_LIMIT_SECRET: 'bad' },
     { AUTH_RATE_LIMIT_SECRET: '11'.repeat(32) }, { AUTH_PUBLIC_ORIGIN: 'http://attacker.example.test' }]) {
@@ -225,7 +225,7 @@ test('authentication is disabled by default and malformed/shared configuration f
   }
 });
 
-test('missing rate-limit storage and session insert failures fail closed with sanitized errors', async () => {
+void test('missing rate-limit storage and session insert failures fail closed with sanitized errors', async () => {
   await local(async ({ request }) => assert.equal((await request('login', credentials)).status, 503), {}, true);
   await local(async ({ db, request, register }) => {
     await register();
@@ -235,7 +235,7 @@ test('missing rate-limit storage and session insert failures fail closed with sa
   });
 });
 
-test('failed logout storage does not expire the cookie or falsely report revocation', () => local(async ({ db, request, register, login }) => {
+void test('failed logout storage does not expire the cookie or falsely report revocation', () => local(async ({ db, request, register, login }) => {
   await register(); const cookie = await login();
   const { csrfToken } = await (await request('session', undefined, { Cookie: cookie })).json();
   await db.exec("CREATE TRIGGER test_revoke_failure BEFORE UPDATE ON auth_sessions BEGIN SELECT RAISE(ABORT,'Fictional private failure'); END;");
@@ -245,7 +245,7 @@ test('failed logout storage does not expire the cookie or falsely report revocat
   assert.equal(await db.prepare('SELECT revoked_at FROM auth_sessions').first('revoked_at'), null);
 }));
 
- test('unverified credentials cannot create a session', () => local(async ({ db, request, register }) => {
+ void test('unverified credentials cannot create a session', () => local(async ({ db, request, register }) => {
  await register(); await db.prepare('UPDATE users SET email_verified_at=NULL').run();
  const wrong = await request('login', { ...credentials, password: 'wrong fictional password' });
  assert.equal(wrong.status, 401); assert.deepEqual(await wrong.json(), { error: 'Email or password is incorrect.' });

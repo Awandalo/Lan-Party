@@ -62,7 +62,7 @@ async function fixture(environment, run) {
   }
 }
 
-test('production routes serve correct crawler files, status and first-response previews', () => fixture('prod', async (get, db) => {
+void test('production routes serve correct crawler files, status and first-response previews', () => fixture('prod', async (get, db) => {
   for (const [path, title] of [['/', 'Home'], ['/events', 'Events'], ['/news/', 'News'], ['/privacy', 'Privacy Policy']]) {
     const response = await get(path, { headers: { 'Sec-Fetch-Mode': 'navigate' } });
     const html = await response.text();
@@ -97,7 +97,7 @@ test('production routes serve correct crawler files, status and first-response p
   assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /fictional-public/);
 }));
 
-test('DEV sends noindex on page responses and omits the production sitemap', () => fixture('dev', async get => {
+void test('DEV sends noindex on page responses and omits the production sitemap', () => fixture('dev', async get => {
   for (const path of ['/', '/events', '/news/fictional-public', '/events/' + visible, '/account']) {
     const response = await get(path);
     assert.equal(response.status, 200, (await response.text()).slice(0, 1000));

@@ -6,7 +6,7 @@ import {sessionCompletion} from './mfa-login';
 import {digestToken,generateToken} from './tokens';
 import {AUTH_POLICY} from './config';
 
-export class MfaPrimaryRequired extends Error {}
+export class MfaPrimaryRequiredError extends Error {}
 export type ManagementPurpose='disable'|'regenerate';
 interface Management {
  token_digest:string;user_id:string;auth_version:number;factor_id:string;purpose:ManagementPurpose;phase:string;
@@ -58,7 +58,7 @@ export async function beginManagement(db:D1Database,c:EnrollmentContext,purpose:
   AND s.token_digest=? AND s.user_id=u.id AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.expires_at>?
   AND r.method='password' AND r.auth_version=u.auth_version AND r.authenticated_at>? AND r.authenticated_at<=? AND r.expires_at>?`)
   .bind(c.userId,c.authVersion,c.sessionDigest,c.now,c.now-120,c.now,c.now).first<{method:string;authenticated_at:number}>();
- if(!primary){throw new MfaPrimaryRequired('Confirm your sign-in method before continuing.');}
+ if(!primary){throw new MfaPrimaryRequiredError('Confirm your sign-in method before continuing.');}
  const factor=await db.prepare('SELECT *,recovery_set_id AS active_set FROM auth_totp_factors WHERE user_id=?').bind(c.userId).first<Management>();
  if(!factor){throw Error('MFA unavailable');}await checkKey(factor,keys,environment);
  const token=randomMfaToken(),digest=await mfaDigest('transaction',token),expiresAt=Math.min(c.now+120,primary.authenticated_at+120);

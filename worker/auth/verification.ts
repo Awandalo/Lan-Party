@@ -1,3 +1,4 @@
+import type {JsonValue} from '../../src/lib/json-value';
 import { emailAddress } from './accounts';
 import { D1ActionTokenStore } from './action-state';
 import type { AccountIdentity } from './contracts';
@@ -7,7 +8,7 @@ import { localMailbox } from './email';
 import { authClientIP, authOrigin, authRouteEnabled, emailTransport, hosted, recipientAllowed, validAuthMutation } from './environment';
 import { loopback, readInput } from './registration';
 import type { AuthenticationEnvironment } from './http';
-import { registrationLimiter, RegistrationRateLimit } from './registration-limits';
+import { registrationLimiter, RegistrationRateLimitError } from './registration-limits';
 import { readSessionCookie } from './cookies';
 import { resolveSession } from './sessions';
 import { digestToken, isValidToken } from './tokens';
@@ -47,7 +48,8 @@ export async function verification(request: Request, env: AuthenticationEnvironm
       const authorization = request.headers.get('Authorization');
       const supplied = authorization?.startsWith('Bearer ') ? authorization.slice(7) : null;
       const bytes = supplied ? fromHex(supplied, 32) : null;
-      if (!bytes || !mailSecret || !crypto.subtle.timingSafeEqual(bytes, fromHex(mailSecret, 32)!)) {return reply(401, { error: 'Local mailbox access denied.' });}
+      const expected = mailSecret ? fromHex(mailSecret, 32) : null;
+      if (!bytes || !expected || !crypto.subtle.timingSafeEqual(bytes, expected)) {return reply(401, { error: 'Local mailbox access denied.' });}
       let input;
       try {
         input = await readInput(request);
@@ -81,7 +83,7 @@ export async function verification(request: Request, env: AuthenticationEnvironm
     const ip = authClientIP(request, env);
     if (ip.length > 45 || (ip !== 'loopback' && !/^[0-9a-fA-F:.]+$/.test(ip))) {return reply(400, { error: 'Invalid request.' });}
     await limit('ip', ip.toLowerCase());
-    let input: Record<string, unknown>;
+    let input: JsonValue;
     try {
       const value = await readInput(request);
       if (!value || typeof value !== 'object' || Array.isArray(value)) {throw new Error('Invalid fields');}
@@ -89,11 +91,11 @@ export async function verification(request: Request, env: AuthenticationEnvironm
     } catch { return reply(400, { error: 'Invalid request.' }); }
     if (action === 'verify-email') {
       try {
-        if (Object.keys(input).length !== 2 || typeof input.userId !== 'string' || !isValidToken(input.token as string)) {throw new Error('Invalid link');}
+        if (Object.keys(input).length !== 2 || typeof input.userId !== 'string' || !isValidToken(input.token)) {throw new Error('Invalid link');}
         accountId(input.userId);
       } catch { return reply(400, badToken); }
       await limit('account', input.userId);
-      const completed = await new D1ActionTokenStore(env.DB).completeEmailVerification(input.token as string, input.userId, now);
+      const completed = await new D1ActionTokenStore(env.DB).completeEmailVerification(input.token, input.userId, now);
       return completed ? reply(200, { message: 'Email verified. You can now log in.' }) : reply(400, badToken);
     }
     let email: string, account: (AccountIdentity & { email: string }) | null;
@@ -126,7 +128,7 @@ export async function verification(request: Request, env: AuthenticationEnvironm
     }
     return reply(202, accepted);
   } catch (error) {
-    if (error instanceof RegistrationRateLimit) {return reply(429, { error: 'Too many attempts. Please wait up to one hour.' });}
+    if (error instanceof RegistrationRateLimitError) {return reply(429, { error: 'Too many attempts. Please wait up to one hour.' });}
     return reply(503, { error: 'Email verification is temporarily unavailable.' });
   }
 }

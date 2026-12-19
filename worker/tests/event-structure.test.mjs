@@ -57,14 +57,14 @@ async function rejects(table, values, error) {
   await assert.rejects(insert(table, values), error);
 }
 
-test('migration creates all three strict application tables', async () => {
+void test('migration creates all three strict application tables', async () => {
   const { results } = await db.prepare("SELECT name, strict FROM pragma_table_list WHERE name IN ('locations', 'events', 'event_days') ORDER BY name").all();
   assert.deepEqual(results, [
     { name: 'event_days', strict: 1 }, { name: 'events', strict: 1 }, { name: 'locations', strict: 1 },
   ]);
 });
 
-test('a location supports multiple events, multiple days, and overnight sessions', async () => {
+void test('a location supports multiple events, multiple days, and overnight sessions', async () => {
   const venue = location();
   await insert('locations', venue);
   const first = event({ location_id: venue.id });
@@ -80,7 +80,7 @@ test('a location supports multiple events, multiple days, and overnight sessions
   assert.equal(new Date(1_792_231_200 * 1000).toISOString().slice(0, 10), '2026-10-17');
 });
 
-test('duplicate slugs, primary keys, and event attendance dates are rejected', async () => {
+void test('duplicate slugs, primary keys, and event attendance dates are rejected', async () => {
   const parent = event();
   await insert('events', parent);
   await rejects('events', event({ slug: parent.slug }), /UNIQUE constraint failed/);
@@ -89,7 +89,7 @@ test('duplicate slugs, primary keys, and event attendance dates are rejected', a
   await rejects('event_days', day(parent.id), /UNIQUE constraint failed/);
 });
 
-test('foreign keys reject invalid inserts and updates', async () => {
+void test('foreign keys reject invalid inserts and updates', async () => {
   await rejects('events', event({ location_id: randomUUID() }), /FOREIGN KEY constraint failed/);
   await rejects('event_days', day(randomUUID()), /FOREIGN KEY constraint failed/);
   const parent = event();
@@ -97,7 +97,7 @@ test('foreign keys reject invalid inserts and updates', async () => {
   await assert.rejects(db.prepare('UPDATE events SET location_id = ? WHERE id = ?').bind(randomUUID(), parent.id).run(), /FOREIGN KEY constraint failed/);
 });
 
-test('referenced locations and events cannot be deleted; cancellation retains days', async () => {
+void test('referenced locations and events cannot be deleted; cancellation retains days', async () => {
   const venue = location();
   await insert('locations', venue);
   const parent = event({ location_id: venue.id });
@@ -109,7 +109,7 @@ test('referenced locations and events cannot be deleted; cancellation retains da
   assert.equal(await db.prepare('SELECT count(*) AS total FROM event_days WHERE event_id = ?').bind(parent.id).first('total'), 1);
 });
 
-test('defaults and nullable draft fields are accepted', async () => {
+void test('defaults and nullable draft fields are accepted', async () => {
   const venue = location();
   await insert('locations', venue);
   assert.equal(await db.prepare('SELECT is_active FROM locations WHERE id = ?').bind(venue.id).first('is_active'), 1);
@@ -124,20 +124,20 @@ test('defaults and nullable draft fields are accepted', async () => {
     { label: null, sort_order: 0, status: 'scheduled' });
 });
 
-test('draft event without a location succeeds', async () => {
+void test('draft event without a location succeeds', async () => {
   const draft = event({ publication_status: 'draft', location_id: null });
   await insert('events', draft);
   assert.equal(await db.prepare('SELECT location_id FROM events WHERE id = ?').bind(draft.id).first('location_id'), null);
 });
 
-test('published event without a location fails, including a draft publication update', async () => {
+void test('published event without a location fails, including a draft publication update', async () => {
   await rejects('events', event({ publication_status: 'published', location_id: null }), /CHECK constraint failed/);
   const draft = event({ location_id: null });
   await insert('events', draft);
   await assert.rejects(db.prepare("UPDATE events SET publication_status = 'published' WHERE id = ?").bind(draft.id).run(), /CHECK constraint failed/);
 });
 
-test('published event with a valid location succeeds and cannot have its location cleared', async () => {
+void test('published event with a valid location succeeds and cannot have its location cleared', async () => {
   const venue = location();
   await insert('locations', venue);
   const published = event({ publication_status: 'published', location_id: venue.id });
@@ -146,11 +146,11 @@ test('published event with a valid location succeeds and cannot have its locatio
   await assert.rejects(db.prepare('UPDATE events SET location_id = NULL WHERE id = ?').bind(published.id).run(), /CHECK constraint failed/);
 });
 
-test('published event with a nonexistent location fails', async () => {
+void test('published event with a nonexistent location fails', async () => {
   await rejects('events', event({ publication_status: 'published', location_id: randomUUID() }), /FOREIGN KEY constraint failed/);
 });
 
-test('all documented statuses and visibility values are accepted; others are rejected', async () => {
+void test('all documented statuses and visibility values are accepted; others are rejected', async () => {
   const venue = location();
   await insert('locations', venue);
   for (const publication_status of ['draft', 'published', 'archived', 'cancelled']) {
@@ -169,7 +169,7 @@ test('all documented statuses and visibility values are accepted; others are rej
   await insert('locations', location({ is_active: 0 }));
 });
 
-test('every required field rejects NULL', async () => {
+void test('every required field rejects NULL', async () => {
   const parent = event();
   await insert('events', parent);
   const fixtures = { locations: location(), events: event(), event_days: day(parent.id) };
@@ -181,7 +181,7 @@ test('every required field rejects NULL', async () => {
   }
 });
 
-test('timestamps require integers, nonnegative instants, and valid ordering', async () => {
+void test('timestamps require integers, nonnegative instants, and valid ordering', async () => {
   for (const table of ['locations', 'events']) {
     const fixture = table === 'locations' ? location : event;
     await rejects(table, fixture({ created_at: -1 }), /CHECK constraint failed/);
@@ -202,7 +202,7 @@ test('timestamps require integers, nonnegative instants, and valid ordering', as
   }
 });
 
-test('attendance dates reject impossible dates and accept leap days', async () => {
+void test('attendance dates reject impossible dates and accept leap days', async () => {
   const parent = event();
   await insert('events', parent);
   for (const attendance_date of ['2026-2-01', '2026-02-29', '2026-02-30', '2026-13-01', '2026-01-00', 'not-a-date']) {
@@ -211,7 +211,7 @@ test('attendance dates reject impossible dates and accept leap days', async () =
   await insert('event_days', day(parent.id, { attendance_date: '2028-02-29' }));
 });
 
-test('composite day foreign key accepts matching events and rejects mismatched events', async () => {
+void test('composite day foreign key accepts matching events and rejects mismatched events', async () => {
   // Test-only table, deliberately outside the migration; no registration implementation.
   await db.prepare('CREATE TABLE day_reference_probe (day_id TEXT NOT NULL, event_id TEXT NOT NULL, FOREIGN KEY (day_id, event_id) REFERENCES event_days(id, event_id)) STRICT').run();
   const first = event();

@@ -6,7 +6,7 @@ export const PROD_AUTH_TARGET = 'lan-party:9fbe3402-c26b-45fd-be67-71775e5e6a3e'
 // headers cannot opt a default or DEV bundle into production authentication.
 declare const __LAN_MFA_TARGET__: string;
 export function productionBuild(): boolean {
-  return typeof __LAN_MFA_TARGET__ !== 'undefined' && __LAN_MFA_TARGET__ === PROD_AUTH_TARGET;
+  return typeof __LAN_MFA_TARGET__ === 'string' && __LAN_MFA_TARGET__ === PROD_AUTH_TARGET;
 }
 export function hostedProd(request: Request, env: EmailEnvironment): boolean {
   const url = new URL(request.url);

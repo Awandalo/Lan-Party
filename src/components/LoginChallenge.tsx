@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 
 interface TurnstileAPI {
-  render: (element: HTMLElement, options: Record<string, unknown>) => string;
+  render: (element: HTMLElement, options: {
+    sitekey: string;
+    action: 'login';
+    appearance: 'interaction-only';
+    size: 'flexible';
+    'response-field': false;
+    retry: 'never';
+    'refresh-expired': 'manual';
+    'refresh-timeout': 'manual';
+    callback: (token: string) => void;
+    'expired-callback': () => void;
+    'timeout-callback': () => void;
+    'error-callback': () => boolean;
+  }) => string;
   remove: (id: string) => void;
 }
 declare global { interface Window { turnstile?: TurnstileAPI } }
@@ -25,9 +38,12 @@ function load(): Promise<TurnstileAPI> {
 export default function LoginChallenge({ siteKey, onToken }: { siteKey: string; onToken: (value: string | null) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState('Loading security check…'), [retry, setRetry] = useState(0);
+  const attempt=siteKey+':'+retry;
+  const [previousAttempt,setPreviousAttempt]=useState(attempt);
+  if(previousAttempt!==attempt){setPreviousAttempt(attempt);setMessage('Loading security check…');}
   useEffect(() => {
     let disposed = false, widget: string | undefined, api: TurnstileAPI | undefined;
-    onToken(null); setMessage('Loading security check…');
+    onToken(null);
     void load().then(value => {
       if (disposed || !container.current) {return;}
       api = value;

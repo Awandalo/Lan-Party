@@ -71,7 +71,7 @@ before(async () => {
 
 after(async () => { await simulator?.dispose(); });
 
-test('both migrations apply in order and new tables have the expected strict columns', async () => {
+void test('both migrations apply in order and new tables have the expected strict columns', async () => {
   assert.deepEqual((await db.prepare("SELECT name, strict FROM pragma_table_list WHERE name IN ('name_prefixes', 'users') ORDER BY name").all()).results,
     [{ name: 'name_prefixes', strict: 1 }, { name: 'users', strict: 1 }]);
   const expected = {
@@ -84,12 +84,12 @@ test('both migrations apply in order and new tables have the expected strict col
   }
 });
 
-test('migration seeds no prefixes or users', async () => {
+void test('migration seeds no prefixes or users', async () => {
   assert.equal(await db.prepare('SELECT count(*) AS total FROM name_prefixes').first('total'), 0);
   assert.equal(await db.prepare('SELECT count(*) AS total FROM users').first('total'), 0);
 });
 
-test('valid records preserve email casing and default to unverified active profiles', async () => {
+void test('valid records preserve email casing and default to unverified active profiles', async () => {
   const namePrefix = prefix();
   await insert('name_prefixes', namePrefix);
   assert.deepEqual(await db.prepare('SELECT sort_order, is_active FROM name_prefixes WHERE id = ?').bind(namePrefix.id).first(),
@@ -100,14 +100,14 @@ test('valid records preserve email casing and default to unverified active profi
     { email: profile.email, email_normalized: profile.email_normalized, email_verified_at: null, status: 'active', display_name: null });
 });
 
-test('users can omit prefixes and supply optional display names and verification instants', async () => {
+void test('users can omit prefixes and supply optional display names and verification instants', async () => {
   const profile = user({ display_name: 'Example Player', email_verified_at: timestamp + 1 });
   await insert('users', profile);
   assert.deepEqual(await db.prepare('SELECT name_prefix_id, display_name, email_verified_at FROM users WHERE id = ?').bind(profile.id).first(),
     { name_prefix_id: null, display_name: 'Example Player', email_verified_at: timestamp + 1 });
 });
 
-test('multiple users can reference the same prefix', async () => {
+void test('multiple users can reference the same prefix', async () => {
   const namePrefix = prefix();
   await insert('name_prefixes', namePrefix);
   await insert('users', user({ name_prefix_id: namePrefix.id }));
@@ -115,13 +115,13 @@ test('multiple users can reference the same prefix', async () => {
   assert.equal(await db.prepare('SELECT count(*) AS total FROM users WHERE name_prefix_id = ?').bind(namePrefix.id).first('total'), 2);
 });
 
-test('duplicate normalized email is rejected despite different original casing', async () => {
+void test('duplicate normalized email is rejected despite different original casing', async () => {
   const email_normalized = `duplicate-${randomUUID()}@example.test`;
   await insert('users', user({ email: email_normalized.toUpperCase(), email_normalized }));
   await rejects('users', user({ email: email_normalized, email_normalized }), /UNIQUE constraint failed: users.email_normalized/);
 });
 
-test('duplicate prefix labels and primary keys are rejected', async () => {
+void test('duplicate prefix labels and primary keys are rejected', async () => {
   const namePrefix = prefix();
   await insert('name_prefixes', namePrefix);
   await rejects('name_prefixes', prefix({ label: namePrefix.label }), /UNIQUE constraint failed: name_prefixes.label/);
@@ -131,13 +131,13 @@ test('duplicate prefix labels and primary keys are rejected', async () => {
   await rejects('users', user({ id: profile.id }), /UNIQUE constraint failed: users.id/);
 });
 
-test('only active and disabled account statuses are accepted', async () => {
+void test('only active and disabled account statuses are accepted', async () => {
   await insert('users', user({ status: 'disabled' }));
   await rejects('users', user({ status: 'pending' }), /CHECK constraint failed/);
   await rejects('users', user({ status: '' }), /CHECK constraint failed/);
 });
 
-test('timestamp types, nonnegative values, and update ordering are enforced', async () => {
+void test('timestamp types, nonnegative values, and update ordering are enforced', async () => {
   for (const [table, fixture] of [['name_prefixes', prefix], ['users', user]]) {
     for (const overrides of [{ created_at: -1 }, { updated_at: timestamp - 1 },
       { created_at: 1.5 }, { updated_at: 'invalid' }]) {
@@ -149,7 +149,7 @@ test('timestamp types, nonnegative values, and update ordering are enforced', as
   }
 });
 
-test('prefix flags and sort order enforce integer domains', async () => {
+void test('prefix flags and sort order enforce integer domains', async () => {
   for (const is_active of [-1, 2, 0.5, 'invalid']) {
     await rejects('name_prefixes', prefix({ is_active }), /CHECK constraint failed|cannot store/);
   }
@@ -159,7 +159,7 @@ test('prefix flags and sort order enforce integer domains', async () => {
   await insert('name_prefixes', prefix({ is_active: 0, sort_order: 2 }));
 });
 
-test('required fields reject null and required strings reject blank values', async () => {
+void test('required fields reject null and required strings reject blank values', async () => {
   const fixtures = { name_prefixes: prefix(), users: user() };
   for (const [table, fixture] of Object.entries(fixtures)) {
     for (const column of (await db.prepare(`PRAGMA table_info(${table})`).all()).results.filter((column) => column.notnull)) {
@@ -172,7 +172,7 @@ test('required fields reject null and required strings reject blank values', asy
   }
 });
 
-test('referenced prefixes cannot be deleted or have their IDs changed', async () => {
+void test('referenced prefixes cannot be deleted or have their IDs changed', async () => {
   const namePrefix = prefix();
   await insert('name_prefixes', namePrefix);
   await insert('users', user({ name_prefix_id: namePrefix.id }));
@@ -180,7 +180,7 @@ test('referenced prefixes cannot be deleted or have their IDs changed', async ()
   await assert.rejects(db.prepare('UPDATE name_prefixes SET id = ? WHERE id = ?').bind(randomUUID(), namePrefix.id).run(), /FOREIGN KEY constraint failed/);
 });
 
-test('deactivating a prefix preserves existing user references', async () => {
+void test('deactivating a prefix preserves existing user references', async () => {
   const namePrefix = prefix();
   await insert('name_prefixes', namePrefix);
   const profile = user({ name_prefix_id: namePrefix.id });
@@ -190,14 +190,14 @@ test('deactivating a prefix preserves existing user references', async () => {
   assert.equal(await db.prepare('SELECT is_active FROM name_prefixes WHERE id = ?').bind(namePrefix.id).first('is_active'), 0);
 });
 
-test('invalid prefix foreign keys are rejected on insert and update', async () => {
+void test('invalid prefix foreign keys are rejected on insert and update', async () => {
   await rejects('users', user({ name_prefix_id: randomUUID() }), /FOREIGN KEY constraint failed/);
   const profile = user();
   await insert('users', profile);
   await assert.rejects(db.prepare('UPDATE users SET name_prefix_id = ? WHERE id = ?').bind(randomUUID(), profile.id).run(), /FOREIGN KEY constraint failed/);
 });
 
-test('event schema and existing event data survive migration 0002 unchanged', async () => {
+void test('event schema and existing event data survive migration 0002 unchanged', async () => {
   assert.deepEqual(await eventSchema(), originalEventSchema);
   assert.equal(await db.prepare('SELECT name FROM locations WHERE id = ?').bind(venueId).first('name'), 'Fictional hall');
   assert.equal(await db.prepare('SELECT location_id FROM events WHERE id = ?').bind(eventId).first('location_id'), venueId);

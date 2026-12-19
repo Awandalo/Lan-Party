@@ -1,3 +1,5 @@
+import type {JsonValue} from '../src/lib/json-value';
+import {isJsonObject,parseJsonValue,requestBytes} from './json-input';
 import {administratorPredicate} from './rbac-authority';
 import {eventEnvironmentEnabled} from './event-environment';
 import {feedbackReady} from './feedback-data';
@@ -7,7 +9,7 @@ import {locationsReady,readLocations,writeLocation,LocationError} from './locati
 import {memberRead} from './members';
 import {readUserActivity} from './user-activity-read';
 import {userActivityReady} from './auth/user-activity';
-import {sessionCsrfToken} from './auth/csrf';
+import {sessionCsrfBytes} from './auth/csrf';
 import {digestToken} from './auth/tokens';
 import {fromHex,toHex} from './auth/encoding';
 import type { AuthenticationEnvironment } from './auth/http';
@@ -15,7 +17,7 @@ import { authOrigin, authRouteEnabled, hosted, loopback } from './auth/environme
 import { readSessionCookie } from './auth/cookies';
 import { resolveSession } from './auth/sessions';
 import {validAuthMutation} from './auth/environment';
-import {isAdministrator,roleSchemaReady,roleCatalogue,roleActivity,roleDeletionState,mutateRole,RoleDenied,RoleInvalid,RoleConflict,RoleAssigned,UUID} from './role-administration';
+import {isAdministrator,roleSchemaReady,roleCatalogue,roleActivity,roleDeletionState,mutateRole,RoleDeniedError,RoleInvalidError,RoleConflictError,RoleAssignedError,UUID} from './role-administration';
 
 const sectionPermissions = {
   news: ['news.create','news.update','news.publish','news.archive'],
@@ -75,14 +77,14 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
     }
     const now = Math.floor(Date.now()/1000), token = readSessionCookie(request);
     const account = token ? await resolveSession(env.DB, token, now) : null;
-    if (!account || account.emailVerifiedAt === null) {return reply(401, {error: 'Please log in'});}
+    if (!token || !account || account.emailVerifiedAt === null) {return reply(401, {error: 'Please log in'});}
     // Optional correlation proof prevents applying user B's grants to user A's
     // session snapshot if another tab changes cookies between the two reads.
     const submitted = request.headers.get('X-LAN-Session-Proof');
     if ((members||roleEndpoint||userLog||locationEndpoint||eventEndpoint) && submitted === null) {return reply(403, {error: 'Session proof required'});}
     if (submitted !== null) {
       const bytes = fromHex(submitted, 32);
-      const expected = fromHex(await sessionCsrfToken(await digestToken(token!, 'session'), env.AUTH_RATE_LIMIT_SECRET!), 32)!;
+      const expected = await sessionCsrfBytes(await digestToken(token, 'session'), env.AUTH_RATE_LIMIT_SECRET);
       if (!bytes || !crypto.subtle.timingSafeEqual(bytes, expected)) {return reply(409, {error: 'Session context changed'});}
     }
     const {permissions,rolesReady,admin,newsInstalled} = await administrationAuthority(env.DB, account.userId, now);
@@ -90,33 +92,33 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
       if(!sectionPermissions.events.some(p=>permissions.includes(p))){return reply(403,{error:'Event access is restricted'});}
       if(!await eventsReady(env.DB)){return reply(503,{error:'Events requires its approved database migration'});}
       if(request.method==='GET'){return reply(200,{...await readEvents(env.DB,url,eventLog,permissions.includes('users.view')),...(!eventLog && {templates:(await readLocations(env.DB,new URL('https://local.test/?status=active'))).locations,canCreate:permissions.includes('events.create'),canUpdate:permissions.includes('events.update'),canDelete:admin,canPublish:permissions.includes('events.publish'),canCancel:permissions.includes('events.cancel'),canManageRegistrations:permissions.includes('events.manage_registrations')})});}
-      const digest=await digestToken(token!,'session');
-      if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
+      const digest=await digestToken(token,'session');
+      if(!env.AUTH_RATE_LIMIT_SECRET||!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET)){return reply(403,{error:'Request rejected'});}
       if(url.search||request.headers.get('Content-Type')!=='application/json'){throw new EventError(400,'Invalid request');}
       const reader=request.body?.getReader();if(!reader){throw new EventError(400,'Invalid request');}
       let size=0,body='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
-      for(;;){const {value,done}=await reader.read();if(done){break;}size+=value.byteLength;if(size>65_536){await reader.cancel();throw new EventError(413,'Request too large');}body+=decoder.decode(value,{stream:true});}
-      let raw:unknown;try{raw=JSON.parse(body+decoder.decode());}catch{throw new EventError(400,'Invalid request');}
-      if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Invalid request');}
-      const action=(raw as Record<string,unknown>).action,required=action==='update'?'events.update':action==='publish'||action==='unpublish'?'events.publish':action==='cancel'?'events.cancel':'events.create';
+      for(;;){const part=await reader.read();if(part.done){break;}const value=requestBytes(part.value);size+=value.byteLength;if(size>65_536){await reader.cancel();throw new EventError(413,'Request too large');}body+=decoder.decode(value,{stream:true});}
+      let raw:JsonValue;try{raw=parseJsonValue(body+decoder.decode());}catch{throw new EventError(400,'Invalid request');}
+      if(!isJsonObject(raw)){throw new EventError(400,'Invalid request');}
+      const action=raw.action,required=action==='update'?'events.update':action==='publish'||action==='unpublish'?'events.publish':action==='cancel'?'events.cancel':'events.create';
       if(action==='delete'?!admin:!permissions.includes(required)){return reply(403,{error:'Event change is restricted'});}
-      const result=await writeEvent(env.DB,account.userId,digest,raw as Record<string,unknown>);
-      if(action==='cancel'&&'revision' in result){ctx?.waitUntil(deliverRegistrationNotifications(request,env,String((raw as Record<string,unknown>).operationId)));}
+      const result=await writeEvent(env.DB,account.userId,digest,raw);
+      if(action==='cancel'&&'revision' in result){ctx?.waitUntil(deliverRegistrationNotifications(request,env,String(raw.operationId)));}
       return reply(200,result);
     }
     if(locationEndpoint){
       if(!permissions.includes('locations.manage')){return reply(403,{error:'Location access is restricted'});}
       if(!await locationsReady(env.DB)){return reply(503,{error:'Locations requires its approved database migration'});}
       if(request.method==='GET'){return reply(200,await readLocations(env.DB,url,locationLog));}
-      const digest=await digestToken(token!,'session');
-      if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
+      const digest=await digestToken(token,'session');
+      if(!env.AUTH_RATE_LIMIT_SECRET||!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET)){return reply(403,{error:'Request rejected'});}
       if(url.search||request.headers.get('Content-Type')!=='application/json'){throw new LocationError(400,'Invalid request');}
       const reader=request.body?.getReader();if(!reader){throw new LocationError(400,'Invalid request');}
       let size=0,body='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
-      for(;;){const {value,done}=await reader.read();if(done){break;}size+=value.byteLength;if(size>16_384){await reader.cancel();throw new LocationError(413,'Request too large');}body+=decoder.decode(value,{stream:true});}
-      let raw:unknown;try{raw=JSON.parse(body+decoder.decode());}catch{throw new LocationError(400,'Invalid request');}
-      if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new LocationError(400,'Invalid request');}
-      return reply(200,await writeLocation(env.DB,account.userId,digest,raw as Record<string,unknown>));
+      for(;;){const part=await reader.read();if(part.done){break;}const value=requestBytes(part.value);size+=value.byteLength;if(size>16_384){await reader.cancel();throw new LocationError(413,'Request too large');}body+=decoder.decode(value,{stream:true});}
+      let raw:JsonValue;try{raw=parseJsonValue(body+decoder.decode());}catch{throw new LocationError(400,'Invalid request');}
+      if(!isJsonObject(raw)){throw new LocationError(400,'Invalid request');}
+      return reply(200,await writeLocation(env.DB,account.userId,digest,raw));
     }
     if(userLog){
       if(!await isAdministrator(env.DB,account.userId)){return reply(403,{error:'User Log access is restricted'});}
@@ -127,7 +129,7 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
       if(!rolesReady){return reply(503,{error:'Role administration requires its approved database migration'});}
       if(!permissions.includes('roles.manage')){return reply(403,{error:'Role access is restricted'});}
       if(deletion){
-        if(url.search){throw new RoleInvalid();}
+        if(url.search){throw new RoleInvalidError();}
         const state=await roleDeletionState(env.DB,deletion[1]);
         return state?reply(200,{state}):reply(404,{error:'Role not found'});
       }
@@ -135,12 +137,12 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
       if(membership && !permissions.includes('users.view')){return reply(403,{error:'Member access is restricted'});}
       if(url.pathname==='/api/manage/role-activity') {
         if(!await isAdministrator(env.DB,account.userId)){return reply(403,{error:'Activity access is restricted'});}
-        if([...url.searchParams.keys()].some(k=>!['before','date','operation','search'].includes(k)||url.searchParams.getAll(k).length>1)){throw new RoleInvalid();}
+        if([...url.searchParams.keys()].some(k=>!['before','date','operation','search'].includes(k)||url.searchParams.getAll(k).length>1)){throw new RoleInvalidError();}
         return reply(200,await roleActivity(env.DB,url.searchParams.get('before'),{date:url.searchParams.get('date')??'',operation:url.searchParams.get('operation')??'',search:url.searchParams.get('search')??'',includeNames:permissions.includes('users.view')}));
       }
-      if(url.search){throw new RoleInvalid();}
+      if(url.search){throw new RoleInvalidError();}
       const target=membership?url.pathname.split('/')[4]:null;
-      if(target && !UUID.test(target)){throw new RoleInvalid();}
+      if(target && !UUID.test(target)){throw new RoleInvalidError();}
       if(request.method==='GET') {
         const catalogue=await roleCatalogue(env.DB,account.userId,permissions.includes('users.view'));
         if(!target){return reply(200,catalogue);}
@@ -149,15 +151,15 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
         const eligible=!!await env.DB.prepare("SELECT 1 FROM users WHERE id=? AND status='active' AND email_verified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=users.id)").bind(target).first();
         return reply(200,{...catalogue,assignments,effectivePermissions:eligible?await administrationPermissions(env.DB,target,now):[]});
       }
-      const digest=await digestToken(token!,'session');
-      if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
-      const reader=request.body?.getReader();if(!reader){throw new RoleInvalid();}
+      const digest=await digestToken(token,'session');
+      if(!env.AUTH_RATE_LIMIT_SECRET||!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET)){return reply(403,{error:'Request rejected'});}
+      const reader=request.body?.getReader();if(!reader){throw new RoleInvalidError();}
       let bytes=0,parts='';const decoder=new TextDecoder();
-      for(;;){const {value,done}=await reader.read();if(done){break;}bytes+=value.byteLength;if(bytes>16_384){await reader.cancel();throw new RoleInvalid();}parts+=decoder.decode(value,{stream:true});}
-      let body:Record<string,unknown>;try{body=JSON.parse(parts+decoder.decode());}catch{throw new RoleInvalid();}
-      if(!body||typeof body!=='object'||Array.isArray(body)){throw new RoleInvalid();}
-      if(membership) {if(body.accountId!==target||!['assign','remove'].includes(String(body.action))){throw new RoleInvalid();}}
-      else if(!['create','update','delete'].includes(String(body.action))){throw new RoleInvalid();}
+      for(;;){const part=await reader.read();if(part.done){break;}const value=requestBytes(part.value);bytes+=value.byteLength;if(bytes>16_384){await reader.cancel();throw new RoleInvalidError();}parts+=decoder.decode(value,{stream:true});}
+      let body:JsonValue;try{body=parseJsonValue(parts+decoder.decode());}catch{throw new RoleInvalidError();}
+      if(!isJsonObject(body)){throw new RoleInvalidError();}
+      if(membership) {if(body.accountId!==target||!['assign','remove'].includes(String(body.action))){throw new RoleInvalidError();}}
+      else if(!['create','update','delete'].includes(String(body.action))){throw new RoleInvalidError();}
       return reply(200,await mutateRole(env.DB,account.userId,digest,body));
     }
     if (members) {
@@ -176,10 +178,10 @@ export async function manage(request: Request, env: AuthenticationEnvironment,ct
   } catch(error) {
     if(error instanceof EventError){return reply(error.status,{error:error.message});}
     if(error instanceof LocationError){return reply(error.status,{error:error.message});}
-    if(error instanceof RoleAssigned){return reply(409,{code:'role_assigned',error:'Unassign this role from every member before deleting it, including inactive accounts.'});}
-    if(error instanceof RoleDenied){return reply(403,{error:'Role change is restricted'});}
-    if(error instanceof RoleInvalid){return reply(400,{error:'Invalid role request'});}
-    if(error instanceof RoleConflict){return reply(409,{error:'Role state changed or request was already processed. Reload before trying again.'});}
+    if(error instanceof RoleAssignedError){return reply(409,{code:'role_assigned',error:'Unassign this role from every member before deleting it, including inactive accounts.'});}
+    if(error instanceof RoleDeniedError){return reply(403,{error:'Role change is restricted'});}
+    if(error instanceof RoleInvalidError){return reply(400,{error:'Invalid role request'});}
+    if(error instanceof RoleConflictError){return reply(409,{error:'Role state changed or request was already processed. Reload before trying again.'});}
     return reply(503, {error: 'Administration is temporarily unavailable'});
   }
 }

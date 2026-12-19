@@ -1,9 +1,11 @@
+import type {JsonValue} from '../src/lib/json-value';
+import {isJsonObject,parseJsonValue,requestBytes} from './json-input';
 import type {AuthenticationEnvironment} from './auth/http';
 import {authOrigin,authRouteEnabled,validAuthMutation} from './auth/environment';
 import {readSessionCookie} from './auth/cookies';
 import {resolveSession} from './auth/sessions';
 import {digestToken} from './auth/tokens';
-import {sessionCsrfToken} from './auth/csrf';
+import {sessionCsrfBytes} from './auth/csrf';
 import {fromHex} from './auth/encoding';
 import {administrationPermissions} from './manage';
 import {isAdministrator,UUID} from './role-administration';
@@ -34,7 +36,7 @@ export async function news(request:Request,env:AuthenticationEnvironment){
   const token=readSessionCookie(request),account=token?await resolveSession(env.DB,token,Math.floor(Date.now()/1000)):null;
   if(!token||!account||account.emailVerifiedAt===null){return reply(401,{error:'Please log in'});}
   if(!env.AUTH_RATE_LIMIT_SECRET){return reply(503,{error:'News unavailable'});}
-  const digest=await digestToken(token,'session'),proof=fromHex(request.headers.get('X-LAN-Session-Proof')??'',32),expected=fromHex(await sessionCsrfToken(digest,env.AUTH_RATE_LIMIT_SECRET),32)!;
+  const digest=await digestToken(token,'session'),proof=fromHex(request.headers.get('X-LAN-Session-Proof')??'',32),expected=await sessionCsrfBytes(digest,env.AUTH_RATE_LIMIT_SECRET);
   if(!proof||!crypto.subtle.timingSafeEqual(proof,expected)){return reply(403,{error:'Reload to check your session'});}
   const permissions=await administrationPermissions(env.DB,account.userId,Math.floor(Date.now()/1000));
   if(!newsPermissions.some(p=>permissions.includes(p))){return reply(403,{error:'News access is restricted'});}
@@ -45,13 +47,13 @@ export async function news(request:Request,env:AuthenticationEnvironment){
    // Fence reads against a concurrently revoked role/session after the first lookup.
    const guards=newsPermissions.map(p=>eventActor(p)).join(' OR ');
    if(!await env.DB.prepare('SELECT 1 WHERE '+guards).bind(...newsPermissions.flatMap(()=>[account.userId,digest])).first()){return reply(403,{error:'News access changed'});}
-   return reply(200,{...data,permissions:permissions.filter(p=>newsPermissions.includes(p as typeof newsPermissions[number])),administrator:await isAdministrator(env.DB,account.userId)});
+   return reply(200,{...data,permissions:permissions.filter(p=>newsPermissions.some(permission=>permission===p)),administrator:await isAdministrator(env.DB,account.userId)});
   }
   if(url.search||!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET)){return reply(403,{error:'Request rejected'});}
   const reader=request.body?.getReader();if(!reader){throw new NewsError(400,'Invalid request');}let bytes=0,text='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
-  for(;;){const part=await reader.read();if(part.done){break;}bytes+=part.value.byteLength;if(bytes>65_536){await reader.cancel();throw new NewsError(413,'Request too large');}text+=decoder.decode(part.value,{stream:true});}
-  let raw:unknown;try{raw=JSON.parse(text+decoder.decode());}catch{throw new NewsError(400,'Invalid request');}
-  if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new NewsError(400,'Invalid request');}
-  return reply(200,await writeNews(env.DB,account.userId,digest,raw as Record<string,unknown>));
+  for(;;){const part=await reader.read();if(part.done){break;}const value=requestBytes(part.value);bytes+=value.byteLength;if(bytes>65_536){await reader.cancel();throw new NewsError(413,'Request too large');}text+=decoder.decode(value,{stream:true});}
+  let raw:JsonValue;try{raw=parseJsonValue(text+decoder.decode());}catch{throw new NewsError(400,'Invalid request');}
+  if(!isJsonObject(raw)){throw new NewsError(400,'Invalid request');}
+  return reply(200,await writeNews(env.DB,account.userId,digest,raw));
  }catch(error){return error instanceof NewsError?reply(error.status,{error:error.message}):reply(503,{error:'News could not be confirmed. Reload before trying again'});}
 }

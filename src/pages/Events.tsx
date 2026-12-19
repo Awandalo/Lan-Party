@@ -22,7 +22,7 @@ export default function Events() {
         <button type="button" aria-pressed={period === 'past'} onClick={() => setPeriod('past')}>Past events</button>
       </div>
       <div aria-live="polite" aria-atomic="true">
-        {loading?<p>Loading events…</p>:message?<div><p role="status">{message}</p><button className="button" onClick={reload}>Check again</button></div>:events.length === 0 ? (
+        {loading?<p>Loading events…</p>:message?<div><p role="status">{message}</p><button type="submit" className="button" onClick={reload}>Check again</button></div>:events.length === 0 ? (
           <div className="panel events-empty">
             <span className="status-label">Coming soon</span>
             <h2>{period === 'upcoming' ? 'No upcoming events published yet' : 'No past events to show yet'}</h2>

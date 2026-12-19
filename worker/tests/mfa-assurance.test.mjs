@@ -113,7 +113,7 @@ async function local(run,{mfa=true,credential=true,age=0,legacy=false}={}){
  }
 }
 
-test('MFA guard uses strict two-minute boundary and accepts only current proof',async()=>{
+void test('MFA guard uses strict two-minute boundary and accepts only current proof',async()=>{
  for(const age of [0,119,120,121]){await local(async({call,account,source,time})=>{
   assert.equal(await call('guard',account,source,time),age<120,'proof age '+age);
   assert.equal(await call('guard',account,'cd'.repeat(32),time),false);
@@ -122,14 +122,14 @@ test('MFA guard uses strict two-minute boundary and accepts only current proof',
   if(age===0){assert.equal(await call('guard',account,source,time-1),false,'future proof rejected');}
  },{age});}
 });
-test('stale MFA blocks every credential mutation before primary checks; browsing does not prompt',()=>local(async({request,headers,db})=>{
+void test('stale MFA blocks every credential mutation before primary checks; browsing does not prompt',()=>local(async({request,headers,db})=>{
  for(const [path,input] of [['security/change-password',{password,newPassword:password+' new'}]]){
   const r=await request(path,input,headers);assert.equal(r.status,428,path);assert.equal((await r.json()).code,'mfa_required');
  }
  assert.equal((await request('security/methods',undefined,headers)).status,200);
  assert.equal(await db.prepare('SELECT auth_version FROM users').first('auth_version'),0);
 },{age:121}));
-test('recent MFA permits password change with existing sign-out policies',async()=>{
+void test('recent MFA permits password change with existing sign-out policies',async()=>{
  for(const action of ['change-password']){await local(async({request,headers,db})=>{
   const r=await request('security/'+action,{password,newPassword:password+' changed'},headers);
   assert.equal(r.status,200,JSON.stringify(await r.clone().json()));assert.equal((await r.json()).next,'/login');
@@ -137,15 +137,15 @@ test('recent MFA permits password change with existing sign-out policies',async(
   assert.equal(await db.prepare('SELECT auth_version FROM users').first('auth_version'),1);
  });}
 });
-test('no-factor accounts and pre-MFA schema retain password behavior',async()=>{
+void test('no-factor accounts and pre-MFA schema retain password behavior',async()=>{
  for(const legacy of [false,true]){await local(async({request,headers})=>{
   assert.equal((await request('security/change-password',{password,newPassword:password+' new'},headers)).status,200);
  },{mfa:false,legacy});}
 });
-test('prepared MFA write guard rejects concurrent revocation, missing proof and generation changes',async()=>{
+void test('prepared MFA write guard rejects concurrent revocation, missing proof and generation changes',async()=>{
  for(const change of ['revoke','missing','generation']){await local(async({call,account,source})=>assert.equal(await call('race',account,source,change),false));}
 });
-test('step-up rotates session, preserves primary age, allows subsequent mutation and rejects replay',()=>local(async({request,headers,db,source,time,account})=>{
+void test('step-up rotates session, preserves primary age, allows subsequent mutation and rejects replay',()=>local(async({request,headers,db,source,time,account})=>{
  await db.prepare('UPDATE auth_recent_authentication SET authenticated_at=?,expires_at=?').bind(time-200,time+100).run();
  const r=await request('mfa/step-up',{method:'recovery',code:recovery},headers);assert.equal(r.status,200,JSON.stringify(await r.clone().json()));
  const Cookie=cookies(r);assert.equal((await request('session',undefined,headers)).status,401);
@@ -160,7 +160,7 @@ test('step-up rotates session, preserves primary age, allows subsequent mutation
  assert.equal((await request('mfa/step-up',{method:'recovery',code:recovery},next)).status,401);
  assert.equal((await request('security/change-password',{password,newPassword:password+' new'},next)).status,200);
 },{age:121}));
-test('TOTP and recovery step-up have one concurrent winner, revoke source and never reuse a code',async()=>{
+void test('TOTP and recovery step-up have one concurrent winner, revoke source and never reuse a code',async()=>{
  for(const method of ['totp','recovery']){await local(async({request,call,headers,db})=>{
  const code=method==='totp'?await call('otp',secret):recovery,responses=await Promise.all([request('mfa/step-up',{method,code},headers),request('mfa/step-up',{method,code},headers)]);
  assert.equal(responses.filter(r=>r.status===200).length,1);
@@ -169,7 +169,7 @@ test('TOTP and recovery step-up have one concurrent winner, revoke source and ne
  assert.equal(await db.prepare('SELECT count(*) FROM auth_sessions WHERE revoked_at IS NULL').first('count(*)'),1);
  },{age:121});}
 });
-test('step-up preserves CSRF/origin, rejects invalid code and an expired lease without spending recovery proof',()=>local(async({request,headers,call,account,source,db})=>{
+void test('step-up preserves CSRF/origin, rejects invalid code and an expired lease without spending recovery proof',()=>local(async({request,headers,call,account,source,db})=>{
  assert.equal((await request('mfa/step-up',{method:'recovery',code:recovery},{...headers,'X-CSRF-Token':'invalid'})).status,403);
  assert.equal((await request('mfa/step-up',{method:'recovery',code:recovery},{...headers,Origin:'https://example.invalid'})).status,403);
  assert.equal((await request('mfa/step-up',{method:'totp',code:'invalid'},headers)).status,401);
@@ -177,7 +177,7 @@ test('step-up preserves CSRF/origin, rejects invalid code and an expired lease w
  assert.equal(await db.prepare('SELECT consumed_at FROM auth_mfa_recovery_codes').first('consumed_at'),null);
  assert.equal((await request('session',undefined,headers)).status,200);
 },{age:121}));
-test('each session insert failure rolls back step-up recovery consumption and source revocation',async()=>{
+void test('each session insert failure rolls back step-up recovery consumption and source revocation',async()=>{
  for(const table of ['auth_sessions','auth_session_mfa','auth_recent_authentication']){for(const failure of ["ABORT,'fictional failure'",'IGNORE']){await local(async({request,headers,db,source})=>{
  await db.exec(`CREATE TRIGGER fixture_session_failure BEFORE INSERT ON ${table} BEGIN SELECT RAISE(${failure}); END;`);
  assert.equal((await request('mfa/step-up',{method:'recovery',code:recovery},headers)).status,401);
@@ -189,7 +189,7 @@ test('each session insert failure rolls back step-up recovery consumption and so
  assert.equal(await db.prepare('SELECT session_digest FROM auth_recent_authentication').first('session_digest'),source);
  },{age:121});}}
 });
-test('all credential write guards reject assurance expiring after the precheck',async()=>{
+void test('all credential write guards reject assurance expiring after the precheck',async()=>{
  for(const action of ['change-password']){await local(async({request,headers,call,db})=>{
   const before=await db.prepare('SELECT auth_version FROM users').first('auth_version');
   await call('expireNextWrite');
@@ -198,7 +198,7 @@ test('all credential write guards reject assurance expiring after the precheck',
   assert.equal(await db.prepare('SELECT count(*) FROM user_password_credentials').first('count(*)'),1);
  },{});}
 });
-test('lost step-up response requires normal primary plus MFA login; recovery code stays spent and no mutation is retried',()=>local(async({request,headers,call,db})=>{
+void test('lost step-up response requires normal primary plus MFA login; recovery code stays spent and no mutation is retried',()=>local(async({request,headers,call,db})=>{
  const result=await request('mfa/step-up',{method:'recovery',code:recovery},headers);assert.equal(result.status,200);
  // Deliberately discard the replacement cookie as if the whole response were lost.
  const retry=await request('mfa/step-up',{method:'recovery',code:recovery},headers);assert.equal(retry.status,401);assert.equal((await retry.json()).code,'session_required');
@@ -211,7 +211,7 @@ test('lost step-up response requires normal primary plus MFA login; recovery cod
  assert.equal((await request('session',undefined,{Cookie:cookies(verified)})).status,200);
  assert.equal(await db.prepare('SELECT count(*) FROM user_password_credentials').first('count(*)'),1);
 },{age:121}));
-test('step-up retains conditional server-verified single-use Turnstile before proof consumption',()=>local(async({request,headers,call,db})=>{
+void test('step-up retains conditional server-verified single-use Turnstile before proof consumption',()=>local(async({request,headers,call,db})=>{
  await call('signals');
  assert.equal((await request('mfa/step-up',{method:'recovery',code:recovery},headers)).status,403);
  assert.equal(await db.prepare('SELECT consumed_at FROM auth_mfa_recovery_codes').first('consumed_at'),null);
@@ -220,7 +220,7 @@ test('step-up retains conditional server-verified single-use Turnstile before pr
  assert.equal((await request('mfa/step-up',{method:'recovery',code:recovery,turnstileToken:'fixture-challenge'},{Cookie,'X-CSRF-Token':session.csrfToken})).status,403);
 },{age:121}));
 
-test('regeneration-bound proof cannot authorize an unrelated sensitive account action',()=>local(async({db,request,headers,call})=>{
+void test('regeneration-bound proof cannot authorize an unrelated sensitive account action',()=>local(async({db,request,headers,call})=>{
  const before=(await db.prepare('SELECT * FROM auth_session_mfa').all()).results;
  const start=await request('mfa/manage/start',{purpose:'regenerate'},headers);assert.equal(start.status,200);const op=await start.json();
  assert.equal((await request('mfa/manage/verify',{token:op.token,regeneration:true,method:'totp',code:await call('otp',secret)},headers)).status,200);
@@ -231,7 +231,7 @@ test('regeneration-bound proof cannot authorize an unrelated sensitive account a
  assert.equal(await db.prepare('SELECT phase FROM auth_mfa_regeneration_operations').first('phase'),'prepared');
 },{age:121}));
 
-test('Account Security replacement cancels staged regeneration without changing the active factor or reusing its proof',()=>local(async({request,headers,call,db})=>{
+void test('Account Security replacement cancels staged regeneration without changing the active factor or reusing its proof',()=>local(async({request,headers,call,db})=>{
  const old=await db.prepare('SELECT factor_id,recovery_set_id FROM auth_totp_factors').first();
  const started=await request('mfa/manage/start',{purpose:'regenerate'},headers);assert.equal(started.status,200);const op=await started.json();
  assert.equal((await request('mfa/manage/verify',{token:op.token,method:'totp',code:await call('otp',secret)},headers)).status,200);
@@ -246,7 +246,7 @@ test('Account Security replacement cancels staged regeneration without changing 
  const Cookie=cookies(handoff),status=await request('mfa/recovery/status',undefined,{Cookie});assert.equal(status.status,200);assert.equal((await status.json()).phase,'pending');
 }));
 
-test('retired OAuth endpoints return 404 without changing accounts, credentials, factors or provider history',()=>local(async({request,headers,db})=>{
+void test('retired OAuth endpoints return 404 without changing accounts, credentials, factors or provider history',()=>local(async({request,headers,db})=>{
  const tables=['users','user_password_credentials','auth_totp_factors','auth_mfa_recovery_codes','auth_sessions'];
  const snapshot=async()=>Promise.all(tables.map(async table=>(await db.prepare('SELECT * FROM '+table).all()).results));
  const before=await snapshot();
@@ -257,7 +257,7 @@ test('retired OAuth endpoints return 404 without changing accounts, credentials,
  assert.deepEqual(await(await request('security/methods',undefined,headers)).json(),{password:true});
 }));
 
-test('password confirmation retains CSRF, origin, failure allowance and password validation without a provider client',()=>local(async({request,headers,db})=>{
+void test('password confirmation retains CSRF, origin, failure allowance and password validation without a provider client',()=>local(async({request,headers,db})=>{
  const before=await db.prepare('SELECT password_hash FROM user_password_credentials').first('password_hash');
  assert.equal((await request('security/reauth-password',{password},{...headers,'X-CSRF-Token':'invalid'})).status,403);
  assert.equal((await request('security/reauth-password',{password},{...headers,Origin:'https://other.example.test'})).status,403);

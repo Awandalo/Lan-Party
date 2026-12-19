@@ -83,7 +83,7 @@ const count=(db,table)=>db.prepare('SELECT count(*) n FROM '+table).first('n');
 async function signup(f){assert.equal((await f.request('register',profile,proofHeader)).status,202);const row=await f.db.prepare('SELECT id,email_verified_at FROM users').first();assert.ok(row);return row;}
 async function verify(f){const p=f.proof((await f.mails())[0]);assert.equal((await f.request('verify-email',p)).status,200);return p;}
 
-test('first owner receives #0001 without privileges; only genuine one-use email verification atomically grants the seeded admin permissions',()=>local(async f=>{
+void test('first owner receives #0001 without privileges; only genuine one-use email verification atomically grants the seeded admin permissions',()=>local(async f=>{
  const u=await signup(f);assert.equal(u.email_verified_at,null);assert.equal(await count(f.db,'user_roles'),0);
  assert.equal(await f.db.prepare('SELECT member_number FROM member_numbers WHERE user_id=?').bind(u.id).first('member_number'),1);
  const hash=await f.db.prepare('SELECT password_hash FROM user_password_credentials').first('password_hash');assert.ok(hash&&!hash.includes(profile.password));
@@ -97,39 +97,39 @@ test('first owner receives #0001 without privileges; only genuine one-use email 
  assert.equal(await f.db.prepare('PRAGMA quick_check').first('quick_check'),'ok');assert.deepEqual((await f.db.prepare('PRAGMA foreign_key_check').all()).results,[]);
 },setup));
 
-test('knowing the owner email is insufficient: missing/wrong capability, wrong email and cross-origin requests cannot claim a slot',()=>local(async f=>{
+void test('knowing the owner email is insufficient: missing/wrong capability, wrong email and cross-origin requests cannot claim a slot',()=>local(async f=>{
  for(const h of [{},{'X-LAN-Owner-Bootstrap':'66'.repeat(32)},{'X-LAN-Owner-Bootstrap':'bad'}]){assert.equal((await f.request('register',profile,h)).status,202);}
  assert.equal((await f.request('register',{...profile,email:'outsider@example.test'},proofHeader)).status,202);
  assert.equal((await f.request('register',profile,{...proofHeader,Origin:'https://evil.test'})).status,403);
  assert.equal(await count(f.db,'users'),0);assert.equal(await count(f.db,'owner_bootstrap'),0);assert.equal((await f.mails()).length,0);
 },setup));
 
-test('missing/invalid private config and malformed mode fail closed without falling back to ordinary allocation',async()=>{
+void test('missing/invalid private config and malformed mode fail closed without falling back to ordinary allocation',async()=>{
  for(const bad of [{PROD_OWNER_BOOTSTRAP_TOKEN:''},{PROD_OWNER_BOOTSTRAP_EMAIL:''},{PROD_OWNER_BOOTSTRAP_MODE:'typo'}]){await local(async f=>{
  assert.equal((await f.request('register',profile,proofHeader)).status,503);assert.equal(await count(f.db,'users'),0);
  },{...setup,...bad});}
 });
 
-test('concurrent valid signup attempts serialize to one account, one receipt and one reserved number',()=>local(async f=>{
+void test('concurrent valid signup attempts serialize to one account, one receipt and one reserved number',()=>local(async f=>{
  const responses=await Promise.all([f.request('register',profile,proofHeader),f.request('register',{...profile,nickname:'Concurrent Owner'},proofHeader)]);
  assert.ok(responses.every(r=>r.status===202));assert.equal(await count(f.db,'users'),1);assert.equal(await count(f.db,'owner_bootstrap'),1);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM member_numbers WHERE registered=1').first('n'),1);
 },setup));
 
-test('existing accounts block bootstrap and the existing ledger guard still rejects arbitrary reserved claims',()=>local(async f=>{
+void test('existing accounts block bootstrap and the existing ledger guard still rejects arbitrary reserved claims',()=>local(async f=>{
  const id=randomUUID();await f.db.prepare("INSERT INTO users(id,first_name,last_name,email,email_normalized,created_at,updated_at) VALUES (?,'Fictional','Existing','existing@example.test','existing@example.test',1,1)").bind(id).run();
  assert.equal((await f.request('register',profile,proofHeader)).status,202);assert.equal(await count(f.db,'users'),1);assert.equal(await count(f.db,'owner_bootstrap'),0);
  await assert.rejects(f.db.prepare('UPDATE member_numbers SET user_id=?,reserved_by_user_id=? WHERE member_number=1').bind(randomUUID(),id).run());
 },setup));
 
-test('verification and privilege completion roll back together if the seeded admin grant is unavailable',()=>local(async f=>{
+void test('verification and privilege completion roll back together if the seeded admin grant is unavailable',()=>local(async f=>{
  const u=await signup(f),p=f.proof((await f.mails())[0]);await f.db.prepare("DELETE FROM role_permissions WHERE role_id=(SELECT id FROM roles WHERE code='admin') AND permission_id=(SELECT id FROM permissions WHERE code='users.manage')").run();
  assert.equal((await f.request('verify-email',p)).status,503);assert.equal(await f.db.prepare('SELECT email_verified_at FROM users WHERE id=?').bind(u.id).first('email_verified_at'),null);
  assert.equal(await f.db.prepare("SELECT consumed_at FROM auth_action_tokens WHERE purpose='email-verification'").first('consumed_at'),null);
  assert.equal(await count(f.db,'user_roles'),0);assert.equal(await f.db.prepare('SELECT completed_at FROM owner_bootstrap').first('completed_at'),null);
 },setup));
 
-test('receipt cannot be deleted, replaced or reopened; normal deletion erases identity while preserving the consumed marker',()=>local(async f=>{
+void test('receipt cannot be deleted, replaced or reopened; normal deletion erases identity while preserving the consumed marker',()=>local(async f=>{
  const u=await signup(f);await verify(f);
  await assert.rejects(f.db.prepare('DELETE FROM owner_bootstrap').run());
  await assert.rejects(f.db.prepare('UPDATE owner_bootstrap SET completed_at=NULL').run());
@@ -141,31 +141,31 @@ test('receipt cannot be deleted, replaced or reopened; normal deletion erases id
  await assert.rejects(f.db.prepare('DELETE FROM owner_bootstrap').run());
 },setup));
 
-test('DEV ignores PROD bootstrap bindings and regular PROD registration remains #0011 when bootstrap is disabled',async()=>{
+void test('DEV ignores PROD bootstrap bindings and regular PROD registration remains #0011 when bootstrap is disabled',async()=>{
  await local(async f=>{assert.equal((await f.request('register',profile)).status,202);assert.equal(await f.db.prepare('SELECT member_number FROM member_numbers WHERE registered=1').first('member_number'),11);assert.equal(await count(f.db,'owner_bootstrap'),0);},{...setup,PROD_OWNER_BOOTSTRAP_MODE:'disabled'});
  await local(async f=>{assert.equal((await f.request('register',profile)).status,202);assert.equal(await f.db.prepare('SELECT member_number FROM member_numbers WHERE registered=1').first('member_number'),11);assert.equal(await count(f.db,'owner_bootstrap'),0);},setup,false);
 });
 
 
-test('missing bootstrap migration fails closed, and unchanged disabled modes do not need it',async()=>{
+void test('missing bootstrap migration fails closed, and unchanged disabled modes do not need it',async()=>{
  await local(async f=>{assert.equal((await f.request('register',profile,proofHeader)).status,503);assert.equal(await count(f.db,'users'),0);},setup,true,true);
  await local(async f=>{assert.equal((await f.request('register',profile,proofHeader)).status,404);assert.equal(await count(f.db,'users'),0);},{...setup,REGISTRATION_MODE:'disabled',AUTH_SESSION_MODE:'disabled'},true,true);
 });
 
-test('a failed credential/profile transaction rolls back both the one-time receipt and reserved claim',()=>local(async f=>{
+void test('a failed credential/profile transaction rolls back both the one-time receipt and reserved claim',()=>local(async f=>{
  await f.db.prepare("CREATE TRIGGER fixture_failure BEFORE INSERT ON user_nicknames BEGIN SELECT RAISE(ABORT,'synthetic fault'); END;").run();
  assert.equal((await f.request('register',profile,proofHeader)).status,503);assert.equal(await count(f.db,'users'),0);assert.equal(await count(f.db,'owner_bootstrap'),0);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM member_numbers WHERE member_number=1 AND user_id IS NULL AND registered=0').first('n'),1);
 },setup));
 
-test('revoked verification does not grant owner privileges or consume the completion receipt',()=>local(async f=>{
+void test('revoked verification does not grant owner privileges or consume the completion receipt',()=>local(async f=>{
  await signup(f);const p=f.proof((await f.mails())[0]);
  await f.db.prepare("UPDATE auth_action_tokens SET revoked_at=created_at WHERE purpose='email-verification'").run();
  assert.equal((await f.request('verify-email',p)).status,400);assert.equal(await count(f.db,'user_roles'),0);assert.equal(await f.db.prepare('SELECT completed_at FROM owner_bootstrap').first('completed_at'),null);
 },setup));
 
 
-test('verified owner retains last-admin protection; approved normal deletion scrubs the receipt and cannot reopen setup on an empty database',()=>local(async f=>{
+void test('verified owner retains last-admin protection; approved normal deletion scrubs the receipt and cannot reopen setup on an empty database',()=>local(async f=>{
  await signup(f);await verify(f);
  const login=await f.request('login',{email:profile.email,password:profile.password});assert.equal(login.status,200);
  const Cookie=login.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');
@@ -185,7 +185,7 @@ test('verified owner retains last-admin protection; approved normal deletion scr
 },{...setup,MFA_ENCRYPTION_KEYS:JSON.stringify({fixture:'33'.repeat(32)}),MFA_ACTIVE_KEY_ID:'fixture'}));
 
 
-test('fixture restores only transport Host; application still rejects hostile Host, Origin and forwarded claims',()=>local(async f=>{
+void test('fixture restores only transport Host; application still rejects hostile Host, Origin and forwarded claims',()=>local(async f=>{
  assert.equal((await f.request('lifecycle/status',undefined)).status,401);
  for(const headers of [{'X-Fixture-Host':'evil.test'},{Origin:'https://evil.test'},{Forwarded:'host=www.lan-party.club'},{'X-Forwarded-Host':'www.lan-party.club'}]){
   assert.equal((await f.request('lifecycle/status',undefined,headers)).status,404);
@@ -193,7 +193,7 @@ test('fixture restores only transport Host; application still rejects hostile Ho
  assert.equal(await count(f.db,'users'),0);
 },{...setup,MFA_ENCRYPTION_KEYS:JSON.stringify({fixture:'33'.repeat(32)}),MFA_ACTIVE_KEY_ID:'fixture'}));
 
-test('fully configured PROD auth profile keeps new admin lifecycle routes disabled without enablement',()=>local(async f=>{
+void test('fully configured PROD auth profile keeps new admin lifecycle routes disabled without enablement',()=>local(async f=>{
  for(const path of ['member','command','invite','users']){
   const r=await f.request('lifecycle/'+path,{});assert.equal(r.status,404,path);
  }

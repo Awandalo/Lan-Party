@@ -5,8 +5,8 @@ import {decryptTotpSecret,generateRecoveryCodes,mfaDigest,randomMfaToken,recover
 import {digestToken,generateToken} from './tokens';
 import {sessionCompletion} from './mfa-login';
 
-export class RegenerationUnavailable extends Error {}
-export class RegenerationProofRequired extends Error {
+export class RegenerationUnavailableError extends Error {}
+export class RegenerationProofRequiredError extends Error {
   constructor(public readonly primary:boolean){super('Confirm your identity before continuing.');}
 }
 interface Primary {method:'password';authenticated_at:number}
@@ -56,12 +56,12 @@ async function load(db:D1Database,c:EnrollmentContext,token:string){
  const row=await db.prepare(`SELECT o.*,f.secret_ciphertext,f.secret_nonce,f.key_id,f.last_step FROM ${table} o
  JOIN auth_totp_factors f ON f.user_id=o.user_id WHERE o.operation_digest=? AND ${gate.sql}`)
  .bind(digest,...gate.values).first<Operation>();
- if(!row){throw new RegenerationUnavailable('This regeneration is no longer available. Check your current account settings.');}return row;
+ if(!row){throw new RegenerationUnavailableError('This regeneration is no longer available. Check your current account settings.');}return row;
 }
 async function ready(db:D1Database,c:EnrollmentContext,row:Operation){
- if(!await primary(db,c)){throw new RegenerationProofRequired(true);}
+ if(!await primary(db,c)){throw new RegenerationProofRequiredError(true);}
  const proof=fresh(c,row.operation_digest);
- if(!await db.prepare(`SELECT 1 WHERE ${proof.sql}`).bind(...proof.values).first()){throw new RegenerationProofRequired(false);}
+ if(!await db.prepare(`SELECT 1 WHERE ${proof.sql}`).bind(...proof.values).first()){throw new RegenerationProofRequiredError(false);}
 }
 export async function regenerationReady(db:D1Database){
  return !!await db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name=?").bind(table).first();
@@ -72,7 +72,7 @@ export async function isRegeneration(db:D1Database,token:string){
 }
 export async function startRegeneration(db:D1Database,c:EnrollmentContext){
  if(!await regenerationReady(db)){throw Error('Regeneration migration unavailable');}
- const proof=await primary(db,c);if(!proof){throw new RegenerationProofRequired(true);}
+ const proof=await primary(db,c);if(!proof){throw new RegenerationProofRequiredError(true);}
  const token=randomMfaToken(),digest=await mfaDigest('regeneration',token);
  await db.batch([
  db.prepare(`UPDATE ${table} SET phase='cancelled',acknowledgment_digest=NULL WHERE user_id=? AND phase IN ('prepared','revealed')`).bind(c.userId),
@@ -104,7 +104,7 @@ export async function regenerationStatus(db:D1Database,c:EnrollmentContext,token
  return {phase:row.phase,seen:row.phase==='revealed',primaryRequired:!p,mfaRequired:!await db.prepare(`SELECT 1 WHERE ${proof.sql}`).bind(...proof.values).first()};
 }
 export async function proveRegeneration(db:D1Database,c:EnrollmentContext,token:string,code:string,method:'totp'|'recovery',keys:MfaKeys,environment:'local'|'dev'|'prod',held:LoginReservation){
- const row=await load(db,c,token),p=await primary(db,c);if(!p){throw new RegenerationProofRequired(true);}
+ const row=await load(db,c,token),p=await primary(db,c);if(!p){throw new RegenerationProofRequiredError(true);}
  const secret=await decryptTotpSecret({ciphertext:row.secret_ciphertext,nonce:row.secret_nonce,keyId:row.key_id},keys,{environment,userId:row.user_id,id:row.factor_id,purpose:'active'});
  const step=method==='totp'?await verifyTotp(secret,code,c.now,row.last_step):null;
  const verifier=method==='recovery'?await recoveryVerifier(c.userId,row.old_set_id,code):null;
@@ -139,6 +139,8 @@ export async function cancelRegeneration(db:D1Database,c:EnrollmentContext,token
 }
 export async function finishRegeneration(db:D1Database,c:EnrollmentContext,token:string,ack:string,keys:MfaKeys,environment:'local'|'dev'|'prod'){
  const row=await load(db,c,token);await ready(db,c,row);
+ const {proof_primary_method,proof_primary_at,proof_method,proof_verified_at}=row;
+ if(proof_primary_method===null||proof_primary_at===null||proof_method===null||proof_verified_at===null){throw new RegenerationUnavailableError();}
  await decryptTotpSecret({ciphertext:row.secret_ciphertext,nonce:row.secret_nonce,keyId:row.key_id},keys,{environment,userId:row.user_id,id:row.factor_id,purpose:'active'});
  const gate=binding(c,row.operation_digest),proof=fresh(c,row.operation_digest),replacement=generateToken(),digest=await digestToken(replacement,'session');
  const result=await db.batch([
@@ -147,7 +149,7 @@ export async function finishRegeneration(db:D1Database,c:EnrollmentContext,token
  .bind(c.now,row.operation_digest,await mfaDigest('regeneration-ack',ack),...gate.values,...proof.values,c.userId,row.new_set_id),one(db),
  db.prepare('UPDATE auth_totp_factors SET recovery_set_id=? WHERE user_id=? AND factor_id=? AND recovery_set_id=?').bind(row.new_set_id,c.userId,row.factor_id,row.old_set_id),one(db),
  db.prepare('UPDATE users SET auth_version=auth_version+1,updated_at=? WHERE id=? AND auth_version=?').bind(c.now,c.userId,c.authVersion),one(db),
- ...sessionCompletion(db,{user_id:c.userId,auth_version:c.authVersion+1,factor_id:row.factor_id,primary_method:row.proof_primary_method!,primary_authenticated_at:row.proof_primary_at!},digest,c.now,row.proof_method!,row.proof_verified_at!).flatMap(statement=>[statement,one(db)]),
+ ...sessionCompletion(db,{user_id:c.userId,auth_version:c.authVersion+1,factor_id:row.factor_id,primary_method:proof_primary_method,primary_authenticated_at:proof_primary_at},digest,c.now,proof_method,proof_verified_at).flatMap(statement=>[statement,one(db)]),
  db.prepare('DELETE FROM auth_mfa_recovery_codes WHERE user_id=? AND set_id<>?').bind(c.userId,row.new_set_id),
  db.prepare('SELECT token_digest FROM auth_sessions WHERE token_digest=?').bind(digest),
  ]);

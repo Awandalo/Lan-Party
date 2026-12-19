@@ -9,13 +9,13 @@ import {resolveSession} from './sessions';
 import {digestToken,isValidToken} from './tokens';
 import {sessionCsrfToken} from './csrf';
 import {readInput} from './registration';
-import {LoginLimiter,LoginLimited,LoginBusy} from './login-limits';
-import {LoginChallenge,verifyLoginChallenge} from './turnstile';
-import {registrationLimiter,RegistrationRateLimit} from './registration-limits';
-import {requireRecentMfa,RecentMfaRequired} from './mfa-assurance';
-import {lifecycleReady,administratorSql,requireLifecycleProof,deactivateAccount,LifecycleProofRequired,LastAdministrator,LifecycleStateConflict,LIVE_DELETION_ENABLED,assertChanged} from './account-lifecycle';
+import {LoginLimiter,LoginLimitedError,LoginBusyError} from './login-limits';
+import {LoginChallengeError,verifyLoginChallenge} from './turnstile';
+import {registrationLimiter,RegistrationRateLimitError} from './registration-limits';
+import {requireRecentMfa,RecentMfaRequiredError} from './mfa-assurance';
+import {lifecycleReady,administratorSql,requireLifecycleProof,deactivateAccount,LifecycleProofRequiredError,LastAdministratorError,LifecycleStateConflictError,LIVE_DELETION_ENABLED,assertChanged} from './account-lifecycle';
 import {initiateReactivation,cancelInvitation,acceptInvitationDelivery,inspectReactivation,claimReactivation,reactivationContext,verifyReactivationPassword,finishReactivation} from './account-reactivation';
-import {commandUuid,memberLifecycle,changeAccountState,requireAdmin,commandReplay,LifecycleConflict,LifecycleForbidden} from './lifecycle-admin';
+import {commandUuid,memberLifecycle,changeAccountState,requireAdmin,commandReplay,LifecycleConflictError,LifecycleForbiddenError} from './lifecycle-admin';
 import type {LifecycleCommand} from './lifecycle-admin';
 import {userActivityReady} from './user-activity';
 
@@ -49,16 +49,16 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  if(path.startsWith('reactivation/')){
  if(path==='reactivation/inspect'){
  if(request.headers.get('Origin')!==origin.origin||request.headers.get('Content-Type')!=='application/json'){return reply(403,{error:'Request rejected'});}
- const body=await readInput(request) as Record<string,unknown>;
- if(!body||Array.isArray(body)||Object.keys(body).length!==1||typeof body.token!=='string'){return reply(400,{error:'Invalid request'});}
+ const body=await readInput(request);
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==1||typeof body.token!=='string'){return reply(400,{error:'Invalid request'});}
  const checked=await inspectReactivation(env.DB,body.token,readContext(request));
  if(!checked){return reply(200,{available:false});}
- return reply(200,{available:true,claimed:checked.claimed,origin:checked.origin,...(checked.claimed&&'contextDigest' in checked && {mfa:checked.mfa,csrfToken:await sessionCsrfToken(checked.contextDigest!,secret)})});
+ return reply(200,{available:true,claimed:checked.claimed,origin:checked.origin,...(checked.claimed&&typeof checked.contextDigest==='string' && {mfa:checked.mfa,csrfToken:await sessionCsrfToken(checked.contextDigest,secret)})});
  }
  if(path==='reactivation/claim'){
  if(request.headers.get('Origin')!==origin.origin||request.headers.get('Content-Type')!=='application/json'){return reply(403,{error:'Request rejected'});}
- const body=await readInput(request) as Record<string,unknown>;
- if(!body||Object.keys(body).some(k=>k!=='token')||typeof body.token!=='string'){return reply(400,{error:'Invalid request'});}
+ const body=await readInput(request);
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>k!=='token')||typeof body.token!=='string'){return reply(400,{error:'Invalid request'});}
  const result=await claimReactivation(env.DB,body.token);
  if(!result){return reply(409,{error:'Invitation unavailable. Ask the administrator for a new invitation.'});}
  return reply(200,{csrfToken:await sessionCsrfToken(result.digest,secret)},{'Set-Cookie':contextCookie(request,result.context)});
@@ -67,7 +67,7 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  if(!row){return reply(401,{code:'reactivation_unavailable',error:'Reactivation unavailable. Ask the administrator for a new invitation.'});}
  if(get){return reply(200,{available:true,mfa:!!row.factor_id,origin:row.origin,csrfToken:await sessionCsrfToken(row.context_digest,secret)});}
  if(!await validAuthMutation(request,origin.origin,row.context_digest,secret)){return reply(403,{error:'Request rejected'});}
- const body=await readInput(request) as Record<string,unknown>;
+ const body=await readInput(request);
  if(path==='reactivation/cancel'){
  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length){return reply(400,{error:'Invalid request'});}
  const audited=await userActivityReady(env.DB);
@@ -80,9 +80,9 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  ]);
  return reply(200,{message:'Reactivation cancelled. Your account remains deactivated.'},{'Set-Cookie':contextCookie(request,'')});
  }
- if(!body||Object.keys(body).some(k=>!['password','firstName','lastName','code','method','turnstileToken'].includes(k))
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['password','firstName','lastName','code','method','turnstileToken'].includes(k))
  ||typeof body.password!=='string'||typeof body.code!=='string'||body.code.length>64
- ||!['totp','recovery'].includes(String(body.method))){return reply(400,{error:'Invalid request'});}
+ ||(body.method!=='totp'&&body.method!=='recovery')){return reply(400,{error:'Invalid request'});}
  const limiter=await LoginLimiter.create(env.DB,secret,authClientIP(request,env).toLowerCase());
  if(await limiter.observe()||body.turnstileToken!==undefined){await verifyLoginChallenge(env.DB,env,body.turnstileToken,origin.hostname);}
  const passwordLease=await limiter.reserve(row.email_normalized);
@@ -92,7 +92,7 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  if(!passwordOk){return reply(401,{error:'Authentication could not be confirmed.'});}
  const held=await limiter.reserveMfa(row.user_id,row.context_digest);let done=false;
  try{
- const ok=await finishReactivation(env.DB,row,{firstName:body.firstName,lastName:body.lastName,code:body.code,method:body.method as 'totp'|'recovery'},env,environment,held,time);
+ const ok=await finishReactivation(env.DB,row,{firstName:body.firstName,lastName:body.lastName,code:body.code,method:body.method},env,environment,held,time);
  if(!ok){await held.finish(true);done=true;return reply(401,{error:'Authentication could not be confirmed.'});}
  await held.finish(false);done=true;
  // A NEW fully verified session is issued in the completion batch, never by promoting the context.
@@ -108,7 +108,7 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  const adminEnabled=loopback(url)||env.AUTH_LIFECYCLE_ADMIN_MODE==='enabled';
  if(get){return reply(200,{available:true,administrator:admin,deletionAvailable,memberCommands:adminEnabled&&admin&&await userActivityReady(env.DB)});}
  if(!await validAuthMutation(request,origin.origin,digest,secret)){return reply(403,{error:'Request rejected'});}
- const body=await readInput(request) as Record<string,unknown>;
+ const body=await readInput(request);
  if(!body||typeof body!=='object'||Array.isArray(body)){return reply(400,{error:'Invalid request'});}
  const personal=['deactivate','delete/prepare','delete'].includes(path);
  if(['member','command'].includes(path)) {
@@ -133,7 +133,7 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  await limit('account',account.userId);await limit('account',c.userId);await limit('ip',authClientIP(request,env));
  let invitation;
  try{invitation=await initiateReactivation(env.DB,account.userId,account.authVersion,digest,c.userId,c);}
- catch{const replay=await commandReplay(env.DB,account.userId,c);if(replay){return reply(200,replay);}throw new LifecycleConflict();}
+ catch{const replay=await commandReplay(env.DB,account.userId,c);if(replay){return reply(200,replay);}throw new LifecycleConflictError();}
  if('replayed' in invitation){return reply(200,invitation);}
  try{
  await emailTransport(request,env).send({to:invitation.email,url:origin.origin+'/reactivate#'+invitation.token,expiresAt:invitation.expiresAt,idempotencyKey:'reactivate-'+invitation.digest,purpose:'account-reactivation'});
@@ -187,16 +187,16 @@ export async function lifecycleHttp(request:Request,env:AuthenticationEnvironmen
  }
  return reply(200,{message:'Reactivation invitation requested. It expires after 30 minutes.'});
  }catch(error){
- if(error instanceof LifecycleConflict){return reply(409,{error:'Member state changed or command was already processed. Reload and review.'});}
- if(error instanceof LifecycleForbidden){return reply(403,{error:'Administrator access required.'});}
- if(error instanceof LifecycleStateConflict){return reply(409,{code:'lifecycle_state_conflict',error:'Your account lifecycle state needs administrator assistance. Deactivation was not started. Do not repeat this action.'});}
- if(error instanceof LastAdministrator){return reply(409,{error:'Another active administrator must be available before you deactivate or delete your account.'});}
- if(error instanceof RecentMfaRequired){return reply(428,{code:'mfa_required',error:'Confirm two-factor authentication before continuing.'});}
- if(error instanceof LifecycleProofRequired){return reply(428,{code:'primary_required',error:'Confirm your password again before continuing.'});}
- if(error instanceof LoginChallenge){return reply(403,{code:error.invalid?'challenge_failed':'challenge_required',siteKey:error.siteKey,error:'Complete the security check.'});}
- if(error instanceof LoginLimited){return reply(429,{error:'Try again later.'},{'Retry-After':String(error.retryAfter)});}
- if(error instanceof LoginBusy){return reply(503,{error:'Another check is pending.'},{'Retry-After':'1'});}
- if(error instanceof RegistrationRateLimit){return reply(429,{error:'Try again later.'});}
+ if(error instanceof LifecycleConflictError){return reply(409,{error:'Member state changed or command was already processed. Reload and review.'});}
+ if(error instanceof LifecycleForbiddenError){return reply(403,{error:'Administrator access required.'});}
+ if(error instanceof LifecycleStateConflictError){return reply(409,{code:'lifecycle_state_conflict',error:'Your account lifecycle state needs administrator assistance. Deactivation was not started. Do not repeat this action.'});}
+ if(error instanceof LastAdministratorError){return reply(409,{error:'Another active administrator must be available before you deactivate or delete your account.'});}
+ if(error instanceof RecentMfaRequiredError){return reply(428,{code:'mfa_required',error:'Confirm two-factor authentication before continuing.'});}
+ if(error instanceof LifecycleProofRequiredError){return reply(428,{code:'primary_required',error:'Confirm your password again before continuing.'});}
+ if(error instanceof LoginChallengeError){return reply(403,{code:error.invalid?'challenge_failed':'challenge_required',siteKey:error.siteKey,error:'Complete the security check.'});}
+ if(error instanceof LoginLimitedError){return reply(429,{error:'Try again later.'},{'Retry-After':String(error.retryAfter)});}
+ if(error instanceof LoginBusyError){return reply(503,{error:'Another check is pending.'},{'Retry-After':'1'});}
+ if(error instanceof RegistrationRateLimitError){return reply(429,{error:'Try again later.'});}
  return reply(503,{error:'The lifecycle result could not be confirmed. No automatic retry was made. Check your account status before trying again.'});
  }
 }

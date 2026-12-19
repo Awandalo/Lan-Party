@@ -1,3 +1,5 @@
+import type {JsonObject,JsonValue} from '../src/lib/json-value';
+import {isJsonObject,parseJsonValue} from './json-input';
 import { hasAsciiControl } from '../src/lib/ascii-control';
 import {achievementsReady} from './achievement-data';
 import {finalizedEvent,finalizationReady} from './event-finalization-data';
@@ -5,6 +7,7 @@ import {administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
 import {UUID} from './role-administration';
 import {locationDraft,locationColumns} from './location-data';
+import type {LocationRow} from './location-data';
 import {validateEventDocument} from '../src/lib/event-document';
 import {eventDates,eventInstant,eventLocalTime} from '../src/lib/event-time';
 import {registrationReady,mutateRegistration} from './event-registration-data';
@@ -19,19 +22,24 @@ export function eventActor(code:string|null){return `EXISTS(SELECT 1 FROM users 
 const actor=eventActor;
 function text(value:unknown,max:number,required=false){if(typeof value!=='string'||value.length>max||hasAsciiControl(value, true)||required&&!value.trim()){throw new EventError(400,'Check the event fields');}return value.trim();}
 function integer(value:unknown,min:number,max:number){if(!Number.isSafeInteger(value)||Number(value)<min||Number(value)>max){throw new EventError(400,'Invalid event number');}return Number(value);}
-function venue(raw:unknown){
- if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Complete the venue address');}
- const v=raw as Record<string,unknown>,keys=['name','addressLine','postalCode','city','countryCode','instructions','directionsUrl'];
+function venue(v:JsonValue):JsonObject{
+ if(!isJsonObject(v)){throw new EventError(400,'Complete the venue address');}
+ const keys=['name','addressLine','postalCode','city','countryCode','instructions','directionsUrl'];
  if(Object.keys(v).some(k=>!keys.includes(k))){throw new EventError(400,'Invalid venue');}
  const values=locationDraft({...v,capacity:null,rentalCents:0});
  if(values.slice(0,5).some(v=>!v)){throw new EventError(400,'Complete the venue address');}
- return Object.fromEntries(keys.map((key,i)=>[key,values[[0,1,2,3,4,5,8][i]]??'']));
+ return Object.fromEntries(keys.map((key,i):[string,JsonValue]=>[key,values[[0,1,2,3,4,5,8][i]]??'']));
 }
 // Retained pre-0027 anonymous totals are also registration history. Their rows
 // remain after account deletion; an empty identifying registration table is not proof.
 const history=`(e.registration_recorded=1 OR EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id) OR EXISTS(SELECT 1 FROM anonymous_event_registrations a WHERE a.event_id=e.id) OR EXISTS(SELECT 1 FROM anonymous_day_registrations a WHERE a.event_id=e.id))`;
 const noHistory=`EXISTS(SELECT 1 FROM events e WHERE e.id=event_management.event_id AND NOT ${history})`;
 const columns=`e.id,e.title,e.description,e.location_id AS locationId,e.publication_status AS status,e.registration_status AS registrationStatus,m.starts_at AS startsAt,m.ends_at AS endsAt,m.venue,m.minimum_participants AS minimumParticipants,CAST(${history} AS INTEGER) AS registrationHistory,m.rental_cents AS rentalCents,m.capacity,m.max_guests AS maxGuests,m.revision,m.is_listed AS listed,(SELECT is_active FROM locations WHERE id=e.location_id) AS templateActive`;
+interface EventRow {
+ id:string;title:string;description:string;locationId:string;status:string;registrationStatus:string;
+ startsAt:number;endsAt:number;venue:string;minimumParticipants:number;registrationHistory:number;
+ rentalCents:number;capacity:number;maxGuests:number;revision:number;listed:number;templateActive:number|null;
+}
 export async function readEvents(db:D1Database,url:URL,logs=false,includeNames=false){
  const allowed=logs?['search','before']:['search','status'];
  if([...url.searchParams.keys()].some(k=>!allowed.includes(k)||url.searchParams.getAll(k).length!==1)){throw new EventError(400,'Invalid query');}
@@ -47,9 +55,9 @@ export async function readEvents(db:D1Database,url:URL,logs=false,includeNames=f
  const days=(await db.prepare('SELECT event_id AS eventId,attendance_date AS date FROM event_days ORDER BY attendance_date,id').all()).results;
  const achievementsAvailable=await achievementsReady(db);
  const qualifications=achievementsAvailable?(await db.prepare('SELECT event_id,achievements_enabled FROM event_management').all()).results:[];
- return {achievementsAvailable,events:rows.map(r=>({...r,achievementsEnabled:qualifications.find(q=>q.event_id===r.id)?.achievements_enabled===1,venue:r.venue?JSON.parse(String(r.venue)):null,days:days.filter(d=>d.eventId===r.id).map(d=>({date:d.date}))}))};
+ return {achievementsAvailable,events:rows.map(r=>({...r,achievementsEnabled:qualifications.find(q=>q.event_id===r.id)?.achievements_enabled===1,venue:r.venue?parseJsonValue(String(r.venue)):null,days:days.filter(d=>d.eventId===r.id).map(d=>({date:d.date}))}))};
 }
-export async function writeEvent(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
+export async function writeEvent(db:D1Database,userId:string,digest:string,raw:JsonObject){
  if(['update','delete','publish','unpublish','cancel'].includes(String(raw.action))&&UUID.test(String(raw.id))&&await finalizedEvent(db,String(raw.id))){throw new EventError(409,'This event is permanently finalized');}
  if(raw.action==='delete'){return deleteEvent(db,userId,digest,raw);}
  if(['publish','unpublish','cancel'].includes(String(raw.action))){return lifecycleEvent(db,userId,digest,raw);}
@@ -58,16 +66,16 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
  if(Object.keys(raw).some(k=>!keys.has(k))||!UUID.test(String(raw.operationId))||!['create','update','duplicate'].includes(String(raw.action))){throw new EventError(400,'Invalid event request');}
  const id=update?String(raw.id):crypto.randomUUID(),title=text(raw.title,160,true),description=descriptionValue(raw.description),starts=integer(raw.startsAt,0,253_402_300_799),ends=integer(raw.endsAt,1,253_402_300_799),maxGuests=integer(raw.maxGuests,1,20),minimumParticipants=integer(raw.minimumParticipants,1,100_000);
  if(!UUID.test(id)){throw new EventError(400,'Invalid event settings');}
- let dates:Array<string>;try{dates=eventDates(starts,ends);}catch(error){throw new EventError(400,(error as Error).message);}
+ let dates:Array<string>;try{dates=eventDates(starts,ends);}catch(error){throw new EventError(400,error instanceof Error?error.message:'Invalid event dates');}
  const revision=update?integer(raw.revision,0,Number.MAX_SAFE_INTEGER):0;
  let datesChanged=false;
- let snapshot:Record<string,unknown>,rental:number,capacity:number,locationId:string,sourceRevision:number,current:Record<string,unknown>|null=null;
+ let snapshot:JsonValue,rental:number,capacity:number,locationId:string,sourceRevision:number,current:EventRow|null=null;
  if(update||duplicate){
   const sourceId=update?id:String(raw.sourceId);if(!UUID.test(sourceId)){throw new EventError(400,'Invalid source event');}
   sourceRevision=update?revision:integer(raw.sourceRevision,0,Number.MAX_SAFE_INTEGER);
-  current=await db.prepare(`SELECT ${columns} FROM events e JOIN event_management m ON m.event_id=e.id WHERE e.id=?`).bind(sourceId).first<Record<string,unknown>>();
+  current=await db.prepare(`SELECT ${columns} FROM events e JOIN event_management m ON m.event_id=e.id WHERE e.id=?`).bind(sourceId).first<EventRow>();
   if(!current||current.revision!==sourceRevision||update&&!['draft','published'].includes(String(current.status))){throw new EventError(409,'Event changed. Reload before trying again.');}
-  snapshot=JSON.parse(String(current.venue));rental=Number(current.rentalCents);capacity=Number(current.capacity);locationId=String(current.locationId);
+  snapshot=parseJsonValue(current.venue);rental=Number(current.rentalCents);capacity=Number(current.capacity);locationId=String(current.locationId);
   if(update){
    const locked=(await db.prepare('SELECT attendance_date AS date FROM event_days WHERE event_id=? ORDER BY attendance_date').bind(id).all<{date:string}>()).results;
    datesChanged=JSON.stringify(locked.map(d=>d.date))!==JSON.stringify(dates);
@@ -76,9 +84,10 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
  }else{
   locationId=String(raw.locationId);if(!UUID.test(locationId)){throw new EventError(400,'Select a completed location');}
   sourceRevision=integer(raw.locationRevision,0,Number.MAX_SAFE_INTEGER);
-  const template=await db.prepare(`SELECT ${locationColumns} FROM locations WHERE id=? AND is_active=1 AND revision=?`).bind(locationId,sourceRevision).first<Record<string,unknown>>();
+  const template=await db.prepare(`SELECT ${locationColumns} FROM locations WHERE id=? AND is_active=1 AND revision=?`).bind(locationId,sourceRevision).first<LocationRow>();
   if(!template){throw new EventError(409,'The location changed or was archived. Reload before creating.');}
-  snapshot=venue(Object.fromEntries(['name','addressLine','postalCode','city','countryCode','instructions','directionsUrl'].map(k=>[k,template[k]??''])));
+  const keys=['name','addressLine','postalCode','city','countryCode','instructions','directionsUrl'] as const;
+  snapshot=venue(Object.fromEntries(keys.map(k=>[k,template[k]??''])));
   capacity=integer(template.capacity,1,100_000);rental=integer(template.rentalCents,0,100_000_000);
  }
  const achievementsAvailable=await achievementsReady(db);
@@ -127,10 +136,10 @@ export async function writeEvent(db:D1Database,userId:string,digest:string,raw:R
  return {id};
 }
 
-function descriptionValue(raw:unknown){try{return JSON.stringify(validateEventDocument(raw));}catch(error){throw new EventError(400,(error as Error).message);}}
+function descriptionValue(raw:unknown){try{return JSON.stringify(validateEventDocument(raw));}catch(error){throw new EventError(400,error instanceof Error?error.message:'Invalid event description');}}
 function dayRows(dates:Array<string>){return dates.map(date=>{const next=new Date(Date.parse(date+'T00:00:00Z')+86_400_000).toISOString().slice(0,10);return{id:crypto.randomUUID(),date,start:eventInstant(date+'T00:00'),end:eventInstant(next+'T00:00')};});}
 function dayInsert(db:D1Database,id:string,payload:string){return db.prepare(`INSERT INTO event_days(id,event_id,attendance_date,starts_at,ends_at,sort_order,created_at,updated_at) SELECT json_extract(value,'$.id'),?,json_extract(value,'$.date'),json_extract(value,'$.start'),json_extract(value,'$.end'),CAST(key AS INTEGER),unixepoch(),unixepoch() FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM event_days WHERE event_id=? AND attendance_date=json_extract(j.value,'$.date'))`).bind(id,payload,id);}
-async function deleteEvent(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
+async function deleteEvent(db:D1Database,userId:string,digest:string,raw:JsonObject){
  if(Object.keys(raw).some(k=>!['action','id','revision','operationId','confirmation'].includes(k))||!UUID.test(String(raw.id))||!UUID.test(String(raw.operationId))){throw new EventError(400,'Invalid deletion request');}
  const id=String(raw.id),revision=integer(raw.revision,0,Number.MAX_SAFE_INTEGER),row=await db.prepare(`SELECT e.title,CAST(${history} AS INTEGER) AS registrationHistory FROM events e WHERE e.id=?`).bind(id).first<{title:string;registrationHistory:number}>();
  if(!row){throw new EventError(409,'Event no longer exists. Reload.');}if(raw.confirmation!==row.title){throw new EventError(400,'Type the event name to confirm permanent deletion');}
@@ -144,10 +153,10 @@ async function deleteEvent(db:D1Database,userId:string,digest:string,raw:Record<
  return {id,deleted:true};
 }
 
-async function lifecycleEvent(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
+async function lifecycleEvent(db:D1Database,userId:string,digest:string,raw:JsonObject){
  if(Object.keys(raw).some(k=>!['action','id','revision','operationId','confirmation','acknowledgeArchivedTemplate'].includes(k))||!UUID.test(String(raw.id))||!UUID.test(String(raw.operationId))||raw.acknowledgeArchivedTemplate!==undefined&&typeof raw.acknowledgeArchivedTemplate!=='boolean'){throw new EventError(400,'Invalid publication request');}
  const id=String(raw.id),revision=integer(raw.revision,0,Number.MAX_SAFE_INTEGER),action=String(raw.action);
- const row=await db.prepare(`SELECT ${columns} FROM events e JOIN event_management m ON m.event_id=e.id WHERE e.id=?`).bind(id).first<Record<string,unknown>>();
+ const row=await db.prepare(`SELECT ${columns} FROM events e JOIN event_management m ON m.event_id=e.id WHERE e.id=?`).bind(id).first<EventRow>();
  if(!row||row.revision!==revision){throw new EventError(409,'Event changed. Reload before trying again.');}
  if(raw.confirmation!==row.title){throw new EventError(400,'Type the event name to confirm');}
  if(!['draft','published'].includes(String(row.status))){throw new EventError(409,'This event is read-only');}
@@ -155,7 +164,7 @@ async function lifecycleEvent(db:D1Database,userId:string,digest:string,raw:Reco
   if(row.listed===1){throw new EventError(409,'Event is already published');}
   // Description is optional; supplied content still uses the same safe document contract.
   validateEventDocument(JSON.parse(String(row.description)));
-  text(row.title,160,true);venue(JSON.parse(String(row.venue)));integer(row.capacity,1,100_000);
+  text(row.title,160,true);venue(parseJsonValue(row.venue));integer(row.capacity,1,100_000);
   const dates=eventDates(Number(row.startsAt),Number(row.endsAt));
   const saved=(await db.prepare("SELECT attendance_date AS date FROM event_days WHERE event_id=? AND status='scheduled' ORDER BY attendance_date").bind(id).all<{date:string}>()).results;
   if(JSON.stringify(dates)!==JSON.stringify(saved.map(d=>d.date))){throw new EventError(409,'Review attendance days before publishing');}

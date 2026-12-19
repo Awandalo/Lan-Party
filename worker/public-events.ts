@@ -1,10 +1,11 @@
+import {parseJsonValue} from './json-input';
 import {eventEnvironmentEnabled} from './event-environment';
 import type {AuthenticationEnvironment} from './auth/http';
 import {authRouteEnabled,} from './auth/environment';
 import {readSessionCookie} from './auth/cookies';
 import {resolveSession} from './auth/sessions';
 import {digestToken} from './auth/tokens';
-import {sessionCsrfToken} from './auth/csrf';
+import {sessionCsrfBytes} from './auth/csrf';
 import {fromHex} from './auth/encoding';
 import {eventsReady} from './event-data';
 import {UUID} from './role-administration';
@@ -26,8 +27,8 @@ export async function publicEvents(request:Request,env:AuthenticationEnvironment
   const proof=request.headers.get('X-LAN-Session-Proof');
   if(detail&&proof!==null){
    const token=readSessionCookie(request),account=token?await resolveSession(env.DB,token,Math.floor(Date.now()/1000)):null;
-   if(!account||account.emailVerifiedAt===null){return reply(401,{error:'Please log in again'});}
-   const bytes=fromHex(proof,32),expected=fromHex(await sessionCsrfToken(await digestToken(token!,'session'),env.AUTH_RATE_LIMIT_SECRET!),32)!;
+   if(!token||!account||account.emailVerifiedAt===null){return reply(401,{error:'Please log in again'});}
+   const bytes=fromHex(proof,32),expected=await sessionCsrfBytes(await digestToken(token,'session'),env.AUTH_RATE_LIMIT_SECRET);
    if(!bytes||!crypto.subtle.timingSafeEqual(bytes,expected)){return reply(409,{error:'Session context changed'});}
    member=true;
   }
@@ -37,7 +38,7 @@ export async function publicEvents(request:Request,env:AuthenticationEnvironment
   const statement=env.DB.prepare(`SELECT e.id,e.title,${detail?'e.description,':''}m.starts_at AS startsAt,m.ends_at AS endsAt,e.registration_status AS registrationStatus,CASE WHEN e.location_visibility='public' OR ?=1 THEN m.venue ELSE NULL END AS venue,(SELECT json_group_array(json_object('date',daily.date,'remaining',daily.remaining)) FROM (SELECT d.attendance_date AS date,max(0,${capacity}-(${count})) AS remaining FROM event_days d WHERE d.event_id=e.id AND d.status='scheduled' ORDER BY d.attendance_date) daily) AS days FROM events e JOIN event_management m ON m.event_id=e.id WHERE e.publication_status='published' AND m.is_listed=1 AND ${where} ORDER BY m.starts_at ${period==='past'?'DESC':'ASC'},e.id LIMIT ${detail||limit==='1'?1:200}`);
   const rows=(await statement.bind(member?1:0,...detail?[id]:[]).all()).results;
   if(detail&&!rows.length){return reply(404,{error:'Not found'});}
-  const result=rows.map(row=>({...row,venue:row.venue?JSON.parse(String(row.venue)):null,days:JSON.parse(String(row.days))}));
+  const result=rows.map(row=>({...row,venue:row.venue?parseJsonValue(String(row.venue)):null,days:parseJsonValue(String(row.days))}));
   return reply(200,detail?{event:result[0]}:{events:result});
  }catch{return reply(503,{error:'Events could not be loaded'});}
 }

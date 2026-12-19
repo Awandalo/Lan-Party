@@ -177,7 +177,7 @@ after(async () => {
   }
 });
 
-test('Q01: rejected payment instructions keep input and expose a retry on Bills', async () => {
+void test('Q01: rejected payment instructions keep input and expose a retry on Bills', async () => {
   await open('instructions');
   await inPage('document.querySelector(".review-payment-settings textarea").focus()');
   await cdp('Input.insertText', { text: 'Fictional payment instructions' });
@@ -196,7 +196,7 @@ test('Q01: rejected payment instructions keep input and expose a retry on Bills'
   assert.equal(states.get('instructions').instructions, 'Fictional payment instructions');
 });
 
-test('Q02: reloading a changed bill requires acknowledgement again', async () => {
+void test('Q02: reloading a changed bill requires acknowledgement again', async () => {
   await open('changed');
   await click('Next: confirm');
   await until(() => inPage(ack + ' && !' + ack + '.matches(":disabled")'), 'acknowledgement');
@@ -213,7 +213,7 @@ test('Q02: reloading a changed bill requires acknowledgement again', async () =>
   assert.deepEqual(states.get('changed').finalizeRevisions, [1, 2]);
 });
 
-test('Q03: after a recorded closure, failed refresh can only retry the read', async () => {
+void test('Q03: after a recorded closure, failed refresh can only retry the read', async () => {
   await open('refresh');
   await click('Next: confirm');
   await until(() => inPage(ack + ' && !' + ack + '.matches(":disabled")'), 'acknowledgement');

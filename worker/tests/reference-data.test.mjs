@@ -74,14 +74,14 @@ before(async () => {
 
 after(async () => { await simulator?.dispose(); });
 
-test('six migrations apply with exactly the two active initial roles', async () => {
+void test('six migrations apply with exactly the two active initial roles', async () => {
   assert.deepEqual((await db.prepare('SELECT id, code, name, description, is_active FROM roles ORDER BY code').all()).results, [
     { id:roleIds.admin, code:'admin', name:'Administrator', description:'Website administration.', is_active:1 },
     { id:roleIds.user, code:'user', name:'User', description:'Standard LAN Party participant.', is_active:1 },
   ]);
 });
 
-test('exactly thirteen distinct permissions have the required codes and fixed IDs', async () => {
+void test('exactly thirteen distinct permissions have the required codes and fixed IDs', async () => {
   const actual = (await db.prepare('SELECT id, code, description FROM permissions ORDER BY code').all()).results;
   assert.equal(actual.length,13);
   assert.deepEqual(actual.map((row) => row.code),Object.keys(permissionIds).sort());
@@ -91,7 +91,7 @@ test('exactly thirteen distinct permissions have the required codes and fixed ID
   }
 });
 
-test('admin receives all thirteen explicit grants while user receives none', async () => {
+void test('admin receives all thirteen explicit grants while user receives none', async () => {
   const actual = (await db.prepare('SELECT role_id, permission_id FROM role_permissions ORDER BY permission_id').all()).results;
   assert.equal(actual.length,13);
   assert.deepEqual(actual.map((row) => row.permission_id),Object.values(permissionIds).sort());
@@ -99,7 +99,7 @@ test('admin receives all thirteen explicit grants while user receives none', asy
   assert.equal(await db.prepare('SELECT count(*) AS total FROM role_permissions WHERE role_id = ?').bind(roleIds.user).first('total'),0);
 });
 
-test('no participant accounts, assignments or future roles are seeded', async () => {
+void test('no participant accounts, assignments or future roles are seeded', async () => {
   for (const table of ['users','user_roles','user_auth_providers','user_password_credentials',
     'registrations','registration_days','name_prefixes']) {
     assert.equal(await db.prepare(`SELECT count(*) AS total FROM ${table}`).first('total'),0);
@@ -107,14 +107,14 @@ test('no participant accounts, assignments or future roles are seeded', async ()
   assert.equal(await db.prepare("SELECT count(*) AS total FROM roles WHERE code IN ('news_editor','moderator')").first('total'),0);
 });
 
-test('all entity UUIDs are valid version four literals and globally unique', async () => {
+void test('all entity UUIDs are valid version four literals and globally unique', async () => {
   const ids = [...(await db.prepare('SELECT id FROM roles').all()).results,
     ...(await db.prepare('SELECT id FROM permissions').all()).results].map((row) => row.id);
   assert.equal(new Set(ids).size,15);
   for (const id of ids) {assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);}
 });
 
-test('seed timestamps are deterministic nonnegative integer UTC seconds', async () => {
+void test('seed timestamps are deterministic nonnegative integer UTC seconds', async () => {
   assert.equal(new Date(timestamp*1000).toISOString(),'2026-10-12T00:00:00.000Z');
   for (const [table, fields] of [['roles',['created_at','updated_at']],['permissions',['created_at']],['role_permissions',['granted_at']]]) {
     for (const row of (await db.prepare(`SELECT ${fields.join(',')} FROM ${table}`).all()).results) {
@@ -126,7 +126,7 @@ test('seed timestamps are deterministic nonnegative integer UTC seconds', async 
   }
 });
 
-test('seeding changes no schema and event/registration structures remain intact', async () => {
+void test('seeding changes no schema and event/registration structures remain intact', async () => {
   assert.deepEqual(await schema(db),originalSchema);
   for (const table of ['locations','events','event_days','registrations','registration_days']) {
     assert.equal(await db.prepare('SELECT strict FROM pragma_table_list WHERE name = ?').bind(table).first('strict'),1);
@@ -134,13 +134,13 @@ test('seeding changes no schema and event/registration structures remain intact'
   }
 });
 
-test('reapplying the raw seed fails clearly without overwriting or duplicating reference data', async () => {
+void test('reapplying the raw seed fails clearly without overwriting or duplicating reference data', async () => {
   const original = await referenceSnapshot(db);
   await assert.rejects(applyMigration(db,'0006_seed_reference_data.sql'),/UNIQUE constraint failed/);
   assert.deepEqual(await referenceSnapshot(db),original);
 });
 
-test('unexpected customized role or permission conflicts roll back without partial seed data', async () => {
+void test('unexpected customized role or permission conflicts roll back without partial seed data', async () => {
   for (const conflict of ['role','permission']) {
     const { instance, database } = await createLocalDatabase();
     try {
@@ -160,7 +160,7 @@ test('unexpected customized role or permission conflicts roll back without parti
   }
 });
 
-test('fictional local users resolve permissions through active roles with default deny', async () => {
+void test('fictional local users resolve permissions through active roles with default deny', async () => {
   // Disposable local fixtures only; the migration never assigns any actual account.
   const fixtures = { admin:randomUUID(), user:randomUUID(), unassigned:randomUUID(), disabled:randomUUID() };
   try {
@@ -199,7 +199,7 @@ test('fictional local users resolve permissions through active roles with defaul
   assert.equal(await db.prepare('SELECT count(*) AS total FROM user_roles').first('total'),0);
 });
 
-test('foreign keys and database integrity remain healthy after seeding and fictional resolution tests', async () => {
+void test('foreign keys and database integrity remain healthy after seeding and fictional resolution tests', async () => {
   assert.equal(await db.prepare('PRAGMA foreign_keys').first('foreign_keys'),1);
   assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results,[]);
   assert.equal(await db.prepare('PRAGMA quick_check').first('quick_check'),'ok');

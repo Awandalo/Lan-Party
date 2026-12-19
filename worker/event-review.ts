@@ -1,3 +1,5 @@
+import type {JsonValue} from '../src/lib/json-value';
+import {isJsonObject,parseJsonValue,requestBytes} from './json-input';
 import {eventEnvironmentEnabled} from './event-environment';
 import {finalizedEvent} from './event-finalization-data';
 import type {AuthenticationEnvironment} from './auth/http';
@@ -5,7 +7,7 @@ import {authOrigin,authRouteEnabled,validAuthMutation} from './auth/environment'
 import {readSessionCookie} from './auth/cookies';
 import {resolveSession} from './auth/sessions';
 import {digestToken} from './auth/tokens';
-import {sessionCsrfToken} from './auth/csrf';
+import {sessionCsrfBytes} from './auth/csrf';
 import {fromHex} from './auth/encoding';
 import {administrationPermissions} from './manage';
 import {EventError,eventActor} from './event-data';
@@ -21,8 +23,8 @@ export async function eventReview(request:Request,env:AuthenticationEnvironment)
   const origin=authOrigin(request,env);
   if(url.search||request.headers.has('Content-Encoding')||request.headers.get('X-LAN-Request')!=='1'||request.headers.has('Origin')&&request.headers.get('Origin')!==origin.origin||request.headers.has('Sec-Fetch-Site')&&request.headers.get('Sec-Fetch-Site')!=='same-origin'){return reply(403,{error:'Request rejected'});}
   const token=readSessionCookie(request),account=token?await resolveSession(env.DB,token,Math.floor(Date.now()/1000)):null;
-  if(!account||account.emailVerifiedAt===null){return reply(401,{error:'Please log in'});}
-  const digest=await digestToken(token!,'session'),proof=fromHex(request.headers.get('X-LAN-Session-Proof')??'',32),expected=fromHex(await sessionCsrfToken(digest,env.AUTH_RATE_LIMIT_SECRET!),32)!;
+  if(!token||!account||account.emailVerifiedAt===null){return reply(401,{error:'Please log in'});}
+  const digest=await digestToken(token,'session'),proof=fromHex(request.headers.get('X-LAN-Session-Proof')??'',32),expected=await sessionCsrfBytes(digest,env.AUTH_RATE_LIMIT_SECRET);
   if(!proof||!crypto.subtle.timingSafeEqual(proof,expected)){return reply(409,{error:'Session changed. Reload before continuing'});}
   const permissions=await administrationPermissions(env.DB,account.userId,Math.floor(Date.now()/1000));
   const canFinance=permissions.includes('finance.manage');
@@ -36,13 +38,13 @@ export async function eventReview(request:Request,env:AuthenticationEnvironment)
    const final=await finalizedEvent(env.DB,match[1]);
    return reply(200,{finalized:!!final,skipPaymentEmails:final?.skip_payment_emails===1,revision:review.snapshot.state.revision,ended:review.snapshot.state.ended,open:review.snapshot.state.open,canFinance,rentalCents:Number(review.snapshot.meta.rental_cents),days:review.snapshot.state.days,people:review.people.map(p=>canFinance?p:{...p,complimentary:undefined}),anonymousDays:review.anonymousDays,anonymousPeople:review.anonymousPeople,deletedAccounts:review.deletedAccounts,...(canFinance && {settings:review.settings}),activity:review.activity.filter(r=>canFinance||r.action==='attendance')});
   }
-  if(!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET!)){return reply(403,{error:'Request rejected'});}
+  if(!env.AUTH_RATE_LIMIT_SECRET||!await validAuthMutation(request,origin.origin,digest,env.AUTH_RATE_LIMIT_SECRET)){return reply(403,{error:'Request rejected'});}
   const reader=request.body?.getReader();if(!reader){throw new EventError(400,'Invalid request');}
   let size=0,body='';const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
-  for(;;){const part=await reader.read();if(part.done){break;}size+=part.value.byteLength;if(size>32_768){await reader.cancel();throw new EventError(413,'Request too large');}body+=decoder.decode(part.value,{stream:true});}
-  let raw:unknown;try{raw=JSON.parse(body+decoder.decode());}catch{throw new EventError(400,'Invalid request');}
-  if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Invalid request');}
-  const command=raw as Record<string,unknown>;
+  for(;;){const part=await reader.read();if(part.done){break;}const value=requestBytes(part.value);size+=value.byteLength;if(size>32_768){await reader.cancel();throw new EventError(413,'Request too large');}body+=decoder.decode(value,{stream:true});}
+  let raw:JsonValue;try{raw=parseJsonValue(body+decoder.decode());}catch{throw new EventError(400,'Invalid request');}
+  if(!isJsonObject(raw)){throw new EventError(400,'Invalid request');}
+  const command=raw;
   if(['complimentary','instructions'].includes(String(command.action))&&!canFinance){return reply(403,{error:'Planner and Finance permissions are required'});}
   const result=await writeReview(env.DB,match[1],account.userId,digest,command);
   return reply(200,result);

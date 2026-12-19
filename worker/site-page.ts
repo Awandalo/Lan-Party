@@ -23,7 +23,7 @@ const privatePages = new Set([
 const articleSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const xml = (value: string) => value.replaceAll(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
-})[char]!);
+})[char]??char);
 
 export async function pageShell(request: Request, env: SiteEnvironment) {
   // Fetch the actual asset so application routing can distinguish missing URLs.

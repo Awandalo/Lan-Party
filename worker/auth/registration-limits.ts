@@ -3,7 +3,7 @@ import { serverTime } from './database';
 
 // Conservative LOCAL development defaults, subject to owner review before DEV enablement.
 export const REGISTRATION_LIMITS = Object.freeze({ global: 30, ip: 5, account: 3 });
-export class RegistrationRateLimit extends Error {}
+export class RegistrationRateLimitError extends Error {}
 
 export async function registrationLimiter(db: D1Database, secret: string, now: number,
   action: 'registration' | 'login' | 'email-resend' | 'email-confirm' | 'password-forgot' | 'password-reset' | 'password-add' | 'lifecycle-invite' = 'registration') {
@@ -28,6 +28,6 @@ export async function registrationLimiter(db: D1Database, secret: string, now: n
       ON CONFLICT(key_hash) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits`)
       .bind(toHex(new Uint8Array(digest)), window + seconds,
         action === 'login' && scope === 'account' ? 5 : REGISTRATION_LIMITS[scope]).first<{ hits: number }>();
-    if (!allowed) {throw new RegistrationRateLimit('Registration rate limit reached');}
+    if (!allowed) {throw new RegistrationRateLimitError('Registration rate limit reached');}
   };
 }

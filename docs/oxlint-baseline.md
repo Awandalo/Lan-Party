@@ -16,7 +16,7 @@ Preset setup and supported Node versions are documented by [Cloudflare](https://
 
 The unmodified rule set first reported 10,024 diagnostics, including extra unsafe-type reports because type discovery did not select the Worker project. With the Worker alias in place it reported **5,824 diagnostics across 55 rules** in a 389-file scan. The table gives the corrected starting counts before applying baseline exceptions.
 
-Each row is a temporary migration exception for existing findings. Exact affected files are used for sparse findings. Repeated findings use the relevant frontend, Worker implementation, Worker test or tooling scope. `react-hooks/exhaustive-deps` uses its ten affected files. Two pre-existing inline directives in the MFA components became redundant under that exception and were removed. The surrounding comments and effect dependencies are preserved. [The lint config](../oxlint.config.ts) lists the exact paths and rule overrides.
+Each row records a temporary migration exception from the initial baseline. Sparse findings were scoped to the affected files, and repeated findings were scoped to the relevant frontend, Worker implementation, Worker test or tooling paths. The current [lint config](../oxlint.config.ts) records the remaining delivery-warning allowance.
 
 Review async handling, unsafe type boundaries and React hooks individually before changing behavior. Treat formatting and style rules separately from correctness changes. Several test diagnostics are from the existing Node test and fixture patterns. Keep existing test assertions and protections when reviewing those rules.
 
@@ -111,7 +111,7 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 - `typescript/array-type` uses the preset's generic array spelling.
 - `unicorn/catch-error-name` standardizes catch binding names.
 - `unicorn/consistent-function-scoping` moves helpers to the smallest scope that contains the values they use.
-- `preserve-caught-error` retains the cause of Event Editor date errors. The email adapter's scoped exception preserves its sanitized provider-error boundary.
+- `preserve-caught-error` retains the cause of Event Editor date errors. The email adapter converts provider failures to delivery outcomes before raising an application error, keeping raw provider details private.
 - `react/purity` moves the registration deadline clock into an external store that updates the menu when the event ends.
 - `quality/no-conditional-empty-object-spread` uses conditional spreads that keep the same optional fields.
 - `quality/no-chained-type-assertions` constructs typed registration drafts and lifecycle commands after validation and identifies the row types in the role catalogue batch.
@@ -122,5 +122,13 @@ Review async handling, unsafe type boundaries and React hooks individually befor
 - `no-console` uses stdout and stderr for Node tooling. Two Worker authentication files allow only the existing sanitized delivery warnings.
 - `quality/no-unknown-returns` uses JSON value types at parsing boundaries, a generic feedback cache loader, and typed MFA callbacks and test helpers. Existing input validation still runs after parsing.
 - `typescript/no-unsafe-call` and `typescript/no-unsafe-return` use typed endpoint responses, check parsed arrays before using their elements, and give browser fixtures explicit callback and state types.
+- `typescript/no-floating-promises` explicitly leaves top-level registration to the Node test runner and uses the existing fire-and-forget convention for router navigation.
+- `react/button-has-type` makes native implicit submit behavior explicit on previously untyped buttons.
+- `@nkzw/no-instanceof` uses the preset's exception-class convention and typed DOM checks for focus, inputs, and event targets.
+- `unicorn/no-typeof-undefined` checks the type of the build marker before reading it, including profiles that leave the marker undeclared.
+- `react-hooks/exhaustive-deps` makes reactive dependencies explicit and keeps lifecycle events tied to the open, close, visibility, or session transition that triggers them.
 
-Re-enable the remaining rules individually with the affected tests. An exception can shrink to fewer files or stay scoped with a written reason.
+- The unsafe-type and dictionary rules use typed D1 projections, checked JSON boundaries, and typed fixtures. Required values are established before use without non-null assertions.
+- `react/refs` and `react/set-state-in-effect` track the active request and view context through committed effects, state keyed to the current view, and subscribed event panel reads.
+
+All temporary baseline deferrals have been removed from [the lint config](../oxlint.config.ts). Its two file-specific `console.warn` allowances retain sanitized delivery warnings.

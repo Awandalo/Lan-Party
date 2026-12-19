@@ -2,7 +2,7 @@ import type { NewsComment, NewsCommentPage } from '../src/lib/news-comments';
 import { eventActor } from './event-data';
 import { memberActor } from './event-registration-data';
 import type { NewsMember } from './news-member';
-import type { StoredCommentPart } from './news-comment-text';
+import {readStoredComment} from './news-comment-text';
 
 export const RECOVERY_SECONDS = 14 * 86_400;
 const AUDIT_SECONDS = 90 * 86_400;
@@ -43,7 +43,7 @@ export async function readCommentPage(db: D1Database, articleId: string, viewer:
   if (!first) {return null;}
   const comments = results.slice(0, PAGE_SIZE).flatMap(row => {
     if (!row.id) {return [];}
-    const parts: Array<StoredCommentPart> = row.body ? JSON.parse(row.body) : [];
+    const parts = row.body ? readStoredComment(row.body) : [];
     return [{ id: row.id, author: row.author, own: !!row.own, state: row.state,
       parts: parts.map(part => 'text' in part ? { text: part.text } : { note: part.note }),
       reason: row.reason, revision: row.revision, createdAt: row.createdAt, edited: !!row.edited, recoverable: !!row.recoverable }];

@@ -47,7 +47,7 @@ async function local(run,trusted=true){
   assert.equal(await sql('PRAGMA quick_check').first('quick_check'),'ok');assert.deepEqual((await sql('PRAGMA foreign_key_check').all()).results,[]);
  }finally{await instance.dispose();}
 }
-test('trusted PROD administration exposes approved sections and preserves member, role and log authority',()=>local(async f=>{
+void test('trusted PROD administration exposes approved sections and preserves member, role and log authority',()=>local(async f=>{
  const admin=await f.user(true),member=await f.user();
  const caps=await f.request('manage/capabilities',admin);assert.equal(caps.status,200);assert.deepEqual((await caps.json()).sections,['news','users','roles','activity','events','userActivity','feedback']);
  for(const path of ['manage/users','manage/roles','manage/role-activity','manage/user-activity','manage/feedback']){
@@ -59,7 +59,7 @@ test('trusted PROD administration exposes approved sections and preserves member
  await f.sql('DELETE FROM user_roles WHERE user_id=?',admin.id).run();
  assert.equal((await f.request('manage/roles',admin)).status,403);
 }));
-test('PROD feedback retains private ownership, administrator triage and mutation CSRF',()=>local(async f=>{
+void test('PROD feedback retains private ownership, administrator triage and mutation CSRF',()=>local(async f=>{
  const admin=await f.user(true),member=await f.user(),other=await f.user();
  const create={operationId:randomUUID(),kind:'bug',title:'Fictional activation fixture',description:'Fictional expected and actual behavior'};
  assert.equal((await f.request('feedback/requests',member,create,{'X-CSRF-Token':null})).status,403);
@@ -69,17 +69,17 @@ test('PROD feedback retains private ownership, administrator triage and mutation
  const triage={operationId:randomUUID(),revision:1,decision:'yes',progress:'planned'};
  assert.equal((await f.request('manage/feedback/'+id+'/triage',admin,triage)).status,200);
 }));
-test('PROD activation preserves exact origin, session proof, cross-site and alias denial',()=>local(async f=>{
+void test('PROD activation preserves exact origin, session proof, cross-site and alias denial',()=>local(async f=>{
  const admin=await f.user(true);
  for(const path of ['manage/roles','feedback/requests']){
   for(const headers of [{Origin:'https://untrusted.example'},{'Sec-Fetch-Site':'cross-site'},{'X-LAN-Request':null},{'X-LAN-Session-Proof':null},{'X-LAN-Session-Proof':'00'.repeat(32)}]){assert.ok([403,409].includes((await f.request(path,admin,undefined,headers)).status));}
   for(const base of ['https://dev.lan-party.club','https://lan-party.club','https://lan-party.servok.workers.dev']){assert.equal((await f.request(path,admin,undefined,{'X-Forwarded-Host':'www.lan-party.club'},base)).status,404);}
  }
 }));
-test('runtime PROD variables cannot activate an untrusted/default Worker build',()=>local(async f=>{
+void test('runtime PROD variables cannot activate an untrusted/default Worker build',()=>local(async f=>{
  for(const path of ['manage/capabilities','manage/roles','feedback/requests']){assert.equal((await f.request(path)).status,404);}
 },false));
-test('Feedback presentation is enabled only by the existing canonical frontend environment gate',async()=>{
+void test('Feedback presentation is enabled only by the existing canonical frontend environment gate',async()=>{
  const previous=globalThis.window;
  try{
   for(const flag of ['', 'hosted-dev','hosted-prod']){

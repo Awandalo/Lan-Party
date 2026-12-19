@@ -1,4 +1,6 @@
 // Fictional rendering fixture only. No requests leave this page and no real mail is sent.
+import {fixtureBody} from './fixture-input';
+import { requireFixtureRoot } from './fixture-root';
 import React from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter}from'react-router';
 import {AuthProvider} from '../../../src/lib/auth';
 import AccountLifecycle from '../../../src/components/AccountLifecycle';
@@ -25,7 +27,7 @@ window.fetch=async(url,init={})=>{
  }
  if(path==='/api/auth/lifecycle/delete'){
  deletions++;count();if(scenario==='delete-expired'&&confirmations<2){return Response.json({code:'primary_required',error:'Confirm password again.'},{status:428});}
- const input=JSON.parse(String(init.body));if(input.confirm!=='DELETE'||input.acknowledged!==true){throw Error('Missing final acknowledgment');}
+ const input=fixtureBody(init.body);if(input.confirm!=='DELETE'||input.acknowledged!==true){throw Error('Missing final acknowledgment');}
  return Response.json({error:'Fictional final deletion submitted once; no real account changed.'},{status:409});
  }
  if(path==='/api/auth/mfa/step-up'){
@@ -53,4 +55,4 @@ window.fetch=async(url,init={})=>{
  if(path==='/api/auth/lifecycle/reactivation/complete'){completions++;count();return Response.json({next:'/account/security',message:'Account reactivated. Your password and two-factor protection have been verified.'});}
  throw Error('Unexpected/external request blocked in fictional lifecycle fixture');
 };
-createRoot(document.getElementById('root')!).render(<BrowserRouter><AuthProvider>{scenario.startsWith('settings-')?<AccountSecurity/>:scenario==='admin'?<UsersAdmin/>:scenario==='reactivate'||scenario==='expired'?<ReactivateAccount/>:<main className="page-section"><div className="panel" style={{maxWidth:'48rem',padding:'2rem',margin:'auto'}}><h1>Fictional Account Security</h1><AccountLifecycle/></div></main>}</AuthProvider></BrowserRouter>);
+createRoot(requireFixtureRoot()).render(<BrowserRouter><AuthProvider>{scenario.startsWith('settings-')?<AccountSecurity/>:scenario==='admin'?<UsersAdmin/>:scenario==='reactivate'||scenario==='expired'?<ReactivateAccount/>:<main className="page-section"><div className="panel" style={{maxWidth:'48rem',padding:'2rem',margin:'auto'}}><h1>Fictional Account Security</h1><AccountLifecycle/></div></main>}</AuthProvider></BrowserRouter>);

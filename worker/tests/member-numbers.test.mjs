@@ -61,7 +61,7 @@ async function admin(db) {
   return id;
 }
 
-test('0011 starts regular allocation at 11, preserves reserved slots and serializes concurrent account creation', () => local(async ({ db }) => {
+void test('0011 starts regular allocation at 11, preserves reserved slots and serializes concurrent account creation', () => local(async ({ db }) => {
   const first = await user(db); assert.equal(await number(db, first), '11');
   const ids = await Promise.all(Array.from({ length: 20 }, () => user(db)));
   const allocated = await Promise.all(ids.map(id => number(db, id)));
@@ -71,7 +71,7 @@ test('0011 starts regular allocation at 11, preserves reserved slots and seriali
   assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);
 }));
 
-test('0011 deterministically backfills by created_at then UUID without assigning reserved numbers', () => local(async ({ db, apply }) => {
+void test('0011 deterministically backfills by created_at then UUID without assigning reserved numbers', () => local(async ({ db, apply }) => {
   const later = await user(db, { time: now + 1 });
   const second = await user(db, { id: '22222222-2222-4222-8222-222222222222' });
   const first = await user(db, { id: '11111111-1111-4111-8111-111111111111' });
@@ -81,7 +81,7 @@ test('0011 deterministically backfills by created_at then UUID without assigning
   assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM role_permissions WHERE role_id IN (SELECT id FROM roles WHERE code IN ('admin','user'))").first('n'), 13);
 }, true));
 
-test('numbers survive nickname/role changes, cannot be edited/deleted and are never reused after deletion', () => local(async ({ db }) => {
+void test('numbers survive nickname/role changes, cannot be edited/deleted and are never reused after deletion', () => local(async ({ db }) => {
   const id = await user(db);
   await db.prepare('INSERT INTO user_nicknames (user_id,nickname,created_at,updated_at) VALUES (?,?,?,?)').bind(id, 'First Nickname', now, now).run();
   await db.prepare('UPDATE user_nicknames SET nickname=? WHERE user_id=?').bind('Later Nickname', id).run();
@@ -97,7 +97,7 @@ test('numbers survive nickname/role changes, cannot be edited/deleted and are ne
   await assert.rejects(user(db, { id }));
 }));
 
-test('reserved provisioning needs genuine active verified Administrator membership, independent of explicit grants; grants no roles', () => local(async ({ db }) => {
+void test('reserved provisioning needs genuine active verified Administrator membership, independent of explicit grants; grants no roles', () => local(async ({ db }) => {
   const ordinary = await user(db);
   await assert.rejects(db.prepare('UPDATE member_numbers SET user_id=?,reserved_by_user_id=? WHERE member_number=1').bind(randomUUID(), ordinary).run());
   await assert.rejects(provision(db, token, 1, profile('denied'), pepper, now));
@@ -115,7 +115,7 @@ test('reserved provisioning needs genuine active verified Administrator membersh
   assert.equal(await number(db, actor), '12');
 }));
 
-test('concurrent reserved claims have one winner, failed creation rolls back claim, and deleted reserved numbers stay consumed', () => local(async ({ db }) => {
+void test('concurrent reserved claims have one winner, failed creation rolls back claim, and deleted reserved numbers stay consumed', () => local(async ({ db }) => {
   await admin(db);
   const claims = await Promise.all([provision(db, token, 2, profile('twoA'), pepper, now), provision(db, token, 2, profile('twoB'), pepper, now)]);
   assert.equal(claims.filter(Boolean).length, 1); const id = claims.find(Boolean);
@@ -126,7 +126,7 @@ test('concurrent reserved claims have one winner, failed creation rolls back cla
   assert.equal(await number(db, id), '2');
 }));
 
-test('64-bit INTEGER allocation and public formatting expand without JavaScript precision loss; exhaustion fails closed', () => local(async ({ db }) => {
+void test('64-bit INTEGER allocation and public formatting expand without JavaScript precision loss; exhaustion fails closed', () => local(async ({ db }) => {
   await user(db);
   await db.prepare("UPDATE sqlite_sequence SET seq=CAST('9223372036854775806' AS INTEGER) WHERE name='member_numbers'").run();
   const last = await user(db); assert.equal(await number(db, last), '9223372036854775807');

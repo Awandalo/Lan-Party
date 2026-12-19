@@ -1,6 +1,6 @@
 import { hasAsciiControl } from '../src/lib/ascii-control';
-import {FeedbackError,feedbackDecisions,feedbackProgress,feedbackHash,feedbackRequest,feedbackSummary,visibleFeedback} from './feedback-data';
-import type {FeedbackContext} from './feedback-data';
+import {FeedbackError,isFeedbackDecision,isFeedbackProgress,feedbackHash,feedbackRequest,feedbackSummary,visibleFeedback} from './feedback-data';
+import type {FeedbackContext,FeedbackSummaryRow} from './feedback-data';
 export async function feedbackRead(db:D1Database,c:FeedbackContext,admin:boolean,id:string|null,params:URLSearchParams){
  const audience=admin?'administrator':'member';
  if(id){
@@ -17,9 +17,10 @@ export async function feedbackRead(db:D1Database,c:FeedbackContext,admin:boolean
  }
  for(const k of params.keys()){if(!['kind','decision','progress','search','cursor'].includes(k)||params.getAll(k).length!==1){throw new FeedbackError(400,'Invalid query');}}
  const kind=params.get('kind')??'',decision=params.get('decision')??'',progress=params.get('progress')??'',search=(params.get('search')??'').trim();
- if(kind&&!['bug','feature'].includes(kind)||decision&&!feedbackDecisions.includes(decision as typeof feedbackDecisions[number])||progress&&!feedbackProgress.includes(progress as typeof feedbackProgress[number])||Array.from(search).length>120||hasAsciiControl(search)){throw new FeedbackError(400,'Invalid filters');}
+ if(kind&&!['bug','feature'].includes(kind)||decision&&!isFeedbackDecision(decision)||progress&&!isFeedbackProgress(progress)||Array.from(search).length>120||hasAsciiControl(search)){throw new FeedbackError(400,'Invalid filters');}
  const criteria=await feedbackHash([c.userId,admin,kind,decision,progress,search]);let time=Number.MAX_SAFE_INTEGER,last='ffffffff-ffff-ffff-ffff-ffffffffffff';
- if(params.has('cursor')){const m=/^v1:([a-f0-9]{64}):([0-9]{1,12}):([a-f0-9-]{36})$/.exec(params.get('cursor')!);if(!m||m[1]!==criteria){throw new FeedbackError(400,'Invalid cursor');}time=Number(m[2]);last=m[3];}
+ const cursor=params.get('cursor');
+ if(cursor!==null){const m=/^v1:([a-f0-9]{64}):([0-9]{1,12}):([a-f0-9-]{36})$/.exec(cursor);if(!m||m[1]!==criteria){throw new FeedbackError(400,'Invalid cursor');}time=Number(m[2]);last=m[3];}
  const filters:Array<string>=[visibleFeedback],args:Array<string|number>=[c.userId,audience,audience];
  if(!admin){filters.push('f.owner_id=?');args.push(c.userId);}
  for(const [name,value] of [['kind',kind],['decision',decision],['progress',progress]]){if(value){filters.push('f.'+name+'=?');args.push(value);}}
@@ -29,9 +30,9 @@ export async function feedbackRead(db:D1Database,c:FeedbackContext,admin:boolean
  ${admin?'n.nickname,CAST(m.member_number AS TEXT) AS member_number,':''}
  EXISTS(SELECT 1 FROM feedback_events e WHERE e.request_id=f.id AND e.sequence>coalesce((SELECT seen_sequence FROM feedback_reads WHERE request_id=f.id AND user_id=? AND audience=?),0) AND e.notification=?) AS unread
  FROM feedback_requests f ${admin?'LEFT JOIN user_nicknames n ON n.user_id=f.owner_id LEFT JOIN member_numbers m ON m.user_id=f.owner_id':''}
- WHERE ${filters.join(' AND ')} AND (f.created_at<? OR (f.created_at=? AND f.id<?)) ORDER BY f.created_at DESC,f.id DESC LIMIT 21`).bind(...args).all<Record<string,unknown>>()).results;
+ WHERE ${filters.join(' AND ')} AND (f.created_at<? OR (f.created_at=? AND f.id<?)) ORDER BY f.created_at DESC,f.id DESC LIMIT 21`).bind(...args).all<FeedbackSummaryRow>()).results;
  const page=rows.slice(0,20),end=page.at(-1);
- return {requests:page.map(feedbackSummary),nextCursor:rows.length>20?`v1:${criteria}:${end!.created_at}:${end!.id}`:null};
+ return {requests:page.map(feedbackSummary),nextCursor:rows.length>20&&end?`v1:${criteria}:${end.created_at}:${end.id}`:null};
 }
 export async function feedbackUnread(db:D1Database,c:FeedbackContext){
  const count=async(admin:boolean)=>await db.prepare(`SELECT count(*) n FROM feedback_requests f WHERE ${visibleFeedback} ${admin?'':'AND f.owner_id=?'}

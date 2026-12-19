@@ -113,7 +113,7 @@ async function local(run,{upgrade=false}={}){
  }
 }
 
-test('last code starts restricted recovery, atomically replaces factor and preserves account/ledger',()=>local(async f=>{
+void test('last code starts restricted recovery, atomically replaces factor and preserves account/ledger',()=>local(async f=>{
  const {db,c,call,user,factor}=f;
  await db.prepare('UPDATE user_nicknames SET nickname=?').bind('Fictional Replacement').run();
  const keep=await call('recoveryVerifier',user.id,factor.recovery_set_id,f.codes[0]);
@@ -135,7 +135,7 @@ test('last code starts restricted recovery, atomically replaces factor and prese
  assert.equal(await db.prepare('PRAGMA quick_check').first('quick_check'),'ok');
 }));
 
-test('interrupted start resumes without spending another code; no ordinary session or unrelated mutations',()=>local(async f=>{
+void test('interrupted start resumes without spending another code; no ordinary session or unrelated mutations',()=>local(async f=>{
  await f.begin();const op=await f.call('recoveryOperation',f.c);
  assert.equal((await f.start()).status,200);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NOT NULL').first('n'),1);
@@ -147,7 +147,7 @@ test('interrupted start resumes without spending another code; no ordinary sessi
  assert.equal(await f.call('pending',f.c.token,f.c.browser,f.c.now),null);
 }));
 
-test('display uses the committed restricted context, repeats the same codes without another TOTP, and ACK erases access',()=>local(async f=>{
+void test('display uses the committed restricted context, repeats the same codes without another TOTP, and ACK erases access',()=>local(async f=>{
  const setup=await f.commit();
  assert.equal((await f.call('revealRecovery',f.c)).codes.length,10);
  const later={...f.c,now:f.c.now+30},next=await f.call('otp',setup.secret,later.now);
@@ -161,7 +161,7 @@ test('display uses the committed restricted context, repeats the same codes with
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NULL').first('n'),10);
 }));
 
-test('expired primary needs refresh without extending recovery or display deadlines',()=>local(async f=>{
+void test('expired primary needs refresh without extending recovery or display deadlines',()=>local(async f=>{
  const setup=await f.begin(),later={...f.c,now:f.c.now+121},code=await f.call('otp',setup.secret,later.now);
  assert.equal((await f.raw('commitRecovery',later,code)).status,409);
  await f.call('grantRecoveryPrimary',later,'password',later.now,f.user.auth_version);
@@ -170,7 +170,7 @@ test('expired primary needs refresh without extending recovery or display deadli
  assert.equal(await f.call('recoveryOperation',{...later,now:row.display_expires_at}),null);
 }));
 
-test('expired/cross-browser context cannot commit or display; generation change cancels secrets',()=>local(async f=>{
+void test('expired/cross-browser context cannot commit or display; generation change cancels secrets',()=>local(async f=>{
  await f.begin();assert.equal(await f.call('recoveryOperation',{...f.c,browser:'aa'.repeat(32)}),null);
  assert.equal(await f.call('recoveryOperation',{...f.c,now:f.c.now+300}),null);
  await f.db.prepare('UPDATE users SET auth_version=auth_version+1').run();
@@ -178,7 +178,7 @@ test('expired/cross-browser context cannot commit or display; generation change 
  assert.equal(await f.call('recoveryOperation',f.c),null);
 }));
 
-test('zero-row lease guard causes actual rollback; redemption and factor remain intact',()=>local(async f=>{
+void test('zero-row lease guard causes actual rollback; redemption and factor remain intact',()=>local(async f=>{
  const setup=await f.begin(),before=await f.db.prepare('SELECT * FROM auth_totp_factors').first();
  const code=await f.call('otp',setup.secret,f.c.now);
  assert.equal((await f.raw('commitRecovery',f.c,code,keys,true)).status,409);
@@ -187,7 +187,7 @@ test('zero-row lease guard causes actual rollback; redemption and factor remain 
  assert.equal(await f.db.prepare('SELECT auth_version FROM users').first('auth_version'),f.user.auth_version);
 }));
 
-test('injected mid-switch SQL error rolls back factor, generation, verifiers and display',()=>local(async f=>{
+void test('injected mid-switch SQL error rolls back factor, generation, verifiers and display',()=>local(async f=>{
  const setup=await f.begin(),before=await f.db.prepare('SELECT * FROM auth_totp_factors').first();
  await f.db.exec("CREATE TRIGGER fictional_abort BEFORE UPDATE OF auth_version ON users BEGIN SELECT RAISE(ABORT,'fixture failure'); END;");
  assert.equal((await f.raw('commitRecovery',f.c,await f.call('otp',setup.secret,f.c.now))).status,409);
@@ -196,7 +196,7 @@ test('injected mid-switch SQL error rolls back factor, generation, verifiers and
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes').first('n'),10);
 }));
 
-test('concurrent commits have exactly one winner and no duplicated code generation',()=>local(async f=>{
+void test('concurrent commits have exactly one winner and no duplicated code generation',()=>local(async f=>{
  const setup=await f.begin(),code=await f.call('otp',setup.secret,f.c.now);
  const r=await Promise.all([f.raw('commitRecovery',f.c,code),f.raw('commitRecovery',f.c,code)]);
  assert.equal(r.filter(x=>x.status===200).length,1);
@@ -204,14 +204,14 @@ test('concurrent commits have exactly one winner and no duplicated code generati
  assert.equal(await f.db.prepare('SELECT auth_version FROM users').first('auth_version'),f.user.auth_version+1);
 }));
 
-test('cancellation and expiry erase staging without restoring spent proofs or undoing committed factor',()=>local(async f=>{
+void test('cancellation and expiry erase staging without restoring spent proofs or undoing committed factor',()=>local(async f=>{
  await f.begin();await f.call('closeRecovery',f.c,false);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NOT NULL').first('n'),1);
  assert.equal(await f.db.prepare('SELECT factor_id FROM auth_totp_factors').first('factor_id'),f.factor.factor_id);
  assert.equal(await f.db.prepare('SELECT secret_ciphertext FROM auth_mfa_recovery_operations').first('secret_ciphertext'),null);
 }));
 
-test('tampered display, wrong keys and wrong authenticated binding fail closed',()=>local(async f=>{
+void test('tampered display, wrong keys and wrong authenticated binding fail closed',()=>local(async f=>{
  const setup=await f.commit(),later={...f.c,now:f.c.now+30},code=await f.call('otp',setup.secret,f.c.now+30);
  assert.equal((await f.raw('revealRecovery',later,code,{})).status,409);
  await f.db.prepare("UPDATE auth_mfa_recovery_operations SET display_ciphertext='00'||substr(display_ciphertext,3)").run();
@@ -221,7 +221,7 @@ test('tampered display, wrong keys and wrong authenticated binding fail closed',
  assert.equal((await f.call('openRecoveryDisplay',seal,keys,'bound')).length,10);
 }));
 
-test('HTTP requires CSRF/confirmation, exposes no setup on status and sends notice only after commit',()=>local(async f=>{
+void test('HTTP requires CSRF/confirmation, exposes no setup on status and sends notice only after commit',()=>local(async f=>{
  assert.equal((await f.request('mfa/recovery/start',{code:f.codes[0],confirmed:true},{Cookie:f.h.Cookie})).status,403);
  assert.equal((await f.request('mfa/recovery/start',{code:f.codes[0]},f.h)).status,400);
  assert.equal(await f.call('mail','mfa-replaced'),null);
@@ -234,14 +234,14 @@ test('HTTP requires CSRF/confirmation, exposes no setup on status and sends noti
  assert.equal((await f.request('session',undefined,f.h)).status,401);
 }));
 
-test('password primary refresh is checked and generic; expired window cannot be revived',()=>local(async f=>{
+void test('password primary refresh is checked and generic; expired window cannot be revived',()=>local(async f=>{
  await f.begin();assert.equal((await f.request('mfa/recovery/primary',{password:'wrong fictional password'},f.h)).status,401);
  assert.equal((await f.request('mfa/recovery/primary',{password:profile.password},f.h)).status,200);
  await f.call('cleanupRecovery',f.c.now+300);
  assert.equal((await f.request('mfa/recovery/primary',{password:profile.password},f.h)).status,401);
 }));
 
-test('status never bootstraps expired, cancelled, foreign or superseded browser recovery',()=>local(async f=>{
+void test('status never bootstraps expired, cancelled, foreign or superseded browser recovery',()=>local(async f=>{
  const initial=await f.request('mfa/recovery/status',undefined,f.h);
  assert.equal(initial.status,200);assert.equal(initial.headers.getSetCookie().length,0);
  await f.start();
@@ -272,7 +272,7 @@ function recoveryBrowser(){
  };
 }
 
-test('without either browser context after original cookie expiry status fails closed',()=>local(async f=>{
+void test('without either browser context after original cookie expiry status fails closed',()=>local(async f=>{
  const browser=recoveryBrowser();browser.receive(await f.raw('primaryCookies',f.pending),f.c.now);
  await f.call('clock',f.c.now+60);
  assert.equal((await f.request('mfa/recovery/start',{code:f.codes[0],confirmed:true},f.h)).status,200);
@@ -283,7 +283,7 @@ test('without either browser context after original cookie expiry status fails c
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NOT NULL').first('n'),1);
 },{}));
 
-test('status cookie refresh shrinks with fixed pending/display deadlines and rejects expiry',async()=>{
+void test('status cookie refresh shrinks with fixed pending/display deadlines and rejects expiry',async()=>{
  await local(async f=>{
   await f.start();const op=await f.call('recoveryOperation',f.c);
   await f.call('clock',op.expires_at-1);
@@ -307,7 +307,7 @@ test('status cookie refresh shrinks with fixed pending/display deadlines and rej
   assert.equal(expired.status,401);assert.equal(expired.headers.getSetCookie().length,0);
  });
 });
-test('0014 upgrades populated 0013, preserves history and constrains envelopes and immutable binding',()=>local(async f=>{
+void test('0014 upgrades populated 0013, preserves history and constrains envelopes and immutable binding',()=>local(async f=>{
  assert.equal(await f.db.prepare('SELECT count(*) n FROM users').first('n'),1);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_totp_factors').first('n'),1);
  assert.equal((await f.db.prepare('PRAGMA table_list').all()).results.find(x=>x.name==='auth_mfa_recovery_operations').strict,1);
@@ -318,14 +318,14 @@ test('0014 upgrades populated 0013, preserves history and constrains envelopes a
  assert.deepEqual((await f.db.prepare('PRAGMA foreign_key_check').all()).results,[]);
 },{upgrade:true}));
 
-test('five wrong recovery attempts persistently throttle without spending a valid code or exposing details',()=>local(async f=>{
+void test('five wrong recovery attempts persistently throttle without spending a valid code or exposing details',()=>local(async f=>{
  for(let i=0;i<5;i++){assert.equal((await f.request('mfa/recovery/start',{code:'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AA',confirmed:true},f.h)).status,401);}
  const limited=await f.start();assert.equal(limited.status,429);assert.ok(Number(limited.headers.get('retry-after'))>0);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NOT NULL').first('n'),0);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_operations').first('n'),0);
 }));
 
-test('invalid CSRF, foreign origins, hosted aliases and malformed input cannot begin recovery',()=>local(async f=>{
+void test('invalid CSRF, foreign origins, hosted aliases and malformed input cannot begin recovery',()=>local(async f=>{
  assert.equal((await f.request('mfa/recovery/start',{confirmed:true,code:f.codes[0]},{...f.h,Origin:'https://attacker.example'})).status,403);
  assert.equal((await f.request('mfa/recovery/start',{confirmed:true,code:f.codes[0],userId:f.user.id},f.h)).status,400);
  for(const host of ['https://dev.lan-party.club','https://lan-party-dev.servok.workers.dev','https://lan-party.club']){
@@ -335,7 +335,7 @@ test('invalid CSRF, foreign origins, hosted aliases and malformed input cannot b
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_operations').first('n'),0);
 }));
 
-test('competing restricted operations cannot spend two codes or replace a pending operation',()=>local(async f=>{
+void test('competing restricted operations cannot spend two codes or replace a pending operation',()=>local(async f=>{
  const now=Math.floor(Date.now()/1000),second=await f.call('primary',{userId:f.user.id,status:'active',authVersion:f.user.auth_version,emailVerifiedAt:now},'password',now);
  const other={token:second.token,browser:second.browser,now};
  const responses=await Promise.all([f.raw('startRecovery',f.c,f.codes[0]),f.raw('startRecovery',other,f.codes[1])]);
@@ -344,7 +344,7 @@ test('competing restricted operations cannot spend two codes or replace a pendin
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NOT NULL').first('n'),1);
 }));
 
-test('lost switch response is discoverable; post-commit cancel and expiry never restore the old factor',()=>local(async f=>{
+void test('lost switch response is discoverable; post-commit cancel and expiry never restore the old factor',()=>local(async f=>{
  const setup=await f.commit(),op=await f.call('recoveryOperation',f.c);
  assert.equal((await f.request('mfa/recovery/status',undefined,f.h)).status,200);
  assert.equal((await f.raw('commitRecovery',f.c,await f.call('otp',setup.secret,f.c.now))).status,409);
@@ -354,7 +354,7 @@ test('lost switch response is discoverable; post-commit cancel and expiry never 
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NULL').first('n'),10);
 }));
 
-test('new normal login needs the replacement authenticator, and old codes cannot create sessions',()=>local(async f=>{
+void test('new normal login needs the replacement authenticator, and old codes cannot create sessions',()=>local(async f=>{
  const setup=await f.commit();await f.call('clock',f.c.now);const login=await f.request('login',{email:profile.email,password:profile.password});
  assert.equal(login.status,200);assert.equal((await login.json()).next,'/mfa');
  const Cookie=jar(login),csrf=(await(await f.request('mfa/challenge',undefined,{Cookie})).json()).csrfToken;
@@ -368,20 +368,20 @@ test('new normal login needs the replacement authenticator, and old codes cannot
  assert.equal((await f.request('session',undefined,{Cookie:jar(complete)})).status,200);
 }));
 
-test('notification failure never reverses a committed replacement or exposes secrets',()=>local(async f=>{
+void test('notification failure never reverses a committed replacement or exposes secrets',()=>local(async f=>{
  const setup=await f.begin();await f.call('failNotice');
  const response=await f.request('mfa/recovery/commit',{code:await f.call('otp',setup.secret,Math.floor(Date.now()/1000))},f.h);
  assert.equal(response.status,200);const body=await response.text();assert.ok(!body.includes(setup.secret));
  assert.equal((await f.call('recoveryOperation',f.c)).phase,'committed');assert.equal(await f.call('mail','mfa-replaced'),null);
 }));
 
-test('expired redemption lease rolls back the last code and creates no restricted authorization',()=>local(async f=>{
+void test('expired redemption lease rolls back the last code and creates no restricted authorization',()=>local(async f=>{
  assert.equal((await f.raw('startRecovery',f.c,f.codes[0],keys,true)).status,409);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_codes WHERE consumed_at IS NOT NULL').first('n'),0);
  assert.equal(await f.db.prepare('SELECT count(*) n FROM auth_mfa_recovery_operations').first('n'),0);
 }));
 
-test('conditional Turnstile is server-validated before recovery redemption',()=>local(async f=>{
+void test('conditional Turnstile is server-validated before recovery redemption',()=>local(async f=>{
  await f.call('signals','loopback');
  const attempt=token=>f.request('mfa/recovery/start',{code:f.codes[0],confirmed:true,...(token && {turnstileToken:token})},f.h);
  const denied=await attempt();assert.equal(denied.status,403);assert.equal((await denied.json()).code,'challenge_required');
@@ -390,7 +390,7 @@ test('conditional Turnstile is server-validated before recovery redemption',()=>
  assert.equal((await attempt('fictional-proof')).status,200);
 }));
 
-test('concurrent acknowledgments are safe and a later generation cancels committed display',async()=>{
+void test('concurrent acknowledgments are safe and a later generation cancels committed display',async()=>{
  await local(async f=>{
   await f.commit();const responses=await Promise.all([f.raw('closeRecovery',f.c,true),f.raw('closeRecovery',f.c,true)]);
   assert.ok(responses.every(r=>r.status===200));assert.equal((await f.call('recoveryOperation',f.c)).phase,'acknowledged');
@@ -414,7 +414,7 @@ async function recoveryLogin(f,remaining=0){
  const Cookie=jar(logged),session=await(await f.request('session',undefined,{Cookie})).json();
  return {Cookie,'X-CSRF-Token':session.csrfToken,remaining:session.recoveryCodesRemaining};
 }
-test('Account Security recovery counts are post-consumption, owner-only, and never block final-code login',async()=>{
+void test('Account Security recovery counts are post-consumption, owner-only, and never block final-code login',async()=>{
  for(const remaining of [3,2,1,0]){await local(async f=>{
   const h=await recoveryLogin(f,remaining);assert.equal(h.remaining,remaining);
   assert.equal((await f.request('session')).status,401);
@@ -424,7 +424,7 @@ test('Account Security recovery counts are post-consumption, owner-only, and nev
   assert.equal((await f.request('mfa/complete',{method:'recovery',code:f.codes[0]},{Cookie,'X-CSRF-Token':challenge.csrfToken})).status,401);
  });}
 });
-test('Account Security last-code handoff is single-use, restricted, and completes replacement after exhaustion',()=>local(async f=>{
+void test('Account Security last-code handoff is single-use, restricted, and completes replacement after exhaustion',()=>local(async f=>{
  const h=await recoveryLogin(f);assert.equal(h.remaining,0);
  const rows=await f.db.prepare('SELECT count(*) AS n FROM auth_mfa_recovery_codes WHERE consumed_at IS NULL').first('n');assert.equal(rows,0);
  const races=await Promise.all([f.request('mfa/recovery/from-session',{confirmed:true},h),f.request('mfa/recovery/from-session',{confirmed:true},h)]);
@@ -441,7 +441,7 @@ test('Account Security last-code handoff is single-use, restricted, and complete
  assert.equal((await f.request('mfa/recovery/from-session',{confirmed:true},h)).status,401);
  assert.notEqual(await f.db.prepare('SELECT factor_id FROM auth_totp_factors').first('factor_id'),f.factor.factor_id);
 }));
-test('Account Security handoff preserves CSRF, fresh proof, rollback, and one-use cancellation boundaries',async()=>{
+void test('Account Security handoff preserves CSRF, fresh proof, rollback, and one-use cancellation boundaries',async()=>{
  for(const defect of ['csrf','primary','stale-mfa','rollback']){await local(async f=>{
   const h=await recoveryLogin(f);let expected=428;
   if(defect==='csrf'){h['X-CSRF-Token']='invalid';expected=403;}
@@ -464,7 +464,7 @@ test('Account Security handoff preserves CSRF, fresh proof, rollback, and one-us
  });
 });
 
-test('Account Security handoff fences revocation, generation and set changes inside its atomic write',async()=>{
+void test('Account Security handoff fences revocation, generation and set changes inside its atomic write',async()=>{
  for(const change of ['revoke','generation','set']){await local(async f=>{
   await recoveryLogin(f);
   const session=await f.db.prepare("SELECT session_digest FROM auth_session_mfa WHERE method='recovery'").first('session_digest');
@@ -476,7 +476,7 @@ test('Account Security handoff fences revocation, generation and set changes ins
 });
 
 
-test('lost start response resumes through status and password confirmation across original cookie expiry',()=>local(async f=>{
+void test('lost start response resumes through status and password confirmation across original cookie expiry',()=>local(async f=>{
  const browser=recoveryBrowser(),original=f.c.now;
  browser.receive(await f.raw('primaryCookies',f.pending),original);
  assert.match(browser.cookies(original),/lan_mfa_local_pending=/);
@@ -505,7 +505,7 @@ test('lost start response resumes through status and password confirmation acros
 }));
 
 
-test('HTTP single-TOTP replacement returns ten codes immediately and bound redisplay needs no second TOTP',()=>local(async f=>{
+void test('HTTP single-TOTP replacement returns ten codes immediately and bound redisplay needs no second TOTP',()=>local(async f=>{
  const setup=await f.begin(),now=f.c.now;await f.call('clock',now);
  const spent=await f.call('otp',setup.secret,now);
  const commit=await f.request('mfa/recovery/commit',{code:spent},f.h);assert.equal(commit.status,200);
@@ -524,7 +524,7 @@ test('HTTP single-TOTP replacement returns ten codes immediately and bound redis
  const row=await f.db.prepare('SELECT phase,display_ciphertext FROM auth_mfa_recovery_operations').first();assert.equal(row.phase,'acknowledged');assert.equal(row.display_ciphertext,null);
 }));
 
-test('HTTP recovery freshness hint follows server proof without authorizing or extending stale recovery',()=>local(async f=>{
+void test('HTTP recovery freshness hint follows server proof without authorizing or extending stale recovery',()=>local(async f=>{
  const setup=await f.begin(),now=f.c.now;await f.call('clock',now);
  const initial=await(await f.request('mfa/recovery/status',undefined,f.h)).json();assert.equal(initial.primaryRequired,false);
  await f.call('clock',now+120);const stale=await(await f.request('mfa/recovery/status',undefined,f.h)).json();assert.equal(stale.primaryRequired,true);assert.equal(stale.expiresAt,initial.expiresAt);
@@ -537,7 +537,7 @@ test('HTTP recovery freshness hint follows server proof without authorizing or e
 }));
 
 
-test('committed redisplay rejects ACK races, stale proof, foreign binding and expired leases without consuming another TOTP',()=>local(async f=>{
+void test('committed redisplay rejects ACK races, stale proof, foreign binding and expired leases without consuming another TOTP',()=>local(async f=>{
  const setup=await f.commit(),before=await f.db.prepare('SELECT last_step FROM auth_totp_factors').first('last_step');
  const shown=await f.call('revealRecovery',f.c);assert.equal(shown.codes.length,10);
  assert.equal(await f.db.prepare('SELECT last_step FROM auth_totp_factors').first('last_step'),before);

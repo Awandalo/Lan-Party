@@ -1,14 +1,16 @@
+import type { JsonObject } from '../src/lib/json-value';
 import { authOrigin, authRouteEnabled, validAuthMutation } from './auth/environment';
 import type { AuthenticationEnvironment } from './auth/http';
 import { readInput } from './auth/registration';
 import { memberActor } from './event-registration-data';
 import { commentAudit, commentsReady, editorActor, moderatorActor, readCommentPage, RECOVERY_SECONDS } from './news-comment-data';
-import { editParts, moderationReason, newComment, redactParts } from './news-comment-text';
+import { editParts, moderationReason, newComment, readStoredComment, redactParts } from './news-comment-text';
 import type { StoredCommentPart } from './news-comment-text';
 import { NewsError } from './news-data';
 import { verifiedNewsMember } from './news-member';
 import type { NewsMember } from './news-member';
 import { UUID } from './role-administration';
+import { isJsonObject } from './json-input';
 
 const THREAD = "SELECT 1 FROM news_articles WHERE id=? AND publication_status='published'";
 const PUBLISHED = `EXISTS(${THREAD})`;
@@ -36,18 +38,13 @@ function cursorFrom(url: URL) {
   return { time: Number(match[1]), id: match[2] };
 }
 
-function payload(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {throw new NewsError(400, 'Invalid comment action');}
-  return value as Record<string, unknown>;
-}
-
-function fields(input: Record<string, unknown>, expected: Array<string>) {
+function fields(input: JsonObject, expected: Array<string>) {
   if (Object.keys(input).length !== expected.length || expected.some(key => !Object.hasOwn(input, key))) {
     throw new NewsError(400, 'Invalid comment fields');
   }
 }
 
-async function updateThread(db: D1Database, articleId: string, viewer: NewsMember, input: Record<string, unknown>) {
+async function updateThread(db: D1Database, articleId: string, viewer: NewsMember, input: JsonObject) {
   fields(input, ['action', 'open', 'revision']);
   const { open, revision } = input, { userId, digest } = viewer;
   if (typeof open !== 'boolean' || !validRevision(revision)) {throw new NewsError(400, 'Invalid thread state');}
@@ -63,7 +60,7 @@ async function updateThread(db: D1Database, articleId: string, viewer: NewsMembe
   if (!result.meta.changes) {throw new NewsError(409, 'Thread changed. Reload before trying again');}
 }
 
-async function postComment(db: D1Database, articleId: string, viewer: NewsMember, input: Record<string, unknown>) {
+async function postComment(db: D1Database, articleId: string, viewer: NewsMember, input: JsonObject) {
   fields(input, ['action', 'id', 'text']);
   const id = input.id;
   if (typeof id !== 'string' || !UUID.test(id)) {throw new NewsError(400, 'Invalid comment reference');}
@@ -88,7 +85,7 @@ async function postComment(db: D1Database, articleId: string, viewer: NewsMember
 }
 
 async function changeComment(db: D1Database, articleId: string, viewer: NewsMember,
-  input: Record<string, unknown>, secret: string) {
+  input: JsonObject, secret: string) {
   const { id, revision, action } = input, { userId, digest } = viewer;
   if (typeof id !== 'string' || !UUID.test(id) || !validRevision(revision)) {throw new NewsError(400, 'Invalid comment reference');}
   const isAuthorAction = action === 'edit' || action === 'delete';
@@ -109,7 +106,7 @@ async function changeComment(db: D1Database, articleId: string, viewer: NewsMemb
   if (action === 'edit' || action === 'redact') {
     const row = await db.prepare(`SELECT body ${find}`).bind(...identity).first<{ body: string }>();
     if (!row) {throw new NewsError(409, 'Comment or thread changed. Reload before trying again');}
-    const parts: Array<StoredCommentPart> = JSON.parse(row.body);
+    const parts = readStoredComment(row.body);
     let revised: Array<StoredCommentPart>;
     if (action === 'edit') {revised = await editParts(parts, input.parts, secret, id);}
     else {
@@ -143,8 +140,8 @@ export async function newsComments(request: Request, env: AuthenticationEnvironm
     if (!await commentsReady(env.DB)) {return reply(503, { error: 'Comments are awaiting their database migration' });}
     if (request.method === 'POST') {
       if (url.search || !await validAuthMutation(request, origin, viewer.digest, secret)) {return reply(403, { error: 'Request rejected' });}
-      let input: Record<string, unknown>;
-      try { input = payload(await readInput(request)); } catch { return reply(400, { error: 'Invalid comment action' }); }
+      const input = await readInput(request).catch(() => null);
+      if (!isJsonObject(input)) {return reply(400, { error: 'Invalid comment action' });}
       if (input.action === 'post') {await postComment(env.DB, id, viewer, input);}
       else if (input.action === 'thread') {await updateThread(env.DB, id, viewer, input);}
       else if (typeof input.action === 'string' && ['edit', 'delete', 'redact', 'remove', 'restore'].includes(input.action)) {

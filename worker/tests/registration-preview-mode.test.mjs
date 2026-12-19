@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('wrangler/package.json'))('esbuild');
-test('fictional registration preview is restricted to loopback development and canonical hosted DEV',async()=>{
+void test('fictional registration preview is restricted to loopback development and canonical hosted DEV',async()=>{
  const previous=globalThis.window;
  try{
   for(const [dev,mode] of [[true,''],[false,''],[false,'hosted-dev'],[false,'hosted-prod']]){

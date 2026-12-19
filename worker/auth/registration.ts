@@ -1,3 +1,4 @@
+import {parseJsonValue,requestBytes} from '../json-input';
 import { createFirstOwner } from './owner-bootstrap';
 import type { JsonValue } from '../../src/lib/json-value';
 import {userActivityReady} from './user-activity';
@@ -5,7 +6,7 @@ import { hostedProd } from './production';
 import { validateRegistration, newAccountId } from './accounts';
 import { hashPassword } from './passwords';
 import { fromHex } from './encoding';
-import { registrationLimiter, RegistrationRateLimit } from './registration-limits';
+import { registrationLimiter, RegistrationRateLimitError } from './registration-limits';
 import { authClientIP, authOrigin, recipientAllowed, authRouteEnabled, emailTransport, hosted } from './environment';
 export { loopback } from './environment';
 import type { EmailEnvironment } from './email';
@@ -31,8 +32,9 @@ export async function readInput(request: Request): Promise<JsonValue> {
   let length = 0;
   try {
     while (true) {
-      const { done, value } = await reader.read();
-      if (done) {break;}
+      const part = await reader.read();
+      if (part.done) {break;}
+      const value = requestBytes(part.value);
       length += value.byteLength;
       if (length > 4096) { await reader.cancel(); throw new Error('Body too large'); }
       chunks.push(value);
@@ -41,8 +43,7 @@ export async function readInput(request: Request): Promise<JsonValue> {
   const bytes = new Uint8Array(length);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  const input: JsonValue = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes));
-  return input;
+  return parseJsonValue(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes));
 }
 
 export async function registerAccount(request: Request, env: RegistrationEnvironment): Promise<Response> {
@@ -127,7 +128,7 @@ export async function registerAccount(request: Request, env: RegistrationEnviron
     }
     return reply(202, accepted); // No private profile, credential, session or token response.
   } catch (error) {
-    if (error instanceof RegistrationRateLimit) {return reply(429,
+    if (error instanceof RegistrationRateLimitError) {return reply(429,
       { error: 'Too many registration attempts. Please wait before trying again.' }, { 'Retry-After': '3600' });}
     return reply(503, { error: 'Registration is temporarily unavailable.' });
   }

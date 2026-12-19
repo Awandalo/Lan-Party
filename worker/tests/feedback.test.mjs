@@ -8,7 +8,7 @@ const create=async(f,u,patch={})=>{const r=await call(f,u,'feedback/requests',{o
 const detail=async(f,u,id,admin=false)=>(await call(f,u,(admin?'manage/feedback/':'feedback/requests/')+id)).json();
 const unread=async(f,u)=>(await call(f,u,'feedback/unread')).json();
 
-test('conversation pages use numeric event order across digit boundaries and expose the latest rendered read boundary',()=>local(async f=>{
+void test('conversation pages use numeric event order across digit boundaries and expose the latest rendered read boundary',()=>local(async f=>{
  const u=await f.user(),a=await f.user({genuine:true}),id=await create(f,u);
  await f.db.batch(Array.from({length:120},(_,i)=>f.sql(`INSERT INTO feedback_events(request_id,actor_id,actor_kind,kind,notification,body,operation_id,operation_hash)
   VALUES (?,?,'administrator','reply','member',?,?,?)`,id,a.id,'Fictional event '+(i+2),randomUUID(),'fixture')));
@@ -23,12 +23,12 @@ test('conversation pages use numeric event order across digit boundaries and exp
  assert.equal((await call(f,u,'feedback/requests/'+id+'/read',{through:first.through})).status,200);assert.equal((await unread(f,u)).memberUnread,1);
 }));
 
-test('conversation ordering preserves exact event sequence strings beyond JavaScript safe integers',()=>local(async f=>{
+void test('conversation ordering preserves exact event sequence strings beyond JavaScript safe integers',()=>local(async f=>{
  const u=await f.user(),id=await create(f,u);
  for(const sequence of ['9007199254740993','10000000000000000']){await f.sql(`INSERT INTO feedback_events(sequence,request_id,actor_id,actor_kind,kind,notification,body,operation_id,operation_hash) VALUES (CAST(? AS INTEGER),?,?,'member','reply','administrator','Fictional large sequence',?,?)`,sequence,id,u.id,randomUUID(),'fixture').run();}
  const result=await detail(f,u,id);assert.deepEqual(result.events.slice(-2).map(e=>e.sequence),['9007199254740993','10000000000000000']);assert.equal(result.through,'10000000000000000');
 }));
-test('feedback ownership, genuine Administrator authority, session correlation and no-store boundaries',()=>local(async f=>{
+void test('feedback ownership, genuine Administrator authority, session correlation and no-store boundaries',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),v=await f.user(),d=await f.user({admin:true}),id=await create(f,u);
  assert.equal((await call(f,v,'feedback/requests/'+id)).status,404);
  assert.equal((await call(f,v,'feedback/requests/'+id+'/replies',{operationId:randomUUID(),body:'Intrusion'})).status,404);
@@ -39,7 +39,7 @@ test('feedback ownership, genuine Administrator authority, session correlation a
  assert.equal((await f.request('feedback/requests')).status,401);
  await f.sql('UPDATE auth_sessions SET revoked_at=created_at WHERE user_id=?',u.id).run();assert.equal((await call(f,u)).status,401);
 }));
-test('two-way replies, independent triage, closed/reopen, immutable messages and fixed closure deadline',()=>local(async f=>{
+void test('two-way replies, independent triage, closed/reopen, immutable messages and fixed closure deadline',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),id=await create(f,u);
  const triage=async(decision,progress)=>{const d=await detail(f,a,id,true);return call(f,a,'manage/feedback/'+id+'/triage',{operationId:randomUUID(),revision:d.request.revision,decision,progress});};
  assert.equal((await triage('yes','new')).status,200);const d=await detail(f,u,id);assert.equal(d.request.decision,'yes');assert.equal(d.request.progress,'new');
@@ -51,7 +51,7 @@ test('two-way replies, independent triage, closed/reopen, immutable messages and
  await assert.rejects(f.sql('UPDATE feedback_requests SET title=? WHERE id=?','Changed',id).run(),/immutable/);
  await assert.rejects(f.sql('UPDATE feedback_events SET body=? WHERE request_id=?','Changed',id).run(),/immutable/);
 }));
-test('member and per-administrator read watermarks preserve concurrent unread and do not reorder requests',()=>local(async f=>{
+void test('member and per-administrator read watermarks preserve concurrent unread and do not reorder requests',()=>local(async f=>{
  const a=await f.user({genuine:true}),b=await f.user({genuine:true}),u=await f.user(),id=await create(f,u);
  assert.equal((await unread(f,a)).adminUnread,1);assert.equal((await unread(f,u)).memberUnread,0);
  const ad=await detail(f,a,id,true);await call(f,a,'manage/feedback/'+id+'/read',{through:ad.through});
@@ -62,7 +62,7 @@ test('member and per-administrator read watermarks preserve concurrent unread an
  const latest=await detail(f,u,id),before=latest.request.updatedAt;await call(f,u,'feedback/requests/'+id+'/read',{through:latest.through});assert.equal((await unread(f,u)).memberUnread,0);assert.equal((await detail(f,u,id)).request.updatedAt,before);
  assert.equal((await call(f,u,'feedback/requests/'+id+'/read',{through:'999999999999999'})).status,400);
 }));
-test('idempotent writes, conflicting replay, bounded text, manual GitHub links, and feedback-only rate limits',()=>local(async f=>{
+void test('idempotent writes, conflicting replay, bounded text, manual GitHub links, and feedback-only rate limits',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),op=randomUUID(),id=await create(f,u,{operationId:op});assert.equal(await create(f,u,{operationId:op}),id);
  assert.equal((await call(f,u,'feedback/requests',{operationId:op,kind:'bug',title:'Different',description:'Other'})).status,409);
  for(const description of ['', 'x'.repeat(5001),'nul\0text']){assert.equal((await call(f,u,'feedback/requests',{operationId:randomUUID(),kind:'bug',title:'Fictional',description})).status,400);}
@@ -73,7 +73,7 @@ test('idempotent writes, conflicting replay, bounded text, manual GitHub links, 
  assert.equal((await detail(f,u,id)).request.githubNumber,44);
  for(let i=0;i<4;i++){await create(f,u);}assert.equal((await call(f,u,'feedback/requests',{operationId:randomUUID(),kind:'feature',title:'Sixth',description:'No'})).status,429);
 }));
-test('account deletion cascades private threads, administrator deletion anonymizes history, 30-day expiry removes related rows',()=>local(async f=>{
+void test('account deletion cascades private threads, administrator deletion anonymizes history, 30-day expiry removes related rows',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),id=await create(f,u);await f.user({genuine:true});
  await call(f,a,'manage/feedback/'+id+'/replies',{operationId:randomUUID(),body:'Fictional response'});
  await f.sql('DELETE FROM auth_sessions WHERE user_id=?',a.id).run();await f.sql('DELETE FROM user_roles WHERE user_id=?',a.id).run();await f.sql('DELETE FROM users WHERE id=?',a.id).run();
@@ -85,7 +85,7 @@ test('account deletion cascades private threads, administrator deletion anonymiz
  await f.drain();assert.equal(await f.sql('SELECT count(*) n FROM feedback_events').first('n'),0);
  const second=await create(f,u);await f.sql('DELETE FROM auth_sessions WHERE user_id=?',u.id).run();await f.sql('DELETE FROM users WHERE id=?',u.id).run();assert.equal(await f.sql('SELECT count(*) n FROM feedback_requests WHERE id=?',second).first('n'),0);
 }));
-test('feedback migration is additive, absent/partial schema fails closed, and expired visibility does not depend on cleanup',()=>local(async f=>{
+void test('feedback migration is additive, absent/partial schema fails closed, and expired visibility does not depend on cleanup',()=>local(async f=>{
  await f.user({genuine:true});
  const u=await f.user(),users=(await f.sql('SELECT id,status FROM users ORDER BY id').all()).results;
  assert.equal((await call(f,u)).status,503);await f.migrate(23);
@@ -93,7 +93,7 @@ test('feedback migration is additive, absent/partial schema fails closed, and ex
  assert.equal((await call(f,u)).status,200);
  await f.sql('DROP TRIGGER feedback_event_actor').run();assert.equal((await call(f,u)).status,503);
 },22));
-test('stable bounded feedback pages bind owner/filter criteria and reject forged fields or unsafe requests',()=>local(async f=>{
+void test('stable bounded feedback pages bind owner/filter criteria and reject forged fields or unsafe requests',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),v=await f.user();
  for(let i=0;i<23;i++){const id=randomUUID(),owner=i<22?u.id:v.id;await f.sql('INSERT INTO feedback_requests(id,owner_id,creation_id,creation_hash,kind,title,description) VALUES (?,?,?,?,?,?,?)',id,owner,randomUUID(),'fixture','bug','Fictional '+i,'Fictional content').run();}
  const first=await(await call(f,u)).json();assert.equal(first.requests.length,20);assert.ok(first.nextCursor);
@@ -107,7 +107,7 @@ test('stable bounded feedback pages bind owner/filter criteria and reject forged
  assert.equal((await f.request('feedback/requests',u,{}, {'X-LAN-Session-Proof':u.csrf})).status,403);
  assert.equal((await call(f,a,'manage/feedback')).status,200);
 }));
-test('reply and creation races are idempotent; stale triage and audit failure roll back state and feedback counters',()=>local(async f=>{
+void test('reply and creation races are idempotent; stale triage and audit failure roll back state and feedback counters',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),op=randomUUID(),body={operationId:op,kind:'feature',title:'Fictional race',description:'Fictional request'};
  const created=await Promise.all([call(f,u,'feedback/requests',body),call(f,u,'feedback/requests',body)]);assert.deepEqual(created.map(r=>r.status),[200,200]);const id=(await created[0].json()).requestId;assert.equal((await created[1].json()).requestId,id);
  const reply={operationId:randomUUID(),body:'Fictional reply'},replies=await Promise.all([call(f,u,'feedback/requests/'+id+'/replies',reply),call(f,u,'feedback/requests/'+id+'/replies',reply)]);assert.deepEqual(replies.map(r=>r.status),[200,200]);
@@ -121,7 +121,7 @@ test('reply and creation races are idempotent; stale triage and audit failure ro
  assert.deepEqual((await f.sql('SELECT key_hash,hits FROM registration_rate_limits ORDER BY key_hash').all()).results,rows);assert.equal((await detail(f,u,id)).request.revision,revision);
 }));
 
-test('feedback uses ordinary full MFA sessions without a new recent-proof gate and rejects lost assurance',()=>local(async f=>{
+void test('feedback uses ordinary full MFA sessions without a new recent-proof gate and rejects lost assurance',()=>local(async f=>{
  const u=await f.user(),factor=randomUUID();
  await f.sql('INSERT INTO auth_totp_factors(user_id,factor_id,secret_ciphertext,secret_nonce,key_id,last_step,recovery_set_id,enabled_at) VALUES (?,?,?,?,?,0,?,unixepoch()-600)',u.id,factor,'22'.repeat(36),'11'.repeat(12),'fixture',randomUUID()).run();
  await f.sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',unixepoch()-300,'password',unixepoch()-300)",u.digest,u.id,factor).run();
@@ -129,7 +129,7 @@ test('feedback uses ordinary full MFA sessions without a new recent-proof gate a
  await f.sql('DELETE FROM auth_session_mfa WHERE user_id=?',u.id).run();assert.equal((await call(f,u)).status,401);
  assert.equal((await call(f,u,'feedback/requests/'+id+'/replies',{operationId:randomUUID(),body:'Rejected'})).status,401);
 }));
-test('replay hashing ignores JSON key order, does not spend authentication counters, and enforces reply limits',()=>local(async f=>{
+void test('replay hashing ignores JSON key order, does not spend authentication counters, and enforces reply limits',()=>local(async f=>{
  const u=await f.user(),id=await create(f,u),operationId=randomUUID(),path='feedback/requests/'+id+'/replies';
  await f.sql('INSERT INTO registration_rate_limits(key_hash,hits,expires_at) VALUES (?,4,unixepoch()+3600)','ee'.repeat(32)).run();
  assert.equal((await call(f,u,path,{operationId,body:'Fictional response'})).status,200);

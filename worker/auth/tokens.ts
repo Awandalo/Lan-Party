@@ -1,10 +1,10 @@
 import { AUTH_POLICY, expiresAt } from './config';
-import { fromHex, toHex } from './encoding';
+import { fromHex, requireHex, toHex } from './encoding';
 
 export type TokenPurpose = 'session' | 'email-verification' | 'password-reset';
 const encoder = new TextEncoder();
 
-export function isValidToken(token: string): boolean {
+export function isValidToken(token: unknown): token is string {
   return typeof token === 'string' && token.length === 64 && /^[0-9a-f]{64}$/.test(token);
 }
 
@@ -31,7 +31,7 @@ export async function matchesToken(token: string, purpose: TokenPurpose, digest:
   if (!isValidToken(token) || typeof digest !== 'string') {return false;}
   const expected = fromHex(digest, 32);
   if (!expected) {return false;}
-  const actual = fromHex(await digestToken(token, purpose), 32)!;
+  const actual = requireHex(await digestToken(token, purpose), 32);
   return crypto.subtle.timingSafeEqual(actual, expected);
 }
 
