@@ -20,8 +20,10 @@ async function setup(f){
 }
 void test('review removes individual confirmed days without altering registrations or independent guests; changes are auditable and reversible',()=>local(async f=>{
  const s=await setup(f);await s.end();const before=await s.read(),person=before.people.find(p=>p.kind==='Member');
- assert.equal((await s.change(s.planner,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]})).status,200);
- let after=await s.read();assert.deepEqual(after.people.find(p=>p.id===person.id).days,[]);assert.deepEqual(after.people.find(p=>p.id===s.guest.id).days,[s.days[1]]);
+ const saved=await s.change(s.planner,'attendance',{registrationId:person.registrationId,personId:person.id,days:[]});
+ assert.equal(saved.status,200);
+ const ack=await saved.json();assert.deepEqual(ack,{revision:before.revision+1});
+ let after=await s.read();assert.equal(after.revision,ack.revision);assert.deepEqual(after.people.find(p=>p.id===person.id).days,[]);assert.deepEqual(after.people.find(p=>p.id===s.guest.id).days,[s.days[1]]);
  assert.deepEqual((await f.sql('SELECT * FROM event_registration_parties').all()).results,s.original);assert.equal(await f.sql('SELECT count(*) n FROM event_registration_places').first('n'),4);
  assert.equal(after.activity[0].action,'attendance');assert.equal(after.activity[0].personName,person.name);assert.equal(after.activity[0].reason,'Fictional review correction');
  assert.equal((await s.change(s.planner,'attendance',{registrationId:person.registrationId,personId:person.id,days:[s.days[0]]})).status,200);

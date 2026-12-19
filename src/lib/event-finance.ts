@@ -1,6 +1,7 @@
 import type {BillLine,CombinedBill} from './event-billing';
 import type {PaymentInfoPreview,PaymentInfoRecipient} from './payment-info';
 import {arrayOf,hasFields,isBoolean,isInteger,isString,nullable,optional,responseError} from './response-fields';
+import {requestEvent} from './event-request';
 export interface FinanceData {finalized:boolean;canManagePayments?:boolean;canSkipPaymentEmails?:boolean;skipPaymentEmails?:boolean;revision?:number;title?:string;ended?:boolean;open?:boolean;closedAt?:number;rentalCents:number;participantDays:number;dailyRateCents:number;complimentaryDays?:number;bills:Array<Omit<CombinedBill,'owner'>&{owner:string|null;id?:string;paid?:number}>}
 export interface MemberBillData {finalized:boolean;closedAt?:number;dailyRateCents?:number;bill?:{lines:Array<BillLine>;totalCents:number;paid:number;paymentUrl:string;instructions:string}|null}
 export class FinanceRequestError extends Error {constructor(public status:number,message:string){super(message);}}
@@ -41,20 +42,19 @@ export function financeRequest<T extends {action:'payment-info-preview'}>(id:str
 export function financeRequest<T extends {action:'send-payment-info'}>(id:string,proof:string,manager:true,body:T,signal?:AbortSignal):Promise<PaymentInfoSendResult>;
 export function financeRequest(id:string,proof:string,manager:true,body:object,signal?:AbortSignal):Promise<void>;
 export async function financeRequest(id:string,proof:string,manager:boolean,body?:object,signal?:AbortSignal):Promise<FinanceData|MemberBillData|PaymentInfoPreview|PaymentInfoSendResult|void>{
- const response=await fetch('/api/event-finance/'+encodeURIComponent(id)+(manager?'/manage':''),{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof,...(body && {'Content-Type':'application/json','X-CSRF-Token':proof})},...(body && {body:JSON.stringify({...body,operationId:crypto.randomUUID()})}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15_000)]):AbortSignal.timeout(15_000)});
- const value:unknown=await response.json();
- if(!response.ok){throw new FinanceRequestError(response.status,responseError(value,'Finance could not be loaded'));}
+ const {ok,status,value}=await requestEvent('/api/event-finance/'+encodeURIComponent(id)+(manager?'/manage':''),proof,body,signal);
+ if(!ok){throw new FinanceRequestError(status,responseError(value,'Finance could not be loaded'));}
  const action=body&&'action' in body?body.action:undefined;
  if(action==='payment-info-preview'){
   if(paymentPreview(value)){return value;}
  }else if(action==='send-payment-info'){
   if(paymentSendResult(value)){return value;}
  }else if(body){
-  return;
+  if(value!==undefined){return;}
  }else if((manager&&financeData(value))||(!manager&&memberBillData(value))){
   return value;
  }
- throw new FinanceRequestError(response.status,'Invalid finance response');
+ throw new FinanceRequestError(status,'Invalid finance response');
 }
 export {euro} from './currency';
 
