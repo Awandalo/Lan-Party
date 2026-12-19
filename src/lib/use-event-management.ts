@@ -52,6 +52,6 @@ export function useEventManagement(status: string, search: string, selected: str
  return {
   read,row,invalidate,mutation:{...mutation,save},
   participants:{initial:panels.peek('participants'),load:loadParticipants},
-  finance:{initial:panels.peek('finance'),load:loadFinance},
+  finance:{initial:panels.peek('finance'),load:loadFinance,onInvalidate:()=>panels.invalidate()},
  };
 }
