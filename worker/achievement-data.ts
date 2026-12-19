@@ -1,3 +1,4 @@
+import {parseStringArray} from './json-input';
 import {achievementAwards,effectiveAchievementTitle} from '../src/lib/achievements';
 import type {AchievementFact,AchievementTitleChoice} from '../src/lib/achievements';
 export async function achievementsReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='member_achievement_showcase'").first();}
@@ -11,7 +12,7 @@ async function achievementFacts(db:D1Database,userIds:Array<string>){
  FROM event_finalizations f JOIN event_management m ON m.event_id=f.event_id JOIN events e ON e.id=f.event_id CROSS JOIN json_each(?) ids
  WHERE m.achievements_enabled=1 AND m.ends_at<=unixepoch() AND f.closed_at<=unixepoch() AND e.publication_status='published'
  ORDER BY m.starts_at,f.event_id`).bind(JSON.stringify([...new Set(userIds)])).all<{userId:string;eventId:string;startsAt:number;completedAt:number;days:string;eventDays:string}>()).results;
- const facts=new Map<string,Array<AchievementFact>>();for(const row of rows){const list=facts.get(row.userId)??[];list.push({...row,days:JSON.parse(row.days),eventDays:JSON.parse(row.eventDays)});facts.set(row.userId,list);}return facts;
+ const facts=new Map<string,Array<AchievementFact>>();for(const row of rows){const list=facts.get(row.userId)??[];list.push({...row,days:parseStringArray(row.days),eventDays:parseStringArray(row.eventDays)});facts.set(row.userId,list);}return facts;
 }
 export async function memberAchievements(db:D1Database,userId:string){return achievementAwards((await achievementFacts(db,[userId])).get(userId)??[]);}
 export async function memberAchievementRanks(db:D1Database,userIds:Array<string>){

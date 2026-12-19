@@ -36,7 +36,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
   const feedbackContext=state.session?state.session.account.userId+':'+state.session.csrfToken:null;
   feedback.enter(pathname,feedbackContext,state.status==='loading');
   const captureFeedback=feedback.setter();
-  const setRoleFeedback=useCallback((message:string)=>{captureFeedback(message);renderFeedback(n=>n+1);},[feedback,pathname,feedbackContext]);
+  const setRoleFeedback=useCallback((message:string)=>{captureFeedback(message);renderFeedback(n=>n+1);},[captureFeedback]);
   const roleFeedback=feedback.get(feedbackContext);
   const refresh = useCallback(() => enabled ? validation.refresh(true) : Promise.resolve(false), [enabled, validation]);
   const invalidateAdministration=useCallback(()=>{validation.invalidate();channel.current?.postMessage('invalidate');return enabled?validation.refresh():Promise.resolve(false);},[enabled,validation]);

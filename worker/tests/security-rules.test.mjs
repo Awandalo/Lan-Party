@@ -27,7 +27,7 @@ before(async () => {
   }
 });
 after(async () => { await simulator?.dispose(); });
-for (const name of ['cookies', 'csrf', 'legacy', 'cooldown']) {test(`security rules in workerd/D1: ${name}`, async () => {
+for (const name of ['cookies', 'csrf', 'legacy', 'cooldown']) {void test(`security rules in workerd/D1: ${name}`, async () => {
   const response = await simulator.dispatchFetch(`http://localhost/${name}`);
   assert.deepEqual(await response.json(), { passed: true });
   assert.equal(response.status, 200);

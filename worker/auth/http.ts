@@ -6,8 +6,8 @@ import { isValidPassword, verifyPassword } from './passwords';
 import { readInput } from './registration';
 import { authClientIP, authOrigin, authRouteEnabled, validAuthMutation, hosted } from './environment';
 import type { RegistrationEnvironment } from './registration';
-import { LoginLimiter, LoginLimited, LoginBusy } from './login-limits';
-import { LoginChallenge, turnstileConfiguration, verifyLoginChallenge } from './turnstile';
+import { LoginLimiter, LoginLimitedError, LoginBusyError } from './login-limits';
+import { LoginChallengeError, turnstileConfiguration, verifyLoginChallenge } from './turnstile';
 import type { TurnstileEnvironment } from './turnstile';
 import { D1SessionStore, resolveSession, revokeSession } from './sessions';
 import {completePrimary} from './mfa-login';
@@ -117,10 +117,10 @@ export async function authentication(request: Request, env: AuthenticationEnviro
     return reply(200, { account: publicAccount({ userId: account.userId, nickname, memberNumber }), emailVerified: account.emailVerifiedAt !== null,
       csrfToken: await sessionCsrfToken(digest, env.AUTH_RATE_LIMIT_SECRET),...(recoveryCodesRemaining!==undefined && {recoveryCodesRemaining}) });
   } catch (error) {
-    if (error instanceof LoginLimited) {return reply(429,
+    if (error instanceof LoginLimitedError) {return reply(429,
       { error: 'Too many login attempts. Please wait before trying again.' }, { 'Retry-After': String(error.retryAfter) });}
-    if (error instanceof LoginBusy) {return reply(503, { code: 'login_busy', error: 'Another sign-in check is in progress. Try again shortly.' }, { 'Retry-After': '1' });}
-    if (error instanceof LoginChallenge) {return reply(403, { code: error.invalid ? 'challenge_failed' : 'challenge_required',
+    if (error instanceof LoginBusyError) {return reply(503, { code: 'login_busy', error: 'Another sign-in check is in progress. Try again shortly.' }, { 'Retry-After': '1' });}
+    if (error instanceof LoginChallengeError) {return reply(403, { code: error.invalid ? 'challenge_failed' : 'challenge_required',
       error: 'Complete the security check before trying again.', siteKey: error.siteKey });}
     return reply(503, { error: 'Authentication is temporarily unavailable.' });
   }

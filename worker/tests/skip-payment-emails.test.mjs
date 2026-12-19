@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {local} from './helpers/role-fixture.mjs';
 import {paymentExample,proof} from './helpers/payment-info-fixture.mjs';
 
-test('skip at early finalization persists across reads and blocks member/guest previews, sends and retries without changing bills',()=>local(async f=>{
+void test('skip at early finalization persists across reads and blocks member/guest previews, sends and retries without changing bills',()=>local(async f=>{
  const s=await paymentExample(f),before=await(await s.call()).json();
  assert.equal(before.canSkipPaymentEmails,true);
  const response=await s.command('finalize',{confirmation:'Fictional payment info LAN',acknowledgeEarly:true,skipPaymentEmails:true},s.planner);
@@ -23,7 +23,7 @@ test('skip at early finalization persists across reads and blocks member/guest p
  assert.equal((await(await s.call()).json()).skipPaymentEmails,true);
 },41));
 
-test('normal finalization retains explicit preview/send behavior; malformed skip and missing CSRF cannot close an event',()=>local(async f=>{
+void test('normal finalization retains explicit preview/send behavior; malformed skip and missing CSRF cannot close an event',()=>local(async f=>{
  const s=await paymentExample(f),base={confirmation:'Fictional payment info LAN',acknowledgeEarly:true};
  for(const skipPaymentEmails of ['true',1,null]){assert.equal((await s.command('finalize',{...base,skipPaymentEmails})).status,400);}
  assert.equal((await s.command('finalize',{...base,skipPaymentEmails:true},s.admin,{'X-CSRF-Token':''})).status,403);
@@ -33,7 +33,7 @@ test('normal finalization retains explicit preview/send behavior; malformed skip
  assert.equal((await s.send(await s.preview())).status,200);assert.equal((await s.mails()).length,2);
 },41));
 
-test('skip choice rolls back together with failed finalization audit, bills and registration closure',()=>local(async f=>{
+void test('skip choice rolls back together with failed finalization audit, bills and registration closure',()=>local(async f=>{
  const s=await paymentExample(f),revision=await s.revision();
  await f.sql("CREATE TRIGGER reject_skipped_finish BEFORE INSERT ON event_activity WHEN json_extract(NEW.fields,'$[0]')='finalization' BEGIN SELECT RAISE(ABORT,'Fictional closure failure'); END").run();
  assert.equal((await s.command('finalize',{confirmation:'Fictional payment info LAN',acknowledgeEarly:true,skipPaymentEmails:true})).status,503);
@@ -41,7 +41,7 @@ test('skip choice rolls back together with failed finalization audit, bills and 
  assert.equal(await f.sql('SELECT count(*) n FROM event_finalizations').first('n'),0);assert.equal(await f.sql('SELECT count(*) n FROM event_bills').first('n'),0);assert.deepEqual(await s.mails(),[]);
 },41));
 
-test('0041 preserves existing finalizations, bills, registrations and grants, rolls back on failure and defaults old events to normal email behavior',()=>local(async f=>{
+void test('0041 preserves existing finalizations, bills, registrations and grants, rolls back on failure and defaults old events to normal email behavior',()=>local(async f=>{
  const s=await paymentExample(f),revision=await s.revision();
  assert.equal((await(await s.call()).json()).canSkipPaymentEmails,false);
  assert.equal((await s.command('finalize',{confirmation:'Fictional payment info LAN',acknowledgeEarly:true,skipPaymentEmails:true})).status,503);assert.equal(await s.revision(),revision);

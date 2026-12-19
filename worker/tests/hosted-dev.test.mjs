@@ -95,9 +95,9 @@ const authenticationJourney = async ({ db, request, mails, proof }) => {
   assert.equal(await db.prepare('SELECT SUM(attempts) AS n FROM auth_email_daily_budget').first('n'), 3);
   assert.equal((await request('local-mail', { email: profile.email })).status, 404);
 };
-for (const production of [false, true]) {test(`offline hosted ${production ? 'PROD' : 'DEV'} register → verify → login/logout → reset preserves protections`, () => local(authenticationJourney, {}, production));}
+for (const production of [false, true]) {void test(`offline hosted ${production ? 'PROD' : 'DEV'} register → verify → login/logout → reset preserves protections`, () => local(authenticationJourney, {}, production));}
 
-test('empty or missing allowlist denies hosted registration before account/credential creation or sending', async () => {
+void test('empty or missing allowlist denies hosted registration before account/credential creation or sending', async () => {
   for (const allowlist of ['', '[]', '["another@example.test"]']) {await local(async ({ db, request, mails }) => {
     assert.equal((await request('register', profile)).status, 202);
     assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM users').first('n'), 0);
@@ -106,7 +106,7 @@ test('empty or missing allowlist denies hosted registration before account/crede
   }, { AUTH_DEV_RECIPIENT_ALLOWLIST: allowlist });}
 });
 
-test('hosted mode cannot authorize PROD, workers.dev aliases or requests without its DEV marker', async () => {
+void test('hosted mode cannot authorize PROD, workers.dev aliases or requests without its DEV marker', async () => {
   await local(async ({ request }) => {
     for (const host of ['https://lan-party.club', 'https://lan-party.servok.workers.dev', 'https://lan-party-dev.servok.workers.dev']) {
       for (const [action, input] of [['register', profile], ['login', {}], ['verify-email', {}], ['forgot-password', {}]]) {
@@ -119,7 +119,7 @@ test('hosted mode cannot authorize PROD, workers.dev aliases or requests without
   await local(async ({ request }) => assert.equal((await request('register', profile)).status, 404), { REGISTRATION_MODE: '' });
 });
 
-test('resend and recovery cannot bypass the shared exhausted allowance', () => local(async ({ db, request, mails }) => {
+void test('resend and recovery cannot bypass the shared exhausted allowance', () => local(async ({ db, request, mails }) => {
   assert.equal((await request('register', profile)).status, 202);
   await db.prepare('UPDATE auth_email_daily_budget SET attempts=60').run();
   assert.equal((await request('resend-verification', { email: profile.email })).status, 202);
@@ -129,7 +129,7 @@ test('resend and recovery cannot bypass the shared exhausted allowance', () => l
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_action_tokens WHERE revoked_at IS NULL').first('n'), 0);
 }));
 
-test('password recovery never verifies an address or lets an unverified account log in', () => local(async ({ db, request, mails, proof }) => {
+void test('password recovery never verifies an address or lets an unverified account log in', () => local(async ({ db, request, mails, proof }) => {
   await request('register', profile);
   await request('forgot-password', { email: profile.email });
   const reset = proof((await mails())[1]), password = 'fictional replacement password';
@@ -143,7 +143,7 @@ test('password recovery never verifies an address or lets an unverified account 
   assert.equal((await request('login', { email: profile.email, password })).status, 200);
 }));
 
-test('a completed reset cannot bypass the shared budget for its security notification',()=>local(async({db,request,mails,proof})=>{
+void test('a completed reset cannot bypass the shared budget for its security notification',()=>local(async({db,request,mails,proof})=>{
  await request('register',profile);await request('verify-email',proof((await mails())[0]));
  await request('forgot-password',{email:profile.email});const reset=proof((await mails())[1]);
  await db.prepare('UPDATE auth_email_daily_budget SET attempts=60').run();
@@ -154,7 +154,7 @@ test('a completed reset cannot bypass the shared budget for its security notific
  assert.equal((await request('login',{email:profile.email,password})).status,200);
 }));
 
-test('hosted missing trusted IP fails closed and an unverified legacy session is rejected', () => local(async ({ db, request, mails, proof }) => {
+void test('hosted missing trusted IP fails closed and an unverified legacy session is rejected', () => local(async ({ db, request, mails, proof }) => {
   // Miniflare injects its own platform IP; test the missing-header guard directly.
   assert.throws(() => helpers.authClientIP(new Request(origin), { AUTH_ENVIRONMENT: 'dev' }), /Trusted client address unavailable/);
   assert.equal(helpers.authClientIP(new Request('http://127.0.0.1'), {}), 'loopback');
@@ -164,21 +164,21 @@ test('hosted missing trusted IP fails closed and an unverified legacy session is
   assert.equal((await request('session', undefined, { Cookie: cookie })).status, 401);
 }));
 
-test('hosted login fails closed until both Turnstile bindings are configured',async()=>{
+void test('hosted login fails closed until both Turnstile bindings are configured',async()=>{
  for(const overrides of [{AUTH_TURNSTILE_SITE_KEY:''},{TURNSTILE_SECRET_KEY:''}]){await local(async({request})=>{
   assert.equal((await request('login',{email:profile.email,password:profile.password})).status,503);
  },overrides);}
 });
 
 // Only fictional local D1 and intercepted provider calls; no hosted account/mail.
-test('PROD registration rejects missing email budget before creating accounts or sending', async () => {
+void test('PROD registration rejects missing email budget before creating accounts or sending', async () => {
   for (const overrides of [{AUTH_PROD_EMAIL_DAILY_LIMIT:''},{AUTH_PROD_EMAIL_MONTHLY_LIMIT:''},{AUTH_PROD_EMAIL_DAILY_LIMIT:'61'}]) {await local(async ({db,request,mails})=>{
     assert.equal((await request('register',profile)).status,202);
     assert.equal(await db.prepare('SELECT count(*) n FROM users').first('n'),0);
     assert.deepEqual(await mails(),[]);
   },overrides,true);}
 });
-test('PROD hosted routes deny aliases, cross-origin registration and disabled activation', async () => {
+void test('PROD hosted routes deny aliases, cross-origin registration and disabled activation', async () => {
   await local(async ({request})=>{
     for(const host of ['https://dev.lan-party.club','https://lan-party.club','https://lan-party.servok.workers.dev','http://www.lan-party.club','https://www.lan-party.club:8443'])
       {for(const [action,input] of [['register',profile],['login',{}],['verify-email',{}],['forgot-password',{}]]){assert.equal((await request(action,input,{},host)).status,404);}}
@@ -189,7 +189,7 @@ test('PROD hosted routes deny aliases, cross-origin registration and disabled ac
   },overrides,true);}
 });
 
-test('PROD email allocation bounds resend/recovery and Turnstile/local-mail checks remain enforced',async()=>{
+void test('PROD email allocation bounds resend/recovery and Turnstile/local-mail checks remain enforced',async()=>{
  await local(async({db,request,mails})=>{
   await request('register',profile);assert.equal((await mails()).length,1);
   await request('resend-verification',{email:profile.email});await request('forgot-password',{email:profile.email});

@@ -15,7 +15,7 @@ async function setup(f,capacity=3){
  return {id,admin,a,b,c,read,change,days:(await read()).days.map(d=>d.date)};
 }
 const guest=(days,email='guest@example.test')=>({id:randomUUID(),name:'Fictional Guest',email,days});
-test('real D1 persists independent guest days, private own view and confirmed-only member roster',()=>local(async f=>{
+void test('real D1 persists independent guest days, private own view and confirmed-only member roster',()=>local(async f=>{
  const {id,a,b,admin,read,change,days}=await setup(f);const g=guest([days[1]]);
  const r=await change(a,'save',{draft:{days:[days[0]],guests:[g]}});assert.equal(r.status,200,await r.clone().text());
  const own=await read();assert.equal(own.own.guests[0].email,g.email);assert.equal(own.own.places.length,2);assert.deepEqual(own.crew.map(m=>m.days),[[days[0]]]);
@@ -25,14 +25,14 @@ test('real D1 persists independent guest days, private own view and confirmed-on
  const publicEvent=await(await f.request('events/'+id)).json();assert.equal(publicEvent.event.days[0].remaining,2);assert.equal(publicEvent.event.days[1].remaining,2);
  assert.equal((await call(f,id,b,undefined,true)).status,403);
 },29));
-test('session revocation, credential generation, closure and permission loss inside the commit window fence writes',async()=>{
+void test('session revocation, credential generation, closure and permission loss inside the commit window fence writes',async()=>{
  for(const fence of ['session','generation','close','permission']){await local(async f=>{
   const {id,a,admin,read,days}=await setup(f),manager=fence==='permission',u=manager?admin:a,s=await read(u,manager);
   const response=await call(f,id,u,{action:manager?'close':'save',revision:s.revision,operationId:randomUUID(),...(!manager && {draft:{days,guests:[]}})},manager,{'X-Fixture-Registration-Fence':fence,'X-Fixture-Actor':u.id,'X-Fixture-Digest':u.digest,'X-Fixture-Event':id});
   assert.equal(response.status,409,await response.clone().text());assert.equal(await f.sql("SELECT count(*) n FROM event_registration_operations WHERE event_id=? AND action<>'open'",id).first('n'),0);
  },29);}
 });
-test('manual cancellation retains history, cancels all groups and records one notification per responsible member',()=>local(async f=>{
+void test('manual cancellation retains history, cancels all groups and records one notification per responsible member',()=>local(async f=>{
  const {id,a,b,admin,read,change,days}=await setup(f,1);
  assert.equal((await change(a,'save',{draft:{days,guests:[]}})).status,200);assert.equal((await change(b,'save',{draft:{days,guests:[]}})).status,200);
  const before=await read(admin,true),op=randomUUID();
@@ -42,7 +42,7 @@ test('manual cancellation retains history, cancels all groups and records one no
  assert.equal(await f.sql('SELECT registration_recorded FROM events WHERE id=?',id).first('registration_recorded'),1);assert.equal((await f.request('events/'+id)).status,404);
  assert.equal((await change(admin,'open',{},true)).status,409);
 },29));
-test('0029 backfills legacy member intent and preserves foundation rows; failure rolls back all new objects',()=>local(async f=>{
+void test('0029 backfills legacy member intent and preserves foundation rows; failure rolls back all new objects',()=>local(async f=>{
  const admin=await f.user({genuine:true}),l=randomUUID(),id=randomUUID(),d=randomUUID(),r=randomUUID();
  await f.sql("INSERT INTO locations(id,name,created_at,updated_at) VALUES (?,'Fictional preserved venue',0,0)",l).run();
  await f.sql("INSERT INTO events(id,location_id,slug,title,description,created_at,updated_at) VALUES (?,?,?,'Preserved event','Welcome',0,0)",id,l,id).run();
@@ -54,13 +54,13 @@ test('0029 backfills legacy member intent and preserves foundation rows; failure
  await f.migrate(29);assert.deepEqual(await f.sql('SELECT * FROM registrations WHERE id=?',r).first(),before);assert.deepEqual(JSON.parse(await f.sql('SELECT draft FROM event_registration_parties WHERE registration_id=?',r).first('draft')),{days:['2030-11-01'],guests:[]});
  assert.equal(await f.sql("SELECT count(*) n FROM event_registration_places WHERE state='confirmed'").first('n'),1);assert.equal(await f.sql("SELECT count(*) n FROM sqlite_schema WHERE name LIKE '%_next'").first('n'),0);
 },28));
-test('registration notification failure is retained without undoing confirmation or resending on replay',()=>local(async f=>{
+void test('registration notification failure is retained without undoing confirmation or resending on replay',()=>local(async f=>{
  const {id,a,read,days}=await setup(f),s=await read(),op=randomUUID(),body={action:'save',revision:s.revision,operationId:op,draft:{days,guests:[]}};
  const response=await call(f,id,a,body,false,{'X-Fixture-Mail-Failure':'1'});assert.equal(response.status,200);await f.drain();
  assert.ok((await read()).own.places.every(p=>p.status==='confirmed'));assert.equal(await f.sql('SELECT state FROM event_registration_notifications WHERE operation_id=?',op).first('state'),'failed');
  assert.equal((await call(f,id,a,body)).status,409);assert.equal(await f.sql('SELECT count(*) n FROM event_registration_notifications WHERE operation_id=?',op).first('n'),1);
 },29));
-test('MFA assurance is required for registration reads/writes and removal invalidates access',()=>local(async f=>{
+void test('MFA assurance is required for registration reads/writes and removal invalidates access',()=>local(async f=>{
  const {id,a,days}=await setup(f),factor=randomUUID();
  await f.sql('INSERT INTO auth_totp_factors(user_id,factor_id,secret_ciphertext,secret_nonce,key_id,last_step,recovery_set_id,enabled_at) VALUES (?,?,?,?,?,0,?,unixepoch()-600)',a.id,factor,'22'.repeat(36),'11'.repeat(12),'fixture',randomUUID()).run();
  assert.equal((await call(f,id,a)).status,401);
@@ -69,7 +69,7 @@ test('MFA assurance is required for registration reads/writes and removal invali
  assert.equal((await call(f,id,a,{action:'save',revision:state.revision,operationId:randomUUID(),draft:{days,guests:[]}})).status,200);
  await f.sql('DELETE FROM auth_session_mfa WHERE user_id=?',a.id).run();assert.equal((await call(f,id,a)).status,401);
 },29));
-test('real account deletion removes private guests and atomically promotes waiting groups',()=>local(async f=>{
+void test('real account deletion removes private guests and atomically promotes waiting groups',()=>local(async f=>{
  const {id,a,b,change,read,days}=await setup(f,2);
  assert.equal((await change(a,'save',{draft:{days,guests:[guest(days)]}})).status,200);assert.equal((await change(b,'save',{draft:{days,guests:[]}})).status,200);assert.ok((await read(b)).own.places.every(p=>p.status==='waitlisted'));
  await f.sql("INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,'password',unixepoch(),unixepoch()+300)",a.digest,a.id).run();
@@ -77,7 +77,7 @@ test('real account deletion removes private guests and atomically promotes waiti
  assert.equal(await f.sql('SELECT count(*) n FROM users WHERE id=?',a.id).first('n'),0);assert.equal(await f.sql("SELECT count(*) n FROM event_registration_parties WHERE draft LIKE '%guest@example.test%'").first('n'),0);
  assert.ok((await read(b)).own.places.every(p=>p.status==='confirmed'));assert.equal(await f.sql("SELECT count(*) n FROM event_registration_places WHERE event_id=? AND state='confirmed'",id).first('n'),3);
 },29));
-test('completed event deletion preserves anonymous history but releases occupied seats and public capacity',()=>local(async f=>{
+void test('completed event deletion preserves anonymous history but releases occupied seats and public capacity',()=>local(async f=>{
  const {id,a,admin,read,change,days}=await setup(f,3);
  assert.equal((await change(a,'save',{draft:{days:[days[0]],guests:[guest([days[1],days[2]])]}})).status,200);
  await f.sql('UPDATE event_management SET starts_at=1,ends_at=2 WHERE event_id=?',id).run();const before=await read(admin,true),publicBefore=(await(await f.request('events/'+id)).json()).event.days;
@@ -87,7 +87,7 @@ test('completed event deletion preserves anonymous history but releases occupied
  assert.equal(await f.sql('SELECT total FROM anonymous_event_registrations WHERE event_id=?',id).first('total'),2);assert.equal(await f.sql('SELECT sum(total) n FROM anonymous_day_registrations WHERE event_id=?',id).first('n'),3);assert.deepEqual(after.participants,[]);assert.equal(after.crew.length,0);assert.equal(await f.sql('SELECT count(*) n FROM event_registration_parties').first('n'),0);
  const publicAfter=(await(await f.request('events/'+id)).json()).event.days;assert.deepEqual(publicAfter.map(d=>d.date),publicBefore.map(d=>d.date));assert.ok(publicAfter.every(d=>d.remaining===3));assert.ok(publicAfter.every((d,i)=>d.remaining>publicBefore[i].remaining));
 },29));
-test('existing maintenance recovers unattempted notices and mutation limits leave places unchanged',()=>local(async f=>{
+void test('existing maintenance recovers unattempted notices and mutation limits leave places unchanged',()=>local(async f=>{
  const {id,a,read,days}=await setup(f),op=randomUUID();
  await f.sql("INSERT INTO event_registration_operations VALUES (?,?,NULL,'close',unixepoch(),0)",op,id).run();
  await f.sql('INSERT INTO event_registration_notifications(id,operation_id,user_id,event_id,created_at) VALUES (?,?,?,?,unixepoch())',randomUUID(),op,a.id,id).run();
@@ -95,7 +95,7 @@ test('existing maintenance recovers unattempted notices and mutation limits leav
  for(let i=0;i<20;i++){await f.sql("INSERT INTO event_registration_operations VALUES (?,?,?,'save',unixepoch(),0)",randomUUID(),id,a.id).run();}
  const state=await read();const result=await call(f,id,a,{action:'save',revision:state.revision,operationId:randomUUID(),draft:{days,guests:[]}});assert.equal(result.status,409);assert.equal((await read()).own,null);
 },29));
-test('D1 groups wait together, preserve confirmed places, promote first fitting group and lose cancelled queue position',()=>local(async f=>{
+void test('D1 groups wait together, preserve confirmed places, promote first fitting group and lose cancelled queue position',()=>local(async f=>{
  const {a,b,c,read,change,days}=await setup(f);const g=guest(days);
  assert.equal((await change(a,'save',{draft:{days,guests:[g]}})).status,200);
  const bg=guest(days,'b@example.test');assert.equal((await change(b,'save',{draft:{days,guests:[bg]}})).status,200);
@@ -105,7 +105,7 @@ test('D1 groups wait together, preserve confirmed places, promote first fitting 
  assert.equal((await change(c,'cancel')).status,200);assert.ok((await read(b)).own.places.every(p=>p.status==='confirmed'));
  assert.equal((await read(a)).own.places.length,3);
 },29));
-test('concurrent requests and replay cannot overbook or duplicate audit/notification effects',()=>local(async f=>{
+void test('concurrent requests and replay cannot overbook or duplicate audit/notification effects',()=>local(async f=>{
  const {id,a,b,read,days}=await setup(f,1),s=await read();
  const body={action:'save',operationId:randomUUID(),revision:s.revision,draft:{days,guests:[]}};
  const result=await Promise.all([call(f,id,a,body),call(f,id,b,{...body,operationId:randomUUID()})]);assert.deepEqual(result.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
@@ -114,7 +114,7 @@ test('concurrent requests and replay cannot overbook or duplicate audit/notifica
  assert.equal(await f.sql("SELECT count(*) n FROM event_registration_operations WHERE event_id=? AND action='save'",id).first('n'),1);
  assert.equal(await f.sql('SELECT count(*) n FROM event_registration_notifications WHERE event_id=?',id).first('n'),1);
 },29));
-test('closed, ended, stale/session-swapped, invalid input and duplicate guest emails fail without private disclosures',()=>local(async f=>{
+void test('closed, ended, stale/session-swapped, invalid input and duplicate guest emails fail without private disclosures',()=>local(async f=>{
  const {id,a,b,admin,read,change,days}=await setup(f);const g=guest(days);
  assert.equal((await change(a,'save',{draft:{days,guests:[g]}})).status,200);
  const duplicate=await change(b,'save',{draft:{days,guests:[guest(days,' GUEST@example.test ')]}});assert.equal(duplicate.status,400);assert.equal((await duplicate.text()).includes(a.id),false);
@@ -126,7 +126,7 @@ test('closed, ended, stale/session-swapped, invalid input and duplicate guest em
  assert.equal((await change(admin,'capacity',{capacity:1},true)).status,400);
  await f.sql('UPDATE event_management SET starts_at=unixepoch()-86400,ends_at=unixepoch()-1 WHERE event_id=?',id).run();assert.equal((await change(a,'cancel')).status,400);assert.equal((await change(admin,'open',{},true)).status,409);
 },29));
-test('audit failure rolls back registrations and promotions; private guests cascade on account registration removal',()=>local(async f=>{
+void test('audit failure rolls back registrations and promotions; private guests cascade on account registration removal',()=>local(async f=>{
  const {id,a,read,change,days}=await setup(f);await f.sql("CREATE TRIGGER fixture_fail_registration BEFORE INSERT ON event_registration_notifications BEGIN SELECT RAISE(ABORT,'fixture failure'); END").run();
  assert.equal((await change(a,'save',{draft:{days,guests:[guest(days)]}})).status,503);assert.equal((await read()).own,null);
  assert.equal(await f.sql('SELECT count(*) n FROM registrations WHERE event_id=?',id).first('n'),0);
@@ -135,7 +135,7 @@ test('audit failure rolls back registrations and promotions; private guests casc
  assert.equal(await f.sql('SELECT count(*) n FROM event_registration_parties').first('n'),0);assert.equal(await f.sql('SELECT count(*) n FROM event_registration_places').first('n'),0);assert.ok((await read()).revision>before);
 },29));
 
-test('a recreated account receives no reservation after deletion and joins behind existing waiting registrations',()=>local(async f=>{
+void test('a recreated account receives no reservation after deletion and joins behind existing waiting registrations',()=>local(async f=>{
  const {a,b,admin,read,change,days}=await setup(f,1);
  assert.equal((await change(a,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
  assert.equal((await change(b,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
@@ -152,7 +152,7 @@ test('a recreated account receives no reservation after deletion and joins behin
 },29));
 
 
-test('manager can change 40 places to 20 with existing registrations without changing the venue snapshot',()=>local(async f=>{
+void test('manager can change 40 places to 20 with existing registrations without changing the venue snapshot',()=>local(async f=>{
  const {id,a,b,admin,read,change,days}=await setup(f,40);
  assert.equal((await change(a,'save',{draft:{days,guests:[guest([days[1]])]}})).status,200);
  assert.equal((await change(b,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
@@ -172,7 +172,7 @@ test('manager can change 40 places to 20 with existing registrations without cha
 },31));
 
 
-test('0031 preserves existing rows and defaults; capacity changes promote waiters and retain atomic permission guards',()=>local(async f=>{
+void test('0031 preserves existing rows and defaults; capacity changes promote waiters and retain atomic permission guards',()=>local(async f=>{
  const {id,a,b,admin,read,change,days}=await setup(f,1);
  assert.equal((await change(a,'save',{draft:{days,guests:[]}})).status,200);
  assert.equal((await change(b,'save',{draft:{days,guests:[]}})).status,200);
@@ -190,7 +190,7 @@ test('0031 preserves existing rows and defaults; capacity changes promote waiter
  assert.equal(await f.sql('SELECT capacity FROM event_registration_control WHERE event_id=?',id).first('capacity'),null);
 },30));
 
-test('increased operational capacity promotes existing waiters without duplicating notices on replay',()=>local(async f=>{
+void test('increased operational capacity promotes existing waiters without duplicating notices on replay',()=>local(async f=>{
  const {id,a,b,admin,read,change,days}=await setup(f,1);
  assert.equal((await change(a,'save',{draft:{days,guests:[]}})).status,200);assert.equal((await change(b,'save',{draft:{days,guests:[]}})).status,200);
  const state=await read(admin,true),op=randomUUID(),command={action:'capacity',capacity:2,revision:state.revision,operationId:op};
@@ -199,7 +199,7 @@ test('increased operational capacity promotes existing waiters without duplicati
  assert.equal(await f.sql('SELECT capacity FROM event_management WHERE event_id=?',id).first('capacity'),1);
 },31));
 
-test('profile prefix reaches confirmed member cards without publishing private names or guest details',()=>local(async f=>{
+void test('profile prefix reaches confirmed member cards without publishing private names or guest details',()=>local(async f=>{
  const {id,a,b,change,read,days}=await setup(f);await f.sql('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES(?,?,0,0)',a.id,'Pixel Alice').run();
  assert.equal((await change(a,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
  const headers={'X-LAN-Session-Proof':a.csrf,'X-CSRF-Token':a.csrf},response=await f.request('auth/profile',a,undefined,headers);assert.equal(response.status,200);const profile=await response.json();
@@ -208,7 +208,7 @@ test('profile prefix reaches confirmed member cards without publishing private n
  const anonymous=await f.request('events/'+id);assert.equal(anonymous.status,200);assert.equal(JSON.stringify(await anonymous.json()).includes('Pixel Alice'),false);
 }));
 
-test('crew counts unique confirmed members and anonymous guests per day, excluding cancelled and waiting places',()=>local(async f=>{
+void test('crew counts unique confirmed members and anonymous guests per day, excluding cancelled and waiting places',()=>local(async f=>{
  const {a,b,c,read,change,days}=await setup(f,3),g=guest([days[1],days[2]],'private-count@example.test');
  assert.equal((await change(a,'save',{draft:{days,guests:[g]}})).status,200);assert.equal((await change(b,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
  let data=await read(c);assert.deepEqual(data.crewCounts,{members:2,guests:1,total:3,days:[{date:days[0],members:2,guests:0,total:2},{date:days[1],members:1,guests:1,total:2},{date:days[2],members:1,guests:1,total:2}]});assert.equal(data.crew.length,2);

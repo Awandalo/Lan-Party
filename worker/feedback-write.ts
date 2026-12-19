@@ -1,4 +1,4 @@
-import {FeedbackError,feedbackDecisions,feedbackProgress,feedbackUUID,feedbackText,feedbackHash,feedbackRequest,feedbackGuard,feedbackChanged,githubIssueNumber,visibleFeedback} from './feedback-data';
+import {FeedbackError,isFeedbackDecision,isFeedbackProgress,feedbackUUID,feedbackText,feedbackHash,feedbackRequest,feedbackGuard,feedbackChanged,githubIssueNumber,visibleFeedback} from './feedback-data';
 import type {FeedbackContext} from './feedback-data';
 import type {JsonObject} from '../src/lib/json-value';
 import {fromHex,toHex} from './auth/encoding';
@@ -6,7 +6,8 @@ const closed=(p:unknown)=>p==='completed'||p==='closed';
 async function rateStatements(db:D1Database,c:FeedbackContext,kind:'create'|'reply'){
  const bytes=fromHex(c.secret,32);if(!bytes){throw Error('Feedback limiter unavailable');}
  const key=await crypto.subtle.importKey('raw',bytes,{name:'HMAC',hash:'SHA-256'},false,['sign']);
- const now=(await db.prepare('SELECT unixepoch() n').first<number>('n'))!;
+ const now=await db.prepare('SELECT unixepoch() n').first<number>('n');
+ if(now===null){throw Error('Feedback limiter unavailable');}
  await db.prepare('DELETE FROM registration_rate_limits WHERE key_hash IN (SELECT key_hash FROM registration_rate_limits WHERE expires_at<=? ORDER BY expires_at LIMIT 100)').bind(now).run();
  const statements:Array<D1PreparedStatement>=[];
  for(const [scope,identity,seconds,limit] of [['account',c.userId,kind==='create'?86_400:3600,kind==='create'?5:10],['ip',c.ip,3600,kind==='create'?20:60],['global','all',3600,kind==='create'?100:500]] as const){
@@ -16,8 +17,8 @@ async function rateStatements(db:D1Database,c:FeedbackContext,kind:'create'|'rep
  }
  return statements;
 }
-function input(raw:Record<string,unknown>,fields:Array<string>){if(Object.keys(raw).some(k=>!fields.includes(k))){throw new FeedbackError(400,'Unexpected field');}}
-function operation(raw:Record<string,unknown>){if(!feedbackUUID.test(String(raw.operationId))){throw new FeedbackError(400,'Invalid operation');}return String(raw.operationId);}
+function input(raw:JsonObject,fields:Array<string>){if(Object.keys(raw).some(k=>!fields.includes(k))){throw new FeedbackError(400,'Unexpected field');}}
+function operation(raw:JsonObject){if(!feedbackUUID.test(String(raw.operationId))){throw new FeedbackError(400,'Invalid operation');}return String(raw.operationId);}
 export async function feedbackWrite(db:D1Database,c:FeedbackContext,admin:boolean,id:string|null,action:string,raw:JsonObject){
  if(!id){
   input(raw,['operationId','kind','title','description']);const op=operation(raw);
@@ -36,7 +37,8 @@ export async function feedbackWrite(db:D1Database,c:FeedbackContext,admin:boolea
   input(raw,['through']);const through=String(raw.through);
   if(!/^(0|[1-9][0-9]{0,18})$/.test(through)||BigInt(through)>9_223_372_036_854_775_807n){throw new FeedbackError(400,'Invalid read boundary');}
   const max=await db.prepare('SELECT CAST(coalesce(max(sequence),0) AS TEXT) n FROM feedback_events WHERE request_id=?').bind(id).first<string>('n');
-  if(BigInt(through)>BigInt(max!)){throw new FeedbackError(400,'Invalid read boundary');}
+  if(max===null){throw Error('Feedback read boundary unavailable');}
+  if(BigInt(through)>BigInt(max)){throw new FeedbackError(400,'Invalid read boundary');}
   await db.batch([feedbackGuard(db,c,admin),db.prepare(`INSERT INTO feedback_reads(request_id,user_id,audience,seen_sequence)
    SELECT ?,?,?,CAST(? AS INTEGER) WHERE EXISTS(SELECT 1 FROM feedback_requests f WHERE f.id=? AND ${visibleFeedback} ${admin?'':'AND f.owner_id=?'})
    ON CONFLICT(request_id,user_id,audience) DO UPDATE SET seen_sequence=max(seen_sequence,excluded.seen_sequence)`)
@@ -54,7 +56,7 @@ export async function feedbackWrite(db:D1Database,c:FeedbackContext,admin:boolea
   limits.push(...await rateStatements(db,c,'reply'));eventKind='reply';notification=admin?'member':'administrator';
  }else if(action==='triage'&&admin){
   input(raw,['operationId','revision','decision','progress']);
-  if(!feedbackDecisions.includes(raw.decision as typeof feedbackDecisions[number])||!feedbackProgress.includes(raw.progress as typeof feedbackProgress[number])){throw new FeedbackError(400,'Invalid decision or progress');}
+  if(!isFeedbackDecision(raw.decision)||!isFeedbackProgress(raw.progress)){throw new FeedbackError(400,'Invalid decision or progress');}
   if(raw.decision===old.decision&&raw.progress===old.progress){throw new FeedbackError(400,'No changes to save');}
   edits.push(db.prepare("UPDATE feedback_requests SET decision=?,progress=?,closed_at=CASE WHEN ? IN ('completed','closed') THEN coalesce(closed_at,unixepoch()) ELSE NULL END WHERE id=?").bind(String(raw.decision),String(raw.progress),String(raw.progress),id));
   eventKind='triage';notification='member';delta={decision:{before:old.decision,after:raw.decision},progress:{before:old.progress,after:raw.progress}};

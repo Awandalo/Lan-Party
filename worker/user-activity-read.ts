@@ -1,14 +1,14 @@
 import { hasAsciiControl } from '../src/lib/ascii-control';
-import {RoleInvalid} from './role-administration';
+import {RoleInvalidError} from './role-administration';
 
 export const userEvents=['account.created','account.deleted','account.deactivated','account.activated','invitation.prepared','invitation.accepted','invitation.unconfirmed','invitation.cancelled'] as const;
 export async function readUserActivity(db:D1Database,url:URL){
  const params=url.searchParams;
- if([...params.keys()].some(key=>!['before','date','event','search'].includes(key)||params.getAll(key).length!==1)){throw new RoleInvalid();}
+ if([...params.keys()].some(key=>!['before','date','event','search'].includes(key)||params.getAll(key).length!==1)){throw new RoleInvalidError();}
  const before=params.get('before'),date=params.get('date')??'',event=params.get('event')??'',search=params.get('search')??'';
- if(before!==null&&(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n)){throw new RoleInvalid();}
- if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)){throw new RoleInvalid();}
- if(event&&!userEvents.includes(event as typeof userEvents[number])||search.length>80||hasAsciiControl(search)){throw new RoleInvalid();}
+ if(before!==null&&(!/^[1-9][0-9]{0,18}$/.test(before)||BigInt(before)>9_223_372_036_854_775_807n)){throw new RoleInvalidError();}
+ if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)){throw new RoleInvalidError();}
+ if(event&&!userEvents.some(value=>value===event)||search.length>80||hasAsciiControl(search)){throw new RoleInvalidError();}
  const start=date?Date.parse(date+'T00:00:00Z')/1000:0;
  // Anonymized rows must not acquire identity through joins or search, even if a
  // malformed old record contains a reference. Deleted groups stay unlinked.

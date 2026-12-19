@@ -6,7 +6,7 @@ export default function AchievementTitlePicker({awards,choice,available,busy,onC
  const id=useId(),help=id+'-help';
  return <div className="display-case-title-choice">
   <label htmlFor={id}>Achievement title</label>
-  <select id={id} value={choice===null?'none':choice} disabled={busy||!available} aria-describedby={available?undefined:help} onChange={event=>onChange(event.target.value==='none'?null:event.target.value as AchievementTitleChoice)}>
+  <select id={id} value={choice===null?'none':choice} disabled={busy||!available} aria-describedby={available?undefined:help} onChange={event=>{const value=event.target.value;if(value==='none'){onChange(null);}else if(value==='automatic'){onChange(value);}else {const definition=ACHIEVEMENTS.find(candidate=>candidate.code===value);if(definition){onChange(definition.code);}}}}>
    <option value="automatic">Automatic (highest unlocked title)</option>
    <option value="none">No title</option>
    {ACHIEVEMENTS.filter(def=>awards.some(a=>a.code===def.code&&a.unlocked)).map(def=><option key={def.code} value={def.code}>{def.suffix} · {def.name}</option>)}

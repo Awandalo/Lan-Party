@@ -1,3 +1,5 @@
+import { readFrontendResponse, responseText, responseField } from '../lib/frontend-response';
+import { isHtmlInput } from '../lib/dom-elements';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import '../CSS/LocalMail_style.css';
@@ -15,17 +17,18 @@ export default function LocalMail() {
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1', Authorization: `Bearer ${String(data.get('secret') ?? '')}` },
         body: JSON.stringify({ email: String(data.get('email') ?? ''), purpose: String(data.get('purpose') ?? '') }), signal: AbortSignal.timeout(15_000) });
       if (!response.ok) {throw new Error('Mailbox unavailable');}
-      const value = await response.json();
-      if (!value.mail) {setFeedback('No usable message. Request a new email if the local Worker restarted or a link was replaced.');}
+      const body=await readFrontendResponse(response),mail=responseField(body,'mail');
+      const address=mail&&typeof mail==='object'?responseText(mail,'url'):undefined;
+      if (!address) {setFeedback('No usable message. Request a new email if the local Worker restarted or a link was replaced.');}
       else {
-        const url = new URL(value.mail.url);
+        const url = new URL(address);
         if (url.origin !== window.location.origin || !['/verify-email', '/reset-password', '/account/security'].includes(url.pathname)) {throw new Error('Unexpected link');}
         setLink(url.href); setFeedback('One disposable account message retrieved. Open it now; the link is not saved.');
       }
     } catch { setFeedback('Mailbox access denied or unavailable. Check your separate local mailbox secret and configuration.'); }
     finally {
       const secret = form.elements.namedItem('secret');
-      if (secret instanceof HTMLInputElement) {secret.value = '';}
+      if (isHtmlInput(secret)) {secret.value = '';}
       setBusy(false);
     }
   }
@@ -43,6 +46,6 @@ export default function LocalMail() {
       <button className="button" type="submit">{busy ? 'Retrieving…' : 'Retrieve local message'}</button>
     </fieldset></form>
     <p role="status" aria-live="polite">{feedback}</p>
-    {link && <button className="button" onClick={() => window.location.assign(link)}>Open account message</button>}
+    {link && <button type="submit" className="button" onClick={() => window.location.assign(link)}>Open account message</button>}
   </div></section>;
 }

@@ -1,3 +1,5 @@
+import { requireFixtureRoot } from './fixture-root';
+import {fixtureBody,fixtureString,fixtureValue} from './fixture-input';
 import {feedbackFixture} from './feedback-ui';
 import React from 'react';
 import {createRoot} from 'react-dom/client';
@@ -23,7 +25,7 @@ const permissions=['news.create','users.view','roles.manage','roles.protect_admi
  } as Record<string,string>)[code],protected:['users.view','users.manage','roles.manage','roles.protect_admin'].includes(code)}));
 let mappings=[{roleId:roles[2].id,permissionId:permissions[0].id,grantedAt:0}];
 roles.push({id:'20000000-0000-4000-8000-000000000002',code:'fictional_events',name:'Fictional Event Planner',description:'Fictional event planning role',isActive:1,isProtected:0});
-mappings.push({roleId:roles[3].id,permissionId:permissions.find(p=>p.code==='events.create')!.id,grantedAt:0});
+mappings.push({roleId:roles[3].id,permissionId:fixtureValue(permissions.find(p=>p.code==='events.create'),'event creation permission').id,grantedAt:0});
 const assignments=[{roleId:roles[1].id,assignedAt:0}];
 const entries:Array<{sequence:string;operationId:string;occurredAt:number;actorId:string;operation:string;roleId:string;accountId:string|null;delta:string}>=[
  {sequence:'2',operationId:'40000000-0000-4000-8000-000000000002',occurredAt:1_793_361_600,actorId:actor,operation:'membership.add',roleId:roles[1].id,accountId:target,delta:JSON.stringify({assigned:{before:false,after:true}})},
@@ -70,12 +72,13 @@ window.fetch=async(input,init)=>{
  if(url.pathname==='/api/auth/lifecycle/status'){return Response.json({available:true,administrator:mode==='admin',memberCommands:mode==='admin'});}
  if(url.pathname==='/api/auth/lifecycle/member'){return Response.json({member:{version:memberVersion,issuedAt:Math.floor(Date.now()/1000),status:memberState==='active'?'active':'disabled',origin:memberState==='admin-disabled'?'administrator':'voluntary',invitationId,eligible:memberState==='active'?0:1}});}
  if(url.pathname==='/api/auth/lifecycle/command'){
-  const body=JSON.parse(String(init?.body));if(commandResults.has(body.operationId)){return Response.json({outcome:commandResults.get(body.operationId),replayed:true});}
+  const body=fixtureBody(init?.body),operationId=fixtureString(body.operationId,'member operationId');
+  if(commandResults.has(operationId)){return Response.json({outcome:commandResults.get(operationId),replayed:true});}
   mutations++;let outcome='accepted';
   if(body.action==='disable'){memberState='admin-disabled';memberVersion++;invitationId=null;outcome='disabled';}
   else if(body.action==='cancel'){invitationId=null;outcome='cancelled';}
-  else {invitationId=body.operationId;if(params.get('delivery')==='unconfirmed'){outcome='unconfirmed';invitationId=null;}}
-  commandResults.set(body.operationId,outcome);return Response.json({outcome});
+  else {invitationId=operationId;if(params.get('delivery')==='unconfirmed'){outcome='unconfirmed';invitationId=null;}}
+  commandResults.set(operationId,outcome);return Response.json({outcome});
  }
  if(/^\/api\/manage\/roles\/[^/]+\/deletion$/.test(url.pathname)){if(params.get('deletion')==='error'){return Response.json({},{status:503});}const roleId=url.pathname.split('/')[4],assigned=params.get('deletion')==='assigned'||[roles[0]?.id,roles[1]?.id,roles[2]?.id].includes(roleId);return Response.json({state:params.get('deletion')==='unavailable'?'unavailable':assigned?'assigned':'available'});}
  if(url.pathname==='/api/manage/role-activity'){
@@ -90,18 +93,34 @@ window.fetch=async(input,init)=>{
  if(url.pathname.endsWith('/roles')){
   if(init?.method==='POST') {
    if(mode==='conflict'){return Response.json({},{status:409});}
-   const body:{action:string;roleId:string;code:string;name:string;description:string;active:boolean;protected:boolean;permissionIds:Array<string>}=JSON.parse(String(init.body));mutations++;revision++;
-   if(body.action==='create'){const id=crypto.randomUUID();roles.push({id,code:body.code,name:body.name,description:body.description,isActive:Number(body.active),isProtected:Number(body.protected)});mappings.push(...body.permissionIds.map((p:string)=>({roleId:id,permissionId:p,grantedAt:0})));}
-   else if(body.action==='delete'){if(params.get('deletion')==='assigned'){return Response.json({code:'role_assigned'},{status:409});}roles.splice(roles.findIndex(r=>r.id===body.roleId),1);mappings=mappings.filter(m=>m.roleId!==body.roleId);}
-   else if(body.action==='update'){Object.assign(roles.find(r=>r.id===body.roleId)!,{name:body.name,description:body.description,isActive:Number(body.active),isProtected:Number(body.protected)});mappings=mappings.filter(m=>m.roleId!==body.roleId);mappings.push(...body.permissionIds.map((p:string)=>({roleId:body.roleId,permissionId:p,grantedAt:0})));}
-   else if(body.action==='assign'){assignments.push({roleId:body.roleId,assignedAt:0});}
-   else if(body.action==='remove'){const index=assignments.findIndex(a=>a.roleId===body.roleId);if(index>=0){assignments.splice(index,1);}}
-   entries.unshift({sequence:String(entries.length+1),operationId:body.operationId,occurredAt:Math.floor(Date.now()/1000),actorId:actor,operation:({create:'role.create',update:'role.update',delete:'role.delete',assign:'membership.add',remove:'membership.remove'} as Record<string,string>)[body.action],roleId:body.roleId??roles.at(-1)!.id,accountId:body.accountId??null,delta:JSON.stringify(body.action==='assign'||body.action==='remove'?{assigned:{before:body.action==='remove',after:body.action==='assign'}}:{fields:['name','description']})});
+   const body=fixtureBody(init.body),action=fixtureString(body.action,'role action');
+   const roleId=action==='create'?crypto.randomUUID():fixtureString(body.roleId,'role id');
+   mutations++;revision++;
+   if(action==='create'||action==='update'){
+    const changes={name:fixtureString(body.name,'role name'),description:fixtureString(body.description,'role description'),isActive:Number(body.active),isProtected:Number(body.protected)};
+    if(action==='create'){
+     roles.push({id:roleId,code:fixtureString(body.code,'role code'),...changes});
+    }else{
+     Object.assign(fixtureValue(roles.find(r=>r.id===roleId),'updated role'),changes);
+     mappings=mappings.filter(m=>m.roleId!==roleId);
+    }
+    if(!Array.isArray(body.permissionIds)){throw Error('Missing fictional role permission ids');}
+    mappings.push(...body.permissionIds.map(p=>({roleId,permissionId:fixtureString(p,'permission id'),grantedAt:0})));
+   }else if(action==='delete'){
+    if(params.get('deletion')==='assigned'){return Response.json({code:'role_assigned'},{status:409});}
+    roles.splice(roles.findIndex(r=>r.id===roleId),1);mappings=mappings.filter(m=>m.roleId!==roleId);
+   }else if(action==='assign'){
+    assignments.push({roleId,assignedAt:0});
+   }else if(action==='remove'){
+    const index=assignments.findIndex(a=>a.roleId===roleId);if(index>=0){assignments.splice(index,1);}
+   }else{throw Error('Unexpected fictional role action');}
+   const operation=action==='assign'?'membership.add':action==='remove'?'membership.remove':'role.'+action;
+   entries.unshift({sequence:String(entries.length+1),operationId:fixtureString(body.operationId,'role operationId'),occurredAt:Math.floor(Date.now()/1000),actorId:actor,operation,roleId,accountId:body.accountId===null||body.accountId===undefined?null:fixtureString(body.accountId,'role account id'),delta:JSON.stringify(action==='assign'||action==='remove'?{assigned:{before:action==='remove',after:action==='assign'}}:{fields:['name','description']})});
    return Response.json({revision});
   }
   return Response.json({...catalogue(),...(url.pathname.includes('/users/') && {assignments,effectivePermissions:['news.create']})});
  }
- if(url.pathname==='/api/manage/users/'+target){return Response.json({member:{userId:target,nickname:'Fictional Participant',memberNumber:'11',status:memberState,roles:assignments.map(a=>roles.find(r=>r.id===a.roleId)!).map(r=>({code:r.code,name:r.name,active:!!r.isActive})),email:'fictional@example.test',firstName:memberState==='deactivated'?null:'Fictional',lastName:memberState==='deactivated'?null:'Tester',prefix:null,verified:true,createdAt:1_790_000_000}});}
+ if(url.pathname==='/api/manage/users/'+target){return Response.json({member:{userId:target,nickname:'Fictional Participant',memberNumber:'11',status:memberState,roles:assignments.map(a=>fixtureValue(roles.find(r=>r.id===a.roleId),'assigned role')).map(r=>({code:r.code,name:r.name,active:!!r.isActive})),email:'fictional@example.test',firstName:memberState==='deactivated'?null:'Fictional',lastName:memberState==='deactivated'?null:'Tester',prefix:null,verified:true,createdAt:1_790_000_000}});}
  if(url.pathname==='/api/manage/users'){
   const empty=params.get('members')==='empty'||url.searchParams.get('roleId')===roles[3]?.id&&params.get('deletion')!=='assigned';
   return Response.json({members:empty?[]:[{userId:target,nickname:'Fictional Participant',memberNumber:'11',status:'active',roles:[]}],nextCursor:!empty&&params.get('members')==='multi'&&!url.searchParams.has('cursor')?'fictional-next':null});
@@ -116,8 +135,8 @@ style.textContent+='.layout-preview-diagnostics{margin:1rem 1rem 5rem 264px;font
 // Keep fixture navigation out of the editor's sticky action area.
 style.textContent+='body:has(.role-sticky-actions) .layout-preview-toolbar{display:none}';
 controls.style.overflowWrap='anywhere';
-document.querySelector('#role-revoke')!.addEventListener('click',()=>{revoked=true;new BroadcastChannel('lan-auth-invalidation').postMessage('invalidate');});
-document.querySelector('#role-check-session')!.addEventListener('click',()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});
-setInterval(()=>{document.querySelector('#role-counters')!.textContent=JSON.stringify({revision,mutations,requests,recipientInspections,recipientClaims,recipientCompletions});},30);
+fixtureValue(document.querySelector('#role-revoke'),'#role-revoke').addEventListener('click',()=>{revoked=true;new BroadcastChannel('lan-auth-invalidation').postMessage('invalidate');});
+fixtureValue(document.querySelector('#role-check-session'),'#role-check-session').addEventListener('click',()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});
+setInterval(()=>{fixtureValue(document.querySelector('#role-counters'),'#role-counters').textContent=JSON.stringify({revision,mutations,requests,recipientInspections,recipientClaims,recipientCompletions});},30);
 if(location.pathname.endsWith('.html')){history.replaceState(null,'',(params.get('route')??'/manage/roles')+location.hash);}
-createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>);
+createRoot(requireFixtureRoot()).render(<BrowserRouter><App/></BrowserRouter>);

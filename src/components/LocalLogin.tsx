@@ -1,3 +1,5 @@
+import { readAuthReply } from '../lib/frontend-response';
+import { isHtmlInput } from '../lib/dom-elements';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
@@ -29,9 +31,9 @@ export default function LocalLogin() {
         headers: { 'Content-Type': 'application/json', 'X-LAN-Request': '1' }, body: JSON.stringify(input),
         signal: AbortSignal.timeout(15_000) });
       if (response.ok) {
-        const result=await response.json();
-        if(result.next==='/mfa'){navigate('/mfa',{replace:true});}
-        else if (await refresh()) {navigate('/account', { replace: true });}
+        const result=await readAuthReply(response);
+        if(result.next==='/mfa'){void navigate('/mfa',{replace:true});}
+        else if (await refresh()) {void navigate('/account', { replace: true });}
         else {setFeedback('Login could not be confirmed. Check that your browser accepts secure cookies, then reload.');}
       } else if ([400, 401].includes(response.status)) {setFeedback('Email or password is incorrect.');}
       else if (response.status === 429) {
@@ -41,8 +43,8 @@ export default function LocalLogin() {
           : 'Too many login attempts. Please wait before trying again.');
       }
       else if (response.status === 403) {
-        const result = await response.json();
-        if (['challenge_required', 'challenge_failed'].includes(result.code) && typeof result.siteKey === 'string' && result.siteKey.length <= 200) {
+        const result = await readAuthReply(response);
+        if ((result.code==='challenge_required'||result.code==='challenge_failed') && typeof result.siteKey === 'string' && result.siteKey.length <= 200) {
           setSiteKey(result.siteKey);
           setFeedback('Please complete the security check, then re-enter your password and select Log in. No automatic retry was made.');
         } else if (result.code === 'verification_required') {
@@ -56,7 +58,7 @@ export default function LocalLogin() {
       if ('turnstileToken' in input) {input.turnstileToken = '';}
       setChallengeToken(null); setChallengeAttempt(value => value + 1);
       const password = form.elements.namedItem('password');
-      if (password instanceof HTMLInputElement) {password.value = '';}
+      if (isHtmlInput(password)) {password.value = '';}
       pending.current=false;setBusy(false); requestAnimationFrame(() => feedbackRef.current?.focus());
     }
   }

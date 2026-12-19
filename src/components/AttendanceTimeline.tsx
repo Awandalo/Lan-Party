@@ -13,7 +13,8 @@ export default function AttendanceTimeline({days,places,confirmedLabel='Confirme
  });
  return <div className="attendance-timeline-scroll" role="region" aria-label="Attendance by event day" tabIndex={0}><ol className="attendance-timeline">{steps.map((step,index)=>{
   const weekday=new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'}).format(new Date(step.day+'T12:00:00Z'));
-  return <li key={step.day} className={'attendance-step attendance-'+step.state} style={{'--next-day-color':`var(--attendance-${steps[index+1]?.state??step.state})`} as CSSProperties}>
+  const style:CSSProperties&{'--next-day-color':string}={'--next-day-color':'var(--attendance-'+(steps[index+1]?.state??step.state)+')'};
+  return <li key={step.day} className={'attendance-step attendance-'+step.state} style={style}>
    <span className="attendance-day-marker" aria-hidden="true">{step.state==='confirmed'?'✓':step.state==='waiting'?'…':step.state==='gap'?'×':'–'}</span>
    <strong>{weekday}</strong><time dateTime={step.day}>{registrationDate(step.day)}</time><span className="attendance-day-status">{step.label}</span>
   </li>;

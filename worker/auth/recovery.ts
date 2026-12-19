@@ -1,3 +1,4 @@
+import type {JsonValue} from '../../src/lib/json-value';
 import { emailAddress } from './accounts';
 import { D1ActionTokenStore } from './action-state';
 import { clearSessionCookie } from './cookies';
@@ -7,7 +8,7 @@ import { fromHex } from './encoding';
 import type { AuthenticationEnvironment } from './http';
 import { hashPassword, isValidPassword } from './passwords';
 import { readInput } from './registration';
-import { registrationLimiter, RegistrationRateLimit } from './registration-limits';
+import { registrationLimiter, RegistrationRateLimitError } from './registration-limits';
 import { digestToken, isValidToken } from './tokens';
 import { deliverPasswordReset } from './verification-service';
 import { passwordNotice } from './password-notification';
@@ -41,7 +42,7 @@ export async function passwordRecovery(request: Request, env: AuthenticationEnvi
     const ip = authClientIP(request, env);
     if (ip.length > 45 || (ip !== 'loopback' && !/^[0-9a-fA-F:.]+$/.test(ip))) {return reply(400, { error: 'Invalid request.' });}
     await limit('ip', ip.toLowerCase());
-    let input: Record<string, unknown>;
+    let input: JsonValue;
     try {
       const value = await readInput(request);
       if (!value || typeof value !== 'object' || Array.isArray(value)) {throw new Error('Invalid body');}
@@ -64,7 +65,7 @@ export async function passwordRecovery(request: Request, env: AuthenticationEnvi
       return reply(202, generic);
     }
     try {
-      if (Object.keys(input).length !== 3 || typeof input.userId !== 'string' || !isValidToken(input.token as string)
+      if (Object.keys(input).length !== 3 || typeof input.userId !== 'string' || !isValidToken(input.token)
         || typeof input.password !== 'string') {throw new Error('Invalid fields');}
       accountId(input.userId);
     } catch { return reply(400, invalid); }
@@ -78,17 +79,17 @@ export async function passwordRecovery(request: Request, env: AuthenticationEnvi
       WHERE t.token_digest=? AND t.user_id=? AND t.purpose='password-reset' AND t.consumed_at IS NULL
         AND t.revoked_at IS NULL AND t.created_at<=? AND t.expires_at>? AND u.status='active'
         AND u.auth_version=t.auth_version AND u.updated_at<=? AND c.updated_at<=?`)
-      .bind(await digestToken(input.token as string, 'password-reset'), input.userId, now, now, now, now).first<AccountIdentity>();
+      .bind(await digestToken(input.token, 'password-reset'), input.userId, now, now, now, now).first<AccountIdentity>();
     if (!usable) {return reply(400, invalid);}
     const hash = await hashPassword(input.password, pepper);
-    const completed = await new D1ActionTokenStore(env.DB).completePasswordReset(input.token as string, input.userId,
+    const completed = await new D1ActionTokenStore(env.DB).completePasswordReset(input.token, input.userId,
       hash, Math.floor(Date.now() / 1000));
     if(!completed){return reply(400, invalid);}
     await passwordNotice(request,env,usable,'password-changed');
     return reply(200, { message: 'Password reset. All previous sessions were revoked. Log in with your new password.' },
       { 'Set-Cookie': clearSessionCookie() });
   } catch (error) {
-    if (error instanceof RegistrationRateLimit) {return reply(429, { error: 'Too many attempts. Please wait up to one hour.' });}
+    if (error instanceof RegistrationRateLimitError) {return reply(429, { error: 'Too many attempts. Please wait up to one hour.' });}
     return reply(503, { error: 'Password recovery is temporarily unavailable.' });
   }
 }

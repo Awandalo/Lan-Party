@@ -41,9 +41,9 @@ const scenarios = [
   ['empty comparison', [], 'full'],
 ];
 for (const [label, paths, mode] of scenarios) {
-  test(label + ': expected ' + mode, () => assert.equal(classify(paths, dev).mode, mode));
+  void test(label + ': expected ' + mode, () => assert.equal(classify(paths, dev).mode, mode));
 }
-test('main PR, main push, manual and unknown event always require full', () => {
+void test('main PR, main push, manual and unknown event always require full', () => {
   for (const options of [
     { event: 'pull_request', baseBranch: 'main' },
     { event: 'push', ref: 'refs/heads/main' },
@@ -52,18 +52,18 @@ test('main PR, main push, manual and unknown event always require full', () => {
   ]) {assert.equal(classify(['README.md'], options).mode, 'full');}
   assert.equal(classify(['README.md'], { ...dev, diffAvailable: false }).mode, 'full');
 });
-test('all sensitive and unmapped tracked paths default to full', () => {
+void test('all sensitive and unmapped tracked paths default to full', () => {
   const paths = execFileSync('git', ['ls-files', '-z', 'worker', 'migrations', '.github', 'src/lib', 'src/components', 'src/pages'],
     { encoding: 'utf8' }).split('\0').filter(Boolean);
   const publicPaths = new Set(['src/pages/Home.tsx', 'src/pages/Events.tsx', 'src/lib/content.ts',
     'src/components/Footer.tsx', 'src/components/Footer.css']);
   for (const path of paths) {if (!publicPaths.has(path)) {assert.equal(classify([path], dev).mode, 'full', path);}}
 });
-test('invalid/ambiguous inventories fail closed', () => {
+void test('invalid/ambiguous inventories fail closed', () => {
   for (const paths of [null, ['../README.md'], ['/README.md'], [String.raw`a\b`], ['a\nb'], ['a//b'], ['a/./b']])
     {assert.throws(() => classify(paths, dev));}
 });
-test('completion enforces success and explicit omissions for every plan', () => {
+void test('completion enforces success and explicit omissions for every plan', () => {
   for (const mode of ['docs', 'frontend', 'full']) {
     const selected = mode === 'docs' ? ['policy', 'docs'] :
       mode === 'frontend' ? ['policy', 'install', 'lint', 'ui', 'types', 'build'] :
@@ -80,7 +80,7 @@ test('completion enforces success and explicit omissions for every plan', () => 
   }
   assert.throws(() => verifyCompletion({}, {}));
 });
-test('document checks validate encoding, local targets, deletions and disallow non-doc paths', () => {
+void test('document checks validate encoding, local targets, deletions and disallow non-doc paths', () => {
   const root = mkdtempSync(join(tmpdir(), 'lan-ci-docs-'));
   try {
     writeFileSync(join(root, 'TODO.md'), '# Tasks');
@@ -95,7 +95,7 @@ test('document checks validate encoding, local targets, deletions and disallow n
     assert.throws(() => checkDocuments(['src/App.tsx'], root));
   } finally { rmSync(root, { recursive: true }); }
 });
-test('real Git multi-commit, rename/deletion, unavailable history and CLI completion', () => {
+void test('real Git multi-commit, rename/deletion, unavailable history and CLI completion', () => {
   const root = mkdtempSync(join(tmpdir(), 'lan-ci-git-'));
   const git = (...args) => execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {
     cwd: root, encoding: 'utf8',
@@ -151,7 +151,7 @@ test('real Git multi-commit, rename/deletion, unavailable history and CLI comple
 });
 
 // Keep this dependency-free: the policy suite runs before npm ci.
-test('workflow preserves required context, trigger coverage and mandatory completion gate', () => {
+void test('workflow preserves required context, trigger coverage and mandatory completion gate', () => {
   const yaml = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   assert.match(yaml, /^name: CI$/m);
   assert.match(yaml, / {2}frontend:\n(?: {4}#.*\n)* {4}name: TypeScript and build/);
@@ -170,7 +170,7 @@ test('workflow preserves required context, trigger coverage and mandatory comple
   assert.doesNotMatch(yaml, /wrangler deploy|secrets\./);
 });
 
-test('symlinks, submodules, executable files and truncated Git inventories cannot select reduced coverage', () => {
+void test('symlinks, submodules, executable files and truncated Git inventories cannot select reduced coverage', () => {
   const sha = 'a'.repeat(40);
   const diff = (mode) => ':' + mode + ' 100644 ' + sha + ' ' + sha + ' M\0README.md\0';
   assert.deepEqual(regularDiffPaths(diff('100644')), ['README.md']);

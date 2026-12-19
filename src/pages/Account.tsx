@@ -32,7 +32,7 @@ export default function Account() {
       <section aria-labelledby="account-polls"><h2 id="account-polls">Upcoming polls</h2><p>Help shape the next LAN with your vote.</p><Link className="button button-secondary" to="/news?polls=open">View open polls →</Link></section>
       <section aria-labelledby="account-news"><h2 id="account-news">Latest news</h2><p>Read the latest announcements and updates from the crew.</p><Link className="button button-secondary" to="/news">Read news →</Link></section>
     </div>
-    {!session.emailVerified && <button className="button" onClick={()=>void resendVerification()} disabled={busy}>Request verification email</button>}
+    {!session.emailVerified && <button type="submit" className="button" onClick={()=>void resendVerification()} disabled={busy}>Request verification email</button>}
     <p role="status" aria-live="polite">{feedback}</p>
   </div></section>;
 }

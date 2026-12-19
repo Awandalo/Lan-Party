@@ -98,7 +98,7 @@ before(async () => {
 
 after(async () => { await simulator?.dispose(); });
 
-test('five migrations apply with STRICT registration tables, expected columns and keys', async () => {
+void test('five migrations apply with STRICT registration tables, expected columns and keys', async () => {
   for (const [table, fields, keys] of [
     ['registrations', { id:'TEXT', user_id:'TEXT', event_id:'TEXT', status:'TEXT', registered_at:'INTEGER', cancelled_at:'INTEGER', created_at:'INTEGER', updated_at:'INTEGER' }, ['id']],
     ['registration_days', { registration_id:'TEXT', event_id:'TEXT', event_day_id:'TEXT', selected_at:'INTEGER' }, ['registration_id','event_day_id']],
@@ -111,17 +111,17 @@ test('five migrations apply with STRICT registration tables, expected columns an
   }
 });
 
-test('migration seeds no registrations, selected days or participant profiles', async () => {
+void test('migration seeds no registrations, selected days or participant profiles', async () => {
   for (const table of ['registrations','registration_days']) {assert.equal(await db.prepare(`SELECT count(*) AS total FROM ${table}`).first('total'), 0);}
   assert.equal(await db.prepare('SELECT count(*) AS total FROM users').first('total'), 1);
 });
 
-test('valid registrations default to registered with null cancellation', async () => {
+void test('valid registrations default to registered with null cancellation', async () => {
   const value = await createRegistration();
   assert.deepEqual(await db.prepare('SELECT status, cancelled_at FROM registrations WHERE id = ?').bind(value.id).first(), { status:'registered', cancelled_at:null });
 });
 
-test('duplicate user/event and registration IDs are rejected on insert and update', async () => {
+void test('duplicate user/event and registration IDs are rejected on insert and update', async () => {
   const first = await createRegistration();
   await assert.rejects(insert('registrations', { ...first, id:randomUUID() }), /UNIQUE constraint failed/);
   await assert.rejects(insert('registrations', await registration({ id:first.id })), /UNIQUE constraint failed/);
@@ -130,7 +130,7 @@ test('duplicate user/event and registration IDs are rejected on insert and updat
   await insert('registrations', { ...first, id:randomUUID(), event_id:events[1] });
 });
 
-test('invalid registration statuses fail on insert and update', async () => {
+void test('invalid registration statuses fail on insert and update', async () => {
   const value = await createRegistration();
   for (const status of ['pending','', 'REGISTERED']) {
     await assert.rejects(insert('registrations', await registration({ status })), /CHECK constraint failed/);
@@ -138,7 +138,7 @@ test('invalid registration statuses fail on insert and update', async () => {
   }
 });
 
-test('required fields reject null, blanks and missing nondefaulted values', async () => {
+void test('required fields reject null, blanks and missing nondefaulted values', async () => {
   const values = await registration();
   const parent = await createRegistration();
   for (const [table, fixture] of [['registrations',values], ['registration_days',selection(parent)]]) {
@@ -155,7 +155,7 @@ test('required fields reject null, blanks and missing nondefaulted values', asyn
   }
 });
 
-test('timestamp types, nonnegative values and ordering are enforced', async () => {
+void test('timestamp types, nonnegative values and ordering are enforced', async () => {
   const parent = await createRegistration();
   for (const field of ['registered_at','cancelled_at','created_at','updated_at']) {
     for (const invalid of [-1,1.5,'invalid']) {await assert.rejects(insert('registrations', await registration({ [field]:invalid })), /CHECK constraint failed|cannot store/);}
@@ -167,7 +167,7 @@ test('timestamp types, nonnegative values and ordering are enforced', async () =
   for (const selected_at of [-1,1.5,'invalid']) {await assert.rejects(insert('registration_days',selection(parent,{ selected_at })), /CHECK constraint failed|cannot store/);}
 });
 
-test('registration status and cancellation timestamp must agree on insert and update', async () => {
+void test('registration status and cancellation timestamp must agree on insert and update', async () => {
   for (const overrides of [{ status:'cancelled' },{ status:'registered',cancelled_at:timestamp }]) {
     await assert.rejects(insert('registrations',await registration(overrides)), /CHECK constraint failed/);
   }
@@ -176,7 +176,7 @@ test('registration status and cancellation timestamp must agree on insert and up
   await assert.rejects(db.prepare('UPDATE registrations SET cancelled_at = ? WHERE id = ?').bind(timestamp,value.id).run(), /CHECK constraint failed/);
 });
 
-test('invalid user/event references fail on INSERT and UPDATE', async () => {
+void test('invalid user/event references fail on INSERT and UPDATE', async () => {
   const value = await createRegistration();
   for (const field of ['user_id','event_id']) {
     await assert.rejects(insert('registrations',await registration({ [field]:randomUUID() })), /FOREIGN KEY constraint failed/);
@@ -184,7 +184,7 @@ test('invalid user/event references fail on INSERT and UPDATE', async () => {
   }
 });
 
-test('multiple selected days from the same event are accepted and duplicates fail', async () => {
+void test('multiple selected days from the same event are accepted and duplicates fail', async () => {
   const value = await createRegistration();
   for (const event_day_id of days[0]) {await insert('registration_days',selection(value,{ event_day_id }));}
   assert.equal(await db.prepare('SELECT count(*) AS total FROM registration_days WHERE registration_id = ?').bind(value.id).first('total'),2);
@@ -193,13 +193,13 @@ test('multiple selected days from the same event are accepted and duplicates fai
     .bind(days[0][0],value.id,days[0][1]).run(), /UNIQUE constraint failed/);
 });
 
-test('cross-event day selections and mismatched registration/event pairs fail', async () => {
+void test('cross-event day selections and mismatched registration/event pairs fail', async () => {
   const value = await createRegistration();
   await assert.rejects(insert('registration_days',selection(value,{ event_day_id:days[1][0] })), /FOREIGN KEY constraint failed/);
   await assert.rejects(insert('registration_days',selection(value,{ event_id:events[1],event_day_id:days[1][0] })), /FOREIGN KEY constraint failed/);
 });
 
-test('invalid and cross-event composite references fail on INSERT and UPDATE', async () => {
+void test('invalid and cross-event composite references fail on INSERT and UPDATE', async () => {
   const value = await createRegistration();
   for (const field of ['registration_id','event_id','event_day_id']) {
     await assert.rejects(insert('registration_days',selection(value,{ [field]:randomUUID() })), /FOREIGN KEY constraint failed/);
@@ -215,7 +215,7 @@ test('invalid and cross-event composite references fail on INSERT and UPDATE', a
   await assert.rejects(db.prepare('UPDATE registration_days SET registration_id = ? WHERE registration_id = ?').bind(other.id,value.id).run(), /FOREIGN KEY constraint failed/);
 });
 
-test('referenced users/events, registrations and event days restrict deletion and key updates', async () => {
+void test('referenced users/events, registrations and event days restrict deletion and key updates', async () => {
   const value = await createRegistration();
   await insert('registration_days',selection(value));
   for (const [table,id] of [['users',value.user_id],['events',value.event_id],['registrations',value.id],['event_days',days[0][0]]]) {
@@ -226,7 +226,7 @@ test('referenced users/events, registrations and event days restrict deletion an
   await assert.rejects(db.prepare('UPDATE event_days SET event_id = ? WHERE id = ?').bind(events[1],days[0][0]).run(), /FOREIGN KEY constraint failed|UNIQUE constraint failed/);
 });
 
-test('supporting indexes cover composite parents, event/status, user and reverse day lookups', async () => {
+void test('supporting indexes cover composite parents, event/status, user and reverse day lookups', async () => {
   for (const [index,columns] of Object.entries({ registrations_event_status_idx:['event_id','status'], registrations_status_idx:['status'],
     registration_days_event_day_event_idx:['event_day_id','event_id'] })) {
     assert.deepEqual((await db.prepare(`PRAGMA index_info(${index})`).all()).results.map((value) => value.name),columns);
@@ -238,7 +238,7 @@ test('supporting indexes cover composite parents, event/status, user and reverse
   for (const expected of [['id'],['user_id','event_id'],['id','event_id']]) {assert.ok(uniqueKeys.some((actual) => JSON.stringify(actual)===JSON.stringify(expected)));}
 });
 
-test('composite foreign keys pair both parent columns with restrictive actions', async () => {
+void test('composite foreign keys pair both parent columns with restrictive actions', async () => {
   const keys=(await db.prepare('PRAGMA foreign_key_list(registration_days)').all()).results;
   assert.equal(keys.length,4);
   for (const [parent,columns] of [['registrations',['registration_id','event_id']],['event_days',['event_day_id','event_id']]]) {
@@ -250,7 +250,7 @@ test('composite foreign keys pair both parent columns with restrictive actions',
   }
 });
 
-test('cancellation retains selections and re-registration reuses the ID and original registration time', async () => {
+void test('cancellation retains selections and re-registration reuses the ID and original registration time', async () => {
   const value=await createRegistration();
   await insert('registration_days',selection(value));
   await db.prepare("UPDATE registrations SET status = 'cancelled', cancelled_at = ?, updated_at = ? WHERE id = ?")
@@ -269,7 +269,7 @@ test('cancellation retains selections and re-registration reuses the ID and orig
   assert.equal(await db.prepare('SELECT event_day_id FROM registration_days WHERE registration_id = ?').bind(value.id).first('event_day_id'),days[0][1]);
 });
 
-test('active attendance counts exclude retained cancelled selections and restore the same registration', async () => {
+void test('active attendance counts exclude retained cancelled selections and restore the same registration', async () => {
   // Isolate the whole-event count from registrations created by other tests.
   const eventId = randomUUID();
   const selectedDays = [randomUUID(), randomUUID()];
@@ -317,7 +317,7 @@ test('active attendance counts exclude retained cancelled selections and restore
   assert.equal(await db.prepare('PRAGMA quick_check').first('quick_check'), 'ok');
 });
 
-test('failed atomic day replacement rolls back and preserves existing selections', async () => {
+void test('failed atomic day replacement rolls back and preserves existing selections', async () => {
   const value=await createRegistration();
   await insert('registration_days',selection(value));
   await assert.rejects(db.batch([
@@ -327,14 +327,14 @@ test('failed atomic day replacement rolls back and preserves existing selections
   assert.equal(await db.prepare('SELECT event_day_id FROM registration_days WHERE registration_id = ?').bind(value.id).first('event_day_id'),days[0][0]);
 });
 
-test('all eleven prior schemas and fictional records remain intact', async () => {
+void test('all eleven prior schemas and fictional records remain intact', async () => {
   assert.deepEqual(await previousSchema(),originalSchema);
   for (const [table,{ keys,rows }] of originalRecords) {for (const row of rows) {
     assert.deepEqual(await db.prepare(`SELECT * FROM ${table} WHERE ${keys.map((key) => `${key} = ?`).join(' AND ')}`).bind(...keys.map((key) => row[key])).first(),row);
   }}
 });
 
-test('foreign-key enforcement remains active with no violations and quick_check ok', async () => {
+void test('foreign-key enforcement remains active with no violations and quick_check ok', async () => {
   assert.equal(await db.prepare('PRAGMA foreign_keys').first('foreign_keys'),1);
   assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results,[]);
   assert.equal(await db.prepare('PRAGMA quick_check').first('quick_check'),'ok');

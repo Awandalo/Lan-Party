@@ -50,7 +50,7 @@ async function local(run,trusted=true,enabled=true){
  }finally{await instance.dispose();}
 }
 
-test('Phase 5 production gate denies disabled activation, default bundles and noncanonical origins',async()=>{
+void test('Phase 5 production gate denies disabled activation, default bundles and noncanonical origins',async()=>{
  const id='20000000-0000-4000-8000-000000000001';
  for(const [trusted,enabled] of [[false,true],[true,false]]){await local(async f=>{
   const admin=await f.user(true);for(const path of ['events','events/'+id,'event-registration/'+id,'event-participants/'+id,'event-review/'+id,'event-finance/'+id+'/manage','manage/events','manage/locations']){assert.equal((await f.request(path,admin)).status,404,path);}
@@ -58,7 +58,7 @@ test('Phase 5 production gate denies disabled activation, default bundles and no
  await local(async f=>{const admin=await f.user(true);for(const base of ['https://dev.lan-party.club','https://lan-party.club','https://lan-party.servok.workers.dev']){assert.equal((await f.request('events',admin,undefined,{'X-Forwarded-Host':'www.lan-party.club'},base)).status,404);}});
 });
 
-test('production event flow preserves privacy, closure locks and explicit recipient-scoped email receipts',()=>local(async f=>{
+void test('production event flow preserves privacy, closure locks and explicit recipient-scoped email receipts',()=>local(async f=>{
  const admin=await f.user(true),member=await f.user(),other=await f.user(),location=randomUUID();
  const caps=await f.request('manage/capabilities',admin);assert.equal(caps.status,200);assert.ok((await caps.json()).sections.includes('locations'));
  assert.equal((await f.request('manage/locations',member)).status,403);assert.equal((await f.request('manage/events')).status,401);
@@ -87,7 +87,7 @@ test('production event flow preserves privacy, closure locks and explicit recipi
  await assert.rejects(f.sql('UPDATE event_bills SET total_cents=1 WHERE event_id=?',id).run(),/immutable/);
 }));
 
-test('production event emails require activation, exact event paths and preserve authentication delivery',async()=>{
+void test('production event emails require activation, exact event paths and preserve authentication delivery',async()=>{
  const id='20000000-0000-4000-8000-000000000001',mail={purpose:'event-registration',to:'fictional@example.test',url:origin+'/events/'+id,expiresAt:Math.floor(Date.now()/1000)+600,idempotencyKey:randomUUID()};
  await local(async f=>{
   for(const url of [origin+'/verify-email',origin+'/events/'+id+'/registration',origin+'/events/'+id+'#x','https://dev.lan-party.club/events/'+id]){assert.equal((await f.request('fixture-email',null,{...mail,url})).status,503);}
@@ -98,7 +98,7 @@ test('production event emails require activation, exact event paths and preserve
  await local(async f=>{assert.equal((await f.request('fixture-email',null,mail)).status,503);const auth={...mail,purpose:'email-verification',url:origin+'/verify-email#fictional'};assert.equal((await f.request('fixture-email',null,auth)).status,200);},true,false);
 });
 
-test('public event UI follows the canonical DEV/PROD presentation gate',async()=>{
+void test('public event UI follows the canonical DEV/PROD presentation gate',async()=>{
  const previous=globalThis.window;
  try{for(const flag of ['', 'hosted-dev','hosted-prod']){
   const code=(await build({stdin:{resolveDir:process.cwd(),contents:"export {PUBLIC_EVENTS_AVAILABLE} from './src/lib/public-events';"},bundle:true,packages:'external',write:false,format:'cjs',platform:'node',define:{'import.meta.env.DEV':'false','import.meta.env.VITE_AUTH_MODE':JSON.stringify(flag)}})).outputFiles[0].text;

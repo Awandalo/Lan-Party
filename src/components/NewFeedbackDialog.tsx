@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {FeedbackFailure,useFeedback} from '../lib/feedback';
+import {FeedbackFailureError,useFeedback,validFeedbackCreation} from '../lib/feedback';
 import {feedbackPrivacy} from './FeedbackDisplay';
 import '../CSS/Roles_style.css';
 
@@ -14,10 +14,11 @@ export default function NewFeedbackDialog({onClose,onCreated}:{onClose:(attempte
   if(sending.current||!title.trim()||!description.trim()){return;}
   attempted.current=true;sending.current=true;setPending(true);setError('');
   try{
-   const result=await request<{requestId:string}>('/api/feedback/requests',{operationId:operation.current,kind,title,description});
+   const result=await request('/api/feedback/requests',{operationId:operation.current,kind,title,description});
+   if(!validFeedbackCreation(result)){throw new FeedbackFailureError('Invalid feedback response.',true);}
    if(!active.current){return;}
    refresh();onCreated(result.requestId);
-  }catch(error_){if(active.current){setError((error_ as Error).message);setUncertain(error_ instanceof FeedbackFailure&&error_.uncertain);}}
+  }catch(error_){if(active.current){setError(error_ instanceof Error?error_.message:'Feedback could not be submitted.');setUncertain(error_ instanceof FeedbackFailureError&&error_.uncertain);}}
   finally{sending.current=false;if(active.current){setPending(false);}}
  }
  return <dialog ref={dialog} className="role-wizard feedback-dialog" aria-labelledby="feedback-create-heading"
@@ -32,7 +33,7 @@ export default function NewFeedbackDialog({onClose,onCreated}:{onClose:(attempte
     <small>For bugs, describe what you expected, what happened and how to reproduce it. For features, explain the benefit.</small>
    </fieldset>
    <p className="feedback-status" role="status">{error}</p>
-   <div className="wizard-actions"><button type="button" className="button button-secondary" disabled={pending} onClick={()=>dialog.current?.close()}>Cancel</button><button className="button" disabled={pending||!title.trim()||!description.trim()}>{pending?'Submitting…':uncertain?'Retry same submission':'Submit request'}</button></div>
+   <div className="wizard-actions"><button type="button" className="button button-secondary" disabled={pending} onClick={()=>dialog.current?.close()}>Cancel</button><button type="submit" className="button" disabled={pending||!title.trim()||!description.trim()}>{pending?'Submitting…':uncertain?'Retry same submission':'Submit request'}</button></div>
   </form>
  </dialog>;
 }

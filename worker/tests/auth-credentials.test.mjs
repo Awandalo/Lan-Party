@@ -81,7 +81,7 @@ before(async () => {
 
 after(async () => { await simulator?.dispose(); });
 
-test('all migrations apply in order with strict auth tables and expected column types', async () => {
+void test('all migrations apply in order with strict auth tables and expected column types', async () => {
   assert.deepEqual((await db.prepare("SELECT name, strict FROM pragma_table_list WHERE name IN ('user_auth_providers', 'user_password_credentials') ORDER BY name").all()).results,
     [{ name: 'user_auth_providers', strict: 1 }, { name: 'user_password_credentials', strict: 1 }]);
   for (const [table, expected] of Object.entries({
@@ -93,14 +93,14 @@ test('all migrations apply in order with strict auth tables and expected column 
   }
 });
 
-test('valid Google linkage succeeds with optional last login', async () => {
+void test('valid Google linkage succeeds with optional last login', async () => {
   const value = identity(await createUser());
   await insert('user_auth_providers', value);
   assert.equal(await db.prepare('SELECT last_login_at FROM user_auth_providers WHERE id = ?').bind(value.id).first('last_login_at'), null);
   await db.prepare('UPDATE user_auth_providers SET last_login_at = ? WHERE id = ?').bind(timestamp + 1, value.id).run();
 });
 
-test('duplicate external identity cannot link to the same or another user', async () => {
+void test('duplicate external identity cannot link to the same or another user', async () => {
   const value = identity(await createUser());
   await insert('user_auth_providers', value);
   for (const user_id of [value.user_id, await createUser()]) {
@@ -109,7 +109,7 @@ test('duplicate external identity cannot link to the same or another user', asyn
   await assert.rejects(insert('user_auth_providers', identity(value.user_id, { id: value.id })), /UNIQUE constraint failed/);
 });
 
-test('updating an external identity to duplicate another identity is rejected', async () => {
+void test('updating an external identity to duplicate another identity is rejected', async () => {
   const existing = identity(await createUser());
   const target = identity(await createUser(), { identity_namespace: 'https://issuer.example.test' });
   await insert('user_auth_providers', existing);
@@ -120,7 +120,7 @@ test('updating an external identity to duplicate another identity is rejected', 
     { ...target, last_login_at: null });
 });
 
-test('multiple subjects and distinct namespaces can link to one user', async () => {
+void test('multiple subjects and distinct namespaces can link to one user', async () => {
   const userId = await createUser();
   const value = identity(userId);
   await insert('user_auth_providers', value);
@@ -130,7 +130,7 @@ test('multiple subjects and distinct namespaces can link to one user', async () 
   assert.equal(await db.prepare('SELECT count(*) AS total FROM user_auth_providers WHERE user_id = ?').bind(userId).first('total'), 3);
 });
 
-test('invalid user foreign keys are rejected on insert and update', async () => {
+void test('invalid user foreign keys are rejected on insert and update', async () => {
   for (const [table, fixture] of [['user_auth_providers', identity], ['user_password_credentials', password]]) {
     await assert.rejects(insert(table, fixture(randomUUID())), /FOREIGN KEY constraint failed/);
     const userId = await createUser();
@@ -139,20 +139,20 @@ test('invalid user foreign keys are rejected on insert and update', async () => 
   }
 });
 
-test('user profiles remain valid without either authentication method', async () => {
+void test('user profiles remain valid without either authentication method', async () => {
   const userId = await createUser();
   for (const table of ['user_auth_providers', 'user_password_credentials']) {
     assert.equal(await db.prepare(`SELECT count(*) AS total FROM ${table} WHERE user_id = ?`).bind(userId).first('total'), 0);
   }
 });
 
-test('Google-only profiles need no password credential', async () => {
+void test('Google-only profiles need no password credential', async () => {
   const userId = await createUser();
   await insert('user_auth_providers', identity(userId));
   assert.equal(await db.prepare('SELECT count(*) AS total FROM user_password_credentials WHERE user_id = ?').bind(userId).first('total'), 0);
 });
 
-test('password-only profiles need no external provider and can later link Google', async () => {
+void test('password-only profiles need no external provider and can later link Google', async () => {
   const userId = await createUser();
   await insert('user_password_credentials', password(userId));
   assert.equal(await db.prepare('SELECT count(*) AS total FROM user_auth_providers WHERE user_id = ?').bind(userId).first('total'), 0);
@@ -161,13 +161,13 @@ test('password-only profiles need no external provider and can later link Google
   assert.equal(await db.prepare('SELECT count(*) AS total FROM user_password_credentials WHERE user_id = ?').bind(userId).first('total'), 1);
 });
 
-test('only one password credential per user is accepted', async () => {
+void test('only one password credential per user is accepted', async () => {
   const userId = await createUser();
   await insert('user_password_credentials', password(userId));
   await assert.rejects(insert('user_password_credentials', password(userId)), /UNIQUE constraint failed/);
 });
 
-test('updating an existing password hash to an empty or whitespace-only value is rejected', async () => {
+void test('updating an existing password hash to an empty or whitespace-only value is rejected', async () => {
   const value = password(await createUser());
   await insert('user_password_credentials', value);
   for (const blank of ['', '   ', '\t\r\n']) {
@@ -178,7 +178,7 @@ test('updating an existing password hash to an empty or whitespace-only value is
   }
 });
 
-test('required fields reject null or omission and text rejects blanks', async () => {
+void test('required fields reject null or omission and text rejects blanks', async () => {
   for (const [table, fixture] of [['user_auth_providers', identity], ['user_password_credentials', password]]) {
     const values = fixture(await createUser());
     for (const column of (await db.prepare(`PRAGMA table_info(${table})`).all()).results.filter((column) => column.notnull)) {
@@ -195,11 +195,11 @@ test('required fields reject null or omission and text rejects blanks', async ()
   }
 });
 
-test('password is not an external provider entry', async () => {
+void test('password is not an external provider entry', async () => {
   await assert.rejects(insert('user_auth_providers', identity(await createUser(), { provider: 'password' })), /CHECK constraint failed/);
 });
 
-test('timestamp types and temporal ordering are enforced', async () => {
+void test('timestamp types and temporal ordering are enforced', async () => {
   for (const [table, fixture, fields] of [
     ['user_auth_providers', identity, ['linked_at', 'last_login_at']],
     ['user_password_credentials', password, ['password_changed_at', 'created_at', 'updated_at']],
@@ -218,7 +218,7 @@ test('timestamp types and temporal ordering are enforced', async () => {
   await insert('user_password_credentials', password(await createUser(), { password_changed_at: timestamp + 1, updated_at: timestamp + 2 }));
 });
 
-test('referenced users cannot be deleted or have IDs changed', async () => {
+void test('referenced users cannot be deleted or have IDs changed', async () => {
   for (const [table, fixture] of [['user_auth_providers', identity], ['user_password_credentials', password]]) {
     const userId = await createUser();
     await insert(table, fixture(userId));
@@ -227,7 +227,7 @@ test('referenced users cannot be deleted or have IDs changed', async () => {
   }
 });
 
-test('existing event and account schema and records remain intact', async () => {
+void test('existing event and account schema and records remain intact', async () => {
   assert.deepEqual(await existingSchema(), originalSchema);
   for (const [table, expected] of originalRecords) {
     const actual = table === 'users'
@@ -237,7 +237,7 @@ test('existing event and account schema and records remain intact', async () => 
   }
 });
 
-test('indexes and restrictive foreign keys exist with healthy database integrity', async () => {
+void test('indexes and restrictive foreign keys exist with healthy database integrity', async () => {
   assert.deepEqual((await db.prepare('PRAGMA index_info(user_auth_providers_user_id_idx)').all()).results.map((column) => column.name), ['user_id']);
   for (const table of ['user_auth_providers', 'user_password_credentials']) {
     const keys = (await db.prepare(`PRAGMA foreign_key_list(${table})`).all()).results;

@@ -1,3 +1,4 @@
+import type {JsonObject} from '../src/lib/json-value';
 import { hasAsciiControl } from '../src/lib/ascii-control';
 import {administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
@@ -6,6 +7,11 @@ import {UUID} from './role-administration';
 export class LocationError extends Error {constructor(public status:number,message:string){super(message);}}
 export const locationColumns=`id,name,address_line AS addressLine,postal_code AS postalCode,city,country_code AS countryCode,
  public_description AS instructions,is_active AS active,capacity,default_rental_cents AS rentalCents,directions_url AS directionsUrl,revision`;
+export interface LocationRow {
+ id:string;name:string;addressLine:string|null;postalCode:string|null;city:string|null;countryCode:string|null;
+ instructions:string|null;active:number;capacity:number|null;rentalCents:number;directionsUrl:string|null;revision:number;
+}
+const contentFields=['name','addressLine','postalCode','city','countryCode','instructions','capacity','rentalCents','directionsUrl'] as const;
 export async function locationsReady(db:D1Database){
  const row=await db.prepare(`SELECT (SELECT count(*) FROM pragma_table_info('locations') WHERE name IN ('capacity','default_rental_cents','directions_url','revision')) AS columns,
  (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='location_activity') AS logs`).first<{columns:number;logs:number}>();
@@ -15,7 +21,7 @@ function text(value:unknown,max:number,required=false,multiline=false){
  if(typeof value!=='string'){throw new LocationError(400,'Invalid location fields');}
  const v=value.trim();if(v.length>max||required&&!v|| hasAsciiControl(v,multiline)){throw new LocationError(400,'Invalid location fields');}return v||null;
 }
-export function locationDraft(raw:Record<string,unknown>){
+export function locationDraft(raw:JsonObject){
  const name=text(raw.name,120,true),address=text(raw.addressLine,200),postal=text(raw.postalCode,30),city=text(raw.city,100),country=text(raw.countryCode,2),instructions=text(raw.instructions,8000,false,true),directions=text(raw.directionsUrl,2048);
  if(country&&!/^[A-Z]{2}$/.test(country)){throw new LocationError(400,'Use a two-letter uppercase country code');}
  if(raw.capacity!==null&&(!Number.isSafeInteger(raw.capacity)||Number(raw.capacity)<1||Number(raw.capacity)>100_000)){throw new LocationError(400,'Capacity must be a positive whole number');}
@@ -34,21 +40,21 @@ const actor=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id
  AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.created_at<=unixepoch() AND s.expires_at>unixepoch()
  AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) AND ${mfaSessionCondition}
  AND (${administratorPredicate()} OR ${grant}))`;
-export async function writeLocation(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
+export async function writeLocation(db:D1Database,userId:string,digest:string,raw:JsonObject){
  const allowed=new Set(['action','id','revision','operationId','name','addressLine','postalCode','city','countryCode','instructions','capacity','rentalCents','directionsUrl']);
  if(Object.keys(raw).some(k=>!allowed.has(k))||!UUID.test(String(raw.operationId))||!['create','update','archive','restore'].includes(String(raw.action))){throw new LocationError(400,'Invalid location request');}
  const create=raw.action==='create',id=create?crypto.randomUUID():String(raw.id),revision=raw.revision;
  if(!UUID.test(id)||!create&&(!Number.isSafeInteger(revision)||Number(revision)<0)){throw new LocationError(400,'Invalid location revision');}
- const current=create?null:await db.prepare(`SELECT ${locationColumns} FROM locations WHERE id=?`).bind(id).first<Record<string,unknown>>();
+ const current=create?null:await db.prepare(`SELECT ${locationColumns} FROM locations WHERE id=?`).bind(id).first<LocationRow>();
  if(!create&&!current){throw new LocationError(404,'Location not found');}
  const editing=create||raw.action==='update',values=editing?locationDraft(raw):null;
- const fields=create?['name']:editing?['name','addressLine','postalCode','city','countryCode','instructions','capacity','rentalCents','directionsUrl'].filter((k,i)=>(current?.[k]??null)!==values![i]):['active'];
+ const fields=create?['name']:values?contentFields.filter((k,i)=>(current?.[k]??null)!==values[i]):['active'];
  if(!create&&(!fields.length||raw.action==='archive'&&current?.active===0||raw.action==='restore'&&current?.active===1)){throw new LocationError(409,'No changes to save');}
  const guard=create?`(SELECT count(*) FROM locations)<200`:'EXISTS(SELECT 1 FROM locations WHERE id=? AND revision=?)';
- const mutation=create?db.prepare(`INSERT INTO locations(id,name,address_line,postal_code,city,country_code,public_description,capacity,default_rental_cents,directions_url,created_at,updated_at)
- SELECT ?,?,?,?,?,?,?,?,?,?,unixepoch(),unixepoch() WHERE ${actor} AND ${guard}`).bind(id,...values!,userId,digest)
- :editing?db.prepare(`UPDATE locations SET name=?,address_line=?,postal_code=?,city=?,country_code=?,public_description=?,capacity=?,default_rental_cents=?,directions_url=?,revision=revision+1,updated_at=unixepoch()
- WHERE id=? AND revision=? AND ${actor}`).bind(...values!,id,revision,userId,digest)
+ const mutation=values?(create?db.prepare(`INSERT INTO locations(id,name,address_line,postal_code,city,country_code,public_description,capacity,default_rental_cents,directions_url,created_at,updated_at)
+ SELECT ?,?,?,?,?,?,?,?,?,?,unixepoch(),unixepoch() WHERE ${actor} AND ${guard}`).bind(id,...values,userId,digest)
+ :db.prepare(`UPDATE locations SET name=?,address_line=?,postal_code=?,city=?,country_code=?,public_description=?,capacity=?,default_rental_cents=?,directions_url=?,revision=revision+1,updated_at=unixepoch()
+ WHERE id=? AND revision=? AND ${actor}`).bind(...values,id,revision,userId,digest))
  :db.prepare(`UPDATE locations SET is_active=?,revision=revision+1,updated_at=unixepoch() WHERE id=? AND revision=? AND ${actor}`).bind(raw.action==='restore'?1:0,id,revision,userId,digest);
  try{
   await db.batch([mutation,db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('Location conflict') END"),

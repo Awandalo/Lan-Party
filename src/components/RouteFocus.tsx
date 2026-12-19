@@ -25,6 +25,7 @@ export function administrationDocumentTitle(pathname:string,heading?:string){
 export default function RouteFocus() {
   const { pathname } = useLocation();
   const {status,administration}=useAuth();
+  const sections=administration?.sections.join(',');
   const previousPath = useRef(pathname);
 
   useEffect(() => {
@@ -40,7 +41,7 @@ export default function RouteFocus() {
       window.scrollTo(0, 0);
       previousPath.current = pathname;
     }
-  }, [pathname,status,administration?.status,administration?.sections.join(',')]);
+  }, [pathname,status,administration?.status,sections]);
 
   return null;
 }

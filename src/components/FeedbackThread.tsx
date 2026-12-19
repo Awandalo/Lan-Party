@@ -1,13 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router';
-import {FeedbackFailure,feedbackLabel,useFeedback,useFeedbackRead} from '../lib/feedback';
+import {FeedbackFailureError,feedbackLabel,useFeedback,useFeedbackRead,validFeedbackDetail} from '../lib/feedback';
 import type {FeedbackDetail} from '../lib/feedback';
 import {formatMemberNumber} from '../lib/member-number';
 import {FeedbackDelta,FeedbackLabels,FeedbackState,feedbackPrivacy} from './FeedbackDisplay';
 import FeedbackAdminTools from './FeedbackAdminTools';
 
 export default function FeedbackThread({id,admin,prefix,onUpdated,onBusyChange}:{id:string;admin:boolean;prefix:string;onUpdated?:()=>void;onBusyChange?:(busy:boolean)=>void}){
- const api=(admin?'/api/manage/feedback/':'/api/feedback/requests/')+id,read=useFeedbackRead<FeedbackDetail>(api),{request,refresh}=useFeedback();
+ const api=(admin?'/api/manage/feedback/':'/api/feedback/requests/')+id,read=useFeedbackRead(api,validFeedbackDetail),{request,refresh}=useFeedback();
  const [older,setOlder]=useState<FeedbackDetail['events']>([]),[before,setBefore]=useState<string|null>(null),[message,setMessage]=useState('');
  const [reply,setReply]=useState(''),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false);
  const op=useRef(crypto.randomUUID()),seen=useRef(''),active=useRef(false),sending=useRef(false);
@@ -26,13 +26,14 @@ export default function FeedbackThread({id,admin,prefix,onUpdated,onBusyChange}:
   try{
    await request(path,body);if(!active.current){return false;}
    refresh();setOlder([]);setBefore(null);read.reload();setUncertain(false);onUpdated?.();return true;
-  }catch(error){if(active.current){setMessage((error as Error).message);setUncertain(error instanceof FeedbackFailure&&error.uncertain);}return false;}
+  }catch(error){if(active.current){setMessage(error instanceof Error?error.message:'Feedback is unavailable.');setUncertain(error instanceof FeedbackFailureError&&error.uncertain);}return false;}
   finally{sending.current=false;if(active.current){setBusy(false);}}
  }
  async function olderMessages(){
-  if(sending.current||!data){return;}sending.current=true;setBusy(true);
-  try{const page=await request<FeedbackDetail>(api+'?before='+encodeURIComponent(before??data.nextBefore!));if(active.current){setOlder(old=>[...page.events,...old]);setBefore(page.nextBefore??'');}}
-  catch(error){if(active.current){setMessage((error as Error).message);}}
+  const cursor=before??data?.nextBefore;
+  if(sending.current||!cursor){return;}sending.current=true;setBusy(true);
+  try{const page=await request(api+'?before='+encodeURIComponent(cursor));if(!validFeedbackDetail(page)){throw new FeedbackFailureError('Invalid feedback response.');}if(active.current){setOlder(old=>[...page.events,...old]);setBefore(page.nextBefore??'');}}
+  catch(error){if(active.current){setMessage(error instanceof Error?error.message:'Feedback is unavailable.');}}
   finally{sending.current=false;if(active.current){setBusy(false);}}
  }
  return <>
@@ -47,12 +48,12 @@ export default function FeedbackThread({id,admin,prefix,onUpdated,onBusyChange}:
      {data.request.githubNumber&&<a href={'https://github.com/Awandalo/Lan-Party/issues/'+data.request.githubNumber} target="_blank" rel="noopener noreferrer">GitHub issue #{data.request.githubNumber} ↗</a>}
     </article>
     <section className="panel feedback-conversation" aria-label="Conversation"><h2>Conversation</h2>
-     {(before??data.nextBefore)&&<button className="button button-secondary" disabled={busy} onClick={()=>void olderMessages()}>Older messages</button>}
+     {(before??data.nextBefore)&&<button type="submit" className="button button-secondary" disabled={busy} onClick={()=>void olderMessages()}>Older messages</button>}
      {[...older,...data.events].map(event=><article className="feedback-event" key={event.sequence}><strong>{event.anonymized?'Former ':''}{event.actorKind==='administrator'?'Administrator':'Member'} · {feedbackLabel(event.kind)}</strong><small>{new Date(event.occurredAt*1000).toLocaleString()}</small>{event.body&&<p className="feedback-text">{event.body}</p>}{event.delta&&<FeedbackDelta text={event.delta}/>}</article>)}
     </section>
     <form className="panel feedback-form" onSubmit={e=>{e.preventDefault();void save(api+'/replies',{operationId:op.current,body:reply}).then(ok=>{if(ok&&active.current){setReply('');op.current=crypto.randomUUID();}});}}>
      <h2>Reply</h2><p>{admin?'Your reply is visible to the submitting member.':feedbackPrivacy}</p>
-     {!admin&&['completed','closed'].includes(data.request.progress)?<p>This request is read-only. An administrator can reopen it.</p>:<><label>Message<textarea required rows={4} maxLength={2000} disabled={busy||uncertain} value={reply} onChange={e=>{op.current=crypto.randomUUID();setReply(e.target.value);}}/></label><button className="button" disabled={busy||!reply.trim()}>{busy?'Sending…':uncertain?'Retry same reply':'Send reply'}</button></>}
+     {!admin&&['completed','closed'].includes(data.request.progress)?<p>This request is read-only. An administrator can reopen it.</p>:<><label>Message<textarea required rows={4} maxLength={2000} disabled={busy||uncertain} value={reply} onChange={e=>{op.current=crypto.randomUUID();setReply(e.target.value);}}/></label><button type="submit" className="button" disabled={busy||!reply.trim()}>{busy?'Sending…':uncertain?'Retry same reply':'Send reply'}</button></>}
     </form>
    </>}
    <p className="feedback-status" role="status">{message}</p>

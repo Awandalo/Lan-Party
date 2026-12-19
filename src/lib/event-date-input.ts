@@ -41,8 +41,9 @@ export function eventInputErrors(value:EventDateInput,original?:number){
  if(!/^\d{2}$/.test(value.minute)||Number(value.minute)>59){errors.minute='Choose minutes 00, 15, 30 or 45.';}
  if(!Object.values(errors).some(Boolean)){
   try{resolveEventInput(value,original);}catch(error){
-   if(!['00','15','30','45'].includes(value.minute)){errors.minute=(error as Error).message;}
-   else {errors.hour=errors.minute=(error as Error).message;}
+   const message=error instanceof Error?error.message:'Check the event time.';
+   if(!['00','15','30','45'].includes(value.minute)){errors.minute=message;}
+   else {errors.hour=errors.minute=message;}
   }
  }
  return errors;

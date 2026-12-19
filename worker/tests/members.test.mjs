@@ -57,7 +57,7 @@ const get=(f,path,u,headers={})=>f.request('manage/users'+path,u,undefined,{'X-L
 async function body(f,path,u){const r=await get(f,path,u);assert.equal(r.status,200,await r.clone().text());assert.equal(r.headers.get('cache-control'),'no-store');return r.json();}
 async function grant(f,u,code){await f.sql('DELETE FROM role_permissions').run();await f.sql("INSERT INTO role_permissions(role_id,permission_id,granted_at) SELECT r.id,p.id,0 FROM roles r,permissions p WHERE r.code='fixture_admin' AND p.code=?",code).run();}
 
-test('directory and detail require users.view, not shell access, role labels or other management grants',()=>local(async f=>{
+void test('directory and detail require users.view, not shell access, role labels or other management grants',()=>local(async f=>{
  const t=await target(f),ordinary=await f.user(),admin=await f.user({admin:true});
  for(const path of ['', '/'+t.id]){
   assert.equal((await get(f,path)).status,401);assert.equal((await get(f,path,ordinary)).status,403);
@@ -68,14 +68,14 @@ test('directory and detail require users.view, not shell access, role labels or 
  await f.sql("UPDATE roles SET is_active=0 WHERE code='read_staff'").run();assert.equal((await get(f,'',admin)).status,403);
  await f.sql("UPDATE roles SET is_active=1 WHERE code='read_staff'").run();await f.sql('UPDATE user_roles SET assigned_at=unixepoch()+3600 WHERE user_id=?',admin.id).run();assert.equal((await get(f,'',admin)).status,403);
 }));
-test('list has only approved columns; detail projects only approved private fields and queries do not mutate data',()=>local(async f=>{
+void test('list has only approved columns; detail projects only approved private fields and queries do not mutate data',()=>local(async f=>{
  const admin=await f.user({admin:true}),t=await target(f,{verified:false});
  const before=await f.sql('SELECT * FROM users WHERE id=?',t.id).first();
  const page=await body(f,'',admin);assert.equal(page.members.length,2);assert.deepEqual(Object.keys(page.members[0]).sort(),['memberNumber','nickname','roles','status','userId']);assert.equal(page.members.find(r=>r.userId===t.id).memberNumber,t.number);
  const detail=(await body(f,'/'+t.id,admin)).member;assert.deepEqual(Object.keys(detail).sort(),['achievementTitle','attendance','createdAt','email','firstName','lastName','memberNumber','nickname','prefix','roles','status','userId','verified']);assert.equal(detail.verified,false);assert.equal(detail.firstName,'Fictional');assert.equal(detail.prefix,null);
  assert.deepEqual(await f.sql('SELECT * FROM users WHERE id=?',t.id).first(),before);
 }));
-test('lifecycle filters distinguish disabled/deactivated/deleting; scrubbed names stay unavailable; reserved and tombstone rows never become accounts',()=>local(async f=>{
+void test('lifecycle filters distinguish disabled/deactivated/deleting; scrubbed names stay unavailable; reserved and tombstone rows never become accounts',()=>local(async f=>{
  const admin=await f.user({admin:true});await target(f);const d=await target(f,{state:'deactivated'}),legacy=await target(f,{state:'disabled'}),deleting=await target(f,{state:'deleting'}),missing=await target(f,{nickname:null});
  await f.sql("UPDATE users SET first_name='Deactivated',last_name='User' WHERE id=?",d.id).run();
  const tombstone=await target(f);await f.sql('DELETE FROM user_nicknames WHERE user_id=?',tombstone.id).run();await f.sql('DELETE FROM auth_sessions WHERE user_id=?',tombstone.id).run();await f.sql('DELETE FROM users WHERE id=?',tombstone.id).run();
@@ -86,7 +86,7 @@ test('lifecycle filters distinguish disabled/deactivated/deleting; scrubbed name
  const row=(await body(f,'/'+d.id,admin)).member;assert.equal(row.firstName,null);assert.equal(row.lastName,null);assert.equal(row.prefix,null);assert.equal((await body(f,'/'+missing.id,admin)).member.nickname,null);
  assert.equal((await get(f,'/'+randomUUID(),admin)).status,404);
 }));
-test('combined substring and numeric search treats wildcards literally and retains 64-bit precision',()=>local(async f=>{
+void test('combined substring and numeric search treats wildcards literally and retains 64-bit precision',()=>local(async f=>{
  const admin=await f.user({admin:true});const a=await target(f,{nickname:'Prefix_Name'});await target(f,{nickname:'PrefixXName'});const big=await target(f,{nickname:'HugeMember',number:'9007199254740993'});
  assert.deepEqual((await body(f,'?search=PREFIX_',admin)).members.map(r=>r.userId),[a.id]);
  assert.deepEqual((await body(f,'?search=FIX_NA',admin)).members.map(r=>r.userId),[a.id]);
@@ -101,7 +101,7 @@ test('combined substring and numeric search treats wildcards literally and retai
  for(const q of ['9223372036854775808','999999999999999999999999']){assert.equal((await body(f,'?search='+q,admin)).members.length,0);}
  for(const query of ['kind=email','limit=51','limit=0','limit=20&limit=10','search=1234567890123456789012345','search=%00','unknown=1','cursor=bad']){assert.equal((await get(f,'?'+query,admin)).status,400,query);}
 }));
-test('stable bounded cursor pages bind query criteria, exclude duplicates from multiple roles and survive insert between pages',()=>local(async f=>{
+void test('stable bounded cursor pages bind query criteria, exclude duplicates from multiple roles and survive insert between pages',()=>local(async f=>{
  const admin=await f.user({admin:true}),rows=[];for(let i=0;i<23;i++){rows.push(await target(f,{nickname:'Page '+String(i).padStart(2,'0')}));}
  await f.sql("INSERT INTO roles(id,code,name,is_active,created_at,updated_at) VALUES ('40000000-0000-4000-8000-000000000001','fixture_role','Fictional ordinary role',1,0,0)").run();
  await f.sql("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,0 FROM roles WHERE code IN ('admin','fixture_role')",rows[0].id).run();
@@ -119,7 +119,7 @@ test('stable bounded cursor pages bind query criteria, exclude duplicates from m
  const removed=first.members.at(-1).userId;await f.sql('DELETE FROM user_nicknames WHERE user_id=?',removed).run();await f.sql('DELETE FROM auth_sessions WHERE user_id=?',removed).run();await f.sql('DELETE FROM users WHERE id=?',removed).run();assert.deepEqual((await body(f,'?cursor='+encodeURIComponent(first.nextCursor),admin)).members.map(r=>r.userId),next.members.map(r=>r.userId));
 }));
 
-test('role-filtered member pages include inactive/future assignments, stay bounded and bind cursors to the selected role',()=>local(async f=>{
+void test('role-filtered member pages include inactive/future assignments, stay bounded and bind cursors to the selected role',()=>local(async f=>{
  const admin=await f.user({admin:true}),role=randomUUID(),other=randomUUID(),rows=[];
  for(const [id,code] of [[role,'role_filter_a'],[other,'role_filter_b']]){await f.sql('INSERT INTO roles(id,code,name,is_active,created_at,updated_at) VALUES (?,?,?,1,0,0)',id,code,code).run();}
  for(let i=0;i<23;i++){
@@ -142,7 +142,7 @@ test('role-filtered member pages include inactive/future assignments, stay bound
  for(const q of ['?status=all','?roleId=bad','?roleId='+role+'&roleId='+other,'?roleId='+other+'&status=all&cursor='+encodeURIComponent(first.nextCursor),'?roleId='+role+'&status=active&cursor='+encodeURIComponent(first.nextCursor)]){assert.equal((await get(f,q,admin)).status,400,q);}
  await grant(f,admin,'roles.manage');assert.equal((await get(f,query,admin)).status,403);
 }));
-test('revocation, disabled sessions, context mismatch, request boundaries and database failures clear access',()=>local(async f=>{
+void test('revocation, disabled sessions, context mismatch, request boundaries and database failures clear access',()=>local(async f=>{
  const admin=await f.user({admin:true}),other=await f.user({admin:true}),t=await target(f);
  assert.equal((await f.request('manage/users',admin)).status,403);assert.equal((await get(f,'/not-a-uuid',admin)).status,400);
  assert.equal((await get(f,'',admin,{'X-LAN-Session-Proof':other.csrf})).status,409);

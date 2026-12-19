@@ -15,7 +15,7 @@ before(async () => {
 });
 after(async () => { await simulator?.dispose(); });
 for (const name of ['nicknames', 'registration']) {
-  test(`account rules in workerd: ${name}`, async () => {
+  void test(`account rules in workerd: ${name}`, async () => {
     const response = await simulator.dispatchFetch(`http://localhost/${name}`);
     assert.deepEqual(await response.json(), { passed: true });
     assert.equal(response.status, 200);

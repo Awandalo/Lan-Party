@@ -1,4 +1,4 @@
-import { isNewsReaction, reactionChoices } from '../src/lib/news-reactions';
+import { isNewsReaction } from '../src/lib/news-reactions';
 import type { NewsReaction, NewsReactionState } from '../src/lib/news-reactions';
 import { authOrigin, authRouteEnabled, validAuthMutation } from './auth/environment';
 import type { AuthenticationEnvironment } from './auth/http';
@@ -7,6 +7,7 @@ import { memberActor } from './event-registration-data';
 import { verifiedNewsMember } from './news-member';
 import type { NewsMember } from './news-member';
 import { UUID } from './role-administration';
+import { isJsonObject } from './json-input';
 
 const publishedArticle = "SELECT 1 FROM news_articles WHERE id=? AND publication_status='published'";
 const writeGuard = `EXISTS(${publishedArticle}) AND ${memberActor}`;
@@ -35,7 +36,7 @@ function readReactions(db: D1Database, articleId: string, viewer?: NewsMember) {
 function reactionResponse(rows: Array<ReactionRow>, viewer?: NewsMember) {
   if (!rows.length) {return reply(404, { error: 'Article not found' });}
   if (viewer && !rows[0].verified) {return reply(401, { error: 'Sign in again' });}
-  const counts = Object.fromEntries(reactionChoices.map(({ id }) => [id, 0])) as NewsReactionState['counts'];
+  const counts: NewsReactionState['counts'] = { 'thumbs-up': 0, heart: 0, smile: 0, laugh: 0, cry: 0, angry: 0 };
   let reaction: NewsReaction | null = null;
   for (const row of rows) {
     if (!row.reaction) {continue;}
@@ -67,16 +68,15 @@ export async function newsReactions(request: Request, env: AuthenticationEnviron
 
     const read = readReactions(env.DB, articleId, viewer);
     if (request.method === 'GET') {return reactionResponse((await read.all<ReactionRow>()).results, viewer);}
-    if (!viewer || !await validAuthMutation(request, origin, viewer.digest, env.AUTH_RATE_LIMIT_SECRET!)) {
+    const secret = env.AUTH_RATE_LIMIT_SECRET;
+    if (!viewer || !secret || !await validAuthMutation(request, origin, viewer.digest, secret)) {
       return reply(403, { error: 'Request rejected' });
     }
-    let input: unknown;
-    try { input = await readInput(request); } catch { return reply(400, { error: 'Choose a reaction' }); }
-    if (!input || typeof input !== 'object' || Array.isArray(input) ||
-        Object.keys(input).length !== 1 || !Object.hasOwn(input, 'reaction')) {
+    const input = await readInput(request).catch(() => null);
+    if (!isJsonObject(input) || Object.keys(input).length !== 1 || !Object.hasOwn(input, 'reaction')) {
       return reply(400, { error: 'Choose a reaction' });
     }
-    const { reaction } = input as { reaction: unknown };
+    const { reaction } = input;
     if (reaction !== null && !isNewsReaction(reaction)) {return reply(400, { error: 'Choose a reaction' });}
 
     // Set the requested state atomically. Duplicate requests never add another reaction.

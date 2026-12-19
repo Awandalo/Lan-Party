@@ -47,7 +47,7 @@ async function local(run, overrides = {}, omitLimits = false) {
 }
 async function count(db, table) { return db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first('n'); }
 
-test('registration creates a private unverified account, unique nickname and independently verified peppered credential', () => local(async ({ db, submit }) => {
+void test('registration creates a private unverified account, unique nickname and independently verified peppered credential', () => local(async ({ db, submit }) => {
   const response = await submit();
   assert.equal(response.status, 202);
   assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -79,7 +79,7 @@ test('registration creates a private unverified account, unique nickname and ind
   assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);
 }));
 
-test('registration rejects invalid, reserved and unexpected fields without account writes', () => local(async ({ db, submit }) => {
+void test('registration rejects invalid, reserved and unexpected fields without account writes', () => local(async ({ db, submit }) => {
   for (const input of [{ ...original, memberNumber: '1' }, { ...original, member_number: 1 }]) {
     assert.equal((await submit(input)).status, 400);
   }
@@ -93,7 +93,7 @@ test('registration rejects invalid, reserved and unexpected fields without accou
   assert.equal(await count(db, 'users'), 0);
 }));
 
-test('duplicate normalized email and case-insensitive nickname are indistinguishable and leave no partial accounts', () => local(async ({ db, submit }) => {
+void test('duplicate normalized email and case-insensitive nickname are indistinguishable and leave no partial accounts', () => local(async ({ db, submit }) => {
   const first = await submit(), expected = await first.text();
   const credential = await db.prepare('SELECT password_hash FROM user_password_credentials').first('password_hash');
   for (const input of [{ ...original, email: 'PLAYER@example.test', nickname: 'Other Player' },
@@ -104,13 +104,13 @@ test('duplicate normalized email and case-insensitive nickname are indistinguish
   assert.equal(await db.prepare('SELECT password_hash FROM user_password_credentials').first('password_hash'), credential);
 }));
 
-test('concurrent duplicate registrations create exactly one complete account', () => local(async ({ db, submit }) => {
+void test('concurrent duplicate registrations create exactly one complete account', () => local(async ({ db, submit }) => {
   const responses = await Promise.all([submit(), submit()]);
   assert.deepEqual(responses.map(r => r.status), [202, 202]);
   for (const table of ['users', 'user_nicknames', 'user_password_credentials']) {assert.equal(await count(db, table), 1);}
 }));
 
-test('credential insert failure atomically rolls back profile and nickname', () => local(async ({ db, submit }) => {
+void test('credential insert failure atomically rolls back profile and nickname', () => local(async ({ db, submit }) => {
   await db.exec("CREATE TRIGGER test_registration_failure BEFORE INSERT ON user_password_credentials BEGIN SELECT RAISE(ABORT,'Fictional storage failure'); END;");
   const response = await submit(); assert.equal(response.status, 503);
   assert.equal((await response.text()).includes('storage'), false);
@@ -118,7 +118,7 @@ test('credential insert failure atomically rolls back profile and nickname', () 
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM member_numbers WHERE registered=1').first('n'), 0);
 }));
 
-test('strict origin, method, content and body boundaries reject cross-site or oversized submissions', () => local(async ({ db, submit, instance }) => {
+void test('strict origin, method, content and body boundaries reject cross-site or oversized submissions', () => local(async ({ db, submit, instance }) => {
   assert.equal((await instance.dispatchFetch(url)).status, 405);
   for (const headers of [{ Origin: 'https://attacker.example.test' }, { Origin: 'null' }, { 'X-LAN-Request': '' },
     { 'Content-Type': 'text/plain' }, { 'Content-Encoding': 'gzip' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
@@ -130,21 +130,21 @@ test('strict origin, method, content and body boundaries reject cross-site or ov
   assert.equal(await count(db, 'users'), 0);
 }));
 
-test('remote hosts cannot enable registration even with local configuration', () => local(async ({ instance }) => {
+void test('remote hosts cannot enable registration even with local configuration', () => local(async ({ instance }) => {
   const response = await instance.dispatchFetch('https://lan-party-dev.servok.workers.dev/api/auth/register', { method: 'POST', body: JSON.stringify(original) });
   assert.equal(response.status, 404);
 }));
-test('registration is disabled by default', () => local(async ({ submit }) => assert.equal((await submit()).status, 404), { REGISTRATION_MODE: '' }));
-test('invalid or shared secrets fail closed', async () => {
+void test('registration is disabled by default', () => local(async ({ submit }) => assert.equal((await submit()).status, 404), { REGISTRATION_MODE: '' }));
+void test('invalid or shared secrets fail closed', async () => {
   for (const overrides of [{ PASSWORD_PEPPER: '' }, { PASSWORD_PEPPER: 'invalid' }, { AUTH_RATE_LIMIT_SECRET: pepper }]) {
     await local(async ({ db, submit }) => { assert.equal((await submit()).status, 503); assert.equal(await count(db, 'users'), 0); }, overrides);
   }
 });
-test('missing limiter storage fails closed before account creation', () => local(async ({ submit, db }) => {
+void test('missing limiter storage fails closed before account creation', () => local(async ({ submit, db }) => {
   assert.equal((await submit()).status, 503); assert.equal(await count(db, 'users'), 0);
 }, {}, true));
 
-test('per-IP rate limit persists in D1 and concurrent requests cannot bypass it', () => local(async ({ db, submit }) => {
+void test('per-IP rate limit persists in D1 and concurrent requests cannot bypass it', () => local(async ({ db, submit }) => {
   const responses = await Promise.all(Array.from({ length: 8 }, () => submit({ ...original, password: 'short' },
     { headers: { 'CF-Connecting-IP': '203.0.113.50' } })));
   assert.equal(responses.filter(r => r.status === 400).length, 5);
@@ -153,24 +153,24 @@ test('per-IP rate limit persists in D1 and concurrent requests cannot bypass it'
   assert.equal(counters.includes('203.0.113.50'), false); assert.equal(counters.includes(original.email), false);
   assert.equal(await count(db, 'users'), 0);
 }));
-test('normalized-account limiter applies across different IPs', () => local(async ({ db, submit }) => {
+void test('normalized-account limiter applies across different IPs', () => local(async ({ db, submit }) => {
   for (let i = 0; i < 3; i++) {assert.equal((await submit({ ...original, email: i % 2 ? 'PLAYER@example.test' : original.email })).status, 202);}
   const denied = await submit(); assert.equal(denied.status, 429); assert.equal(denied.headers.get('retry-after'), '3600');
   assert.equal(await count(db, 'users'), 1);
 }));
-test('global admission cap bounds downstream work and limiter-key cardinality', () => local(async ({ db, submit }) => {
+void test('global admission cap bounds downstream work and limiter-key cardinality', () => local(async ({ db, submit }) => {
   for (let i = 0; i < 30; i++) {assert.equal((await submit({ ...original, password: 'short' })).status, 400);}
   assert.equal((await submit()).status, 429);
   assert.equal(await count(db, 'registration_rate_limits'), 31);
   assert.equal(await count(db, 'users'), 0);
 }));
-test('expired limiter rows are deleted in bounded batches', () => local(async ({ db, submit }) => {
+void test('expired limiter rows are deleted in bounded batches', () => local(async ({ db, submit }) => {
   await db.batch(Array.from({ length: 105 }, (_, i) => db.prepare('INSERT INTO registration_rate_limits VALUES (?,1,0)').bind(i.toString(16).padStart(64, '0'))));
   assert.equal((await submit({ ...original, password: 'short' })).status, 400);
   assert.equal(await db.prepare('SELECT COUNT(*) FROM registration_rate_limits WHERE expires_at=0').first('COUNT(*)'), 5);
 }));
 
-test('0009 preserves prior schemas and enforces strict bounded digest-only counters', () => local(async ({ db }) => {
+void test('0009 preserves prior schemas and enforces strict bounded digest-only counters', () => local(async ({ db }) => {
   const table = (await db.prepare('PRAGMA table_list').all()).results.find(r => r.name === 'registration_rate_limits');
   assert.equal(table.strict, 1);
   for (const [key, hits, expiry] of [['raw-address@example.test', 1, 1], ['a'.repeat(64), 0, 1],

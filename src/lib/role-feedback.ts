@@ -5,12 +5,14 @@ export class RoleFeedback {
  private context='';
  private generation=0;
  private feedback:{generation:number;message:string}|null=null;
+ private setCurrent=this.captureSetter();
  enter(path:string,context:string|null,loading:boolean){
   if(this.path!==path||!loading&&this.context!==(context??'')){
-   this.generation++;this.feedback=null;this.path=path;
+   this.generation++;this.feedback=null;this.path=path;this.setCurrent=this.captureSetter();
   }
   if(!loading){this.context=context??'';}
  }
- setter(){const generation=this.generation;return (message:string)=>{if(generation===this.generation){this.feedback={generation,message};}};}
+ private captureSetter(){const generation=this.generation;return (message:string)=>{if(generation===this.generation){this.feedback={generation,message};}};}
+ setter(){return this.setCurrent;}
  get(context:string|null){return context&&context===this.context?this.feedback?.message??'':'';}
 }

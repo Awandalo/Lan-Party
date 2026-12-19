@@ -12,7 +12,7 @@ async function create(f,u,patch={}){
 }
 async function deletion(f,u,id,patch={}){return call(f,u,{action:'delete',roleId:id,revision:(await catalogue(f,u)).revision,operationId:randomUUID(),confirmed:true,...patch});}
 
-test('deletion preflight reports all assignments without member identities and preserves role read/write boundaries',()=>local(async f=>{
+void test('deletion preflight reports all assignments without member identities and preserves role read/write boundaries',()=>local(async f=>{
  const a=await f.user({genuine:true}),d=await f.user({admin:true}),u=await f.user(),id=await create(f,a);
  const path='manage/roles/'+id+'/deletion';
  const revision=(await catalogue(f,a)).revision;
@@ -33,7 +33,7 @@ test('deletion preflight reports all assignments without member identities and p
  assert.equal((await call(f,a,undefined,path)).status,401);
 }));
 
-test('0022 preserves populated audit bytes, sequence, constraints and append-only guards; old schema refuses deletion',()=>local(async f=>{
+void test('0022 preserves populated audit bytes, sequence, constraints and append-only guards; old schema refuses deletion',()=>local(async f=>{
  const a=await f.user({genuine:true}),id=await create(f,a);
  assert.equal((await catalogue(f,a)).deletionAvailable,false);
  assert.equal((await deletion(f,a,id)).status,409);
@@ -56,7 +56,7 @@ test('0022 preserves populated audit bytes, sequence, constraints and append-onl
  assert.equal(await f.sql("SELECT sequence FROM role_activity WHERE operation='role.delete'").first('sequence'),101);
 },21));
 
-test('deletion removes only an unassigned ordinary role, records minimal history and rejects replay/missing roles',()=>local(async f=>{
+void test('deletion removes only an unassigned ordinary role, records minimal history and rejects replay/missing roles',()=>local(async f=>{
  const a=await f.user({genuine:true}),c=await catalogue(f,a),p=c.permissions.find(p=>!p.protected);
  const id=await create(f,a,{permissionIds:[p.id]}),other=await create(f,a,{permissionIds:[p.id]});
  const member=await f.user();await f.sql('INSERT INTO user_roles(user_id,role_id,assigned_at) VALUES (?,?,0)',member.id,other).run();
@@ -77,7 +77,7 @@ test('deletion removes only an unassigned ordinary role, records minimal history
  assert.equal(log.entries.length,1);assert.equal(log.entries[0].roleName,null);
 }));
 
-test('built-in, protected and privileged roles cannot be deleted; confirmation, RBAC, CSRF and sessions are enforced',()=>local(async f=>{
+void test('built-in, protected and privileged roles cannot be deleted; confirmation, RBAC, CSRF and sessions are enforced',()=>local(async f=>{
  const a=await f.user({genuine:true}),d=await f.user({admin:true}),u=await f.user();
  const protectedRole=await create(f,a,{protected:true}),c=await catalogue(f,a),privileged=await create(f,a,{permissionIds:[c.permissions.find(p=>p.protected).id]});
  for(const actor of [a,d]){for(const id of [...builtin,protectedRole,privileged]){assert.equal((await deletion(f,actor,id)).status,403);}}
@@ -91,7 +91,7 @@ test('built-in, protected and privileged roles cannot be deleted; confirmation, 
  assert.equal((await deletion(f,a,second)).status,401);
 }));
 
-test('all assignments block deletion, including disabled, unverified, future and held-role assignments',()=>local(async f=>{
+void test('all assignments block deletion, including disabled, unverified, future and held-role assignments',()=>local(async f=>{
  const a=await f.user({genuine:true}),id=await create(f,a);
  for(const state of ['disabled','unverified','future','self']){
   const u=state==='self'?a:await f.user();
@@ -106,7 +106,7 @@ test('all assignments block deletion, including disabled, unverified, future and
  assert.equal((await deletion(f,a,id)).status,200);
 }));
 
-test('assignment/deletion and duplicate-delete races have one winner; failed audit rolls back grants and role',()=>local(async f=>{
+void test('assignment/deletion and duplicate-delete races have one winner; failed audit rolls back grants and role',()=>local(async f=>{
  const a=await f.user({genuine:true}),u=await f.user(),id=await create(f,a),revision=(await catalogue(f,a)).revision;
  const del={action:'delete',roleId:id,revision,operationId:randomUUID(),confirmed:true};
  const assign={action:'assign',accountId:u.id,roleId:id,revision,operationId:randomUUID()};
@@ -125,7 +125,7 @@ test('assignment/deletion and duplicate-delete races have one winner; failed aud
  assert.equal((await catalogue(f,a)).revision,before);
 }));
 
-test('a deleted custom role identifier can be recreated with a new identity and its own activity',()=>local(async f=>{
+void test('a deleted custom role identifier can be recreated with a new identity and its own activity',()=>local(async f=>{
  const a=await f.user({genuine:true}),code='event_planner',id=await create(f,a,{code,name:'Event Planner',description:'Fictional test role'});
  assert.equal((await deletion(f,a,id)).status,200);
  const replacement=await create(f,a,{code,name:'Event Planner',description:'Fictional test role'});

@@ -8,14 +8,14 @@ const require=createRequire(import.meta.url),{build}=createRequire(require.resol
 const policyBundle=await build({stdin:{resolveDir:process.cwd(),contents:"export {paymentInfoAction,paymentInfoSendBlock} from './worker/payment-info-data';export {EventError} from './worker/event-data';"},bundle:true,format:'esm',platform:'node',write:false});
 const {paymentInfoAction,paymentInfoSendBlock,EventError}=await import('data:text/javascript;base64,'+Buffer.from(policyBundle.outputFiles[0].text).toString('base64'));
 
-test('early finishing advertises Finance capability and opens the same unsent final-email preview after closing registration',()=>local(async f=>{
+void test('early finishing advertises Finance capability and opens the same unsent final-email preview after closing registration',()=>local(async f=>{
  const s=await paymentExample(f);assert.equal((await(await s.call(s.admin)).json()).canManagePayments,true);assert.equal((await(await s.call(s.planner)).json()).canManagePayments,false);
  assert.equal((await s.command('finalize',{confirmation:'Fictional payment info LAN',acknowledgeEarly:true},s.planner)).status,200);
  assert.equal(await f.sql('SELECT registration_status FROM events WHERE id=?',s.id).first('registration_status'),'closed');assert.equal((await(await s.call(s.admin)).json()).canManagePayments,true);
  assert.equal((await s.preview()).recipients.length,2);assert.deepEqual(await s.mails(),[]);
 },35));
 
-test('preview uses locked daily rate, administrator-corrected day counts and private guest-only information',()=>local(async f=>{
+void test('preview uses locked daily rate, administrator-corrected day counts and private guest-only information',()=>local(async f=>{
  const s=await paymentExample(f);assert.equal((await s.command('payment-info-preview')).status,409);
  await s.finalize();assert.deepEqual(await s.mails(),[]);
  const p=await s.preview();assert.equal(p.recipients.length,2);assert.equal(p.recipients[0].kind,'Member');
@@ -26,7 +26,7 @@ test('preview uses locked daily rate, administrator-corrected day counts and pri
  assert.equal((await s.send(await s.preview())).status,200);assert.equal((await s.mails()).length,2);
 },35));
 
-test('only Planner plus Finance may preview/send; proof, origin, CSRF, stale revisions and preview changes are rejected',()=>local(async f=>{
+void test('only Planner plus Finance may preview/send; proof, origin, CSRF, stale revisions and preview changes are rejected',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize();
  for(const u of [s.member,s.outsider,s.planner,null]){assert.ok([401,403].includes((await s.command('payment-info-preview',{},u)).status));}
  const p=await s.preview();
@@ -37,30 +37,30 @@ test('only Planner plus Finance may preview/send; proof, origin, CSRF, stale rev
  await f.sql("UPDATE users SET email='new@example.test',email_normalized='new@example.test' WHERE id=?",s.member.id).run();assert.equal((await s.send(p)).status,409);assert.deepEqual(await s.mails(),[]);
 },35));
 
-test('concurrent send clicks claim recipients once, while a changed or replayed operation cannot resend',()=>local(async f=>{
+void test('concurrent send clicks claim recipients once, while a changed or replayed operation cannot resend',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize();const p=await s.preview(),body={action:'send-payment-info',revision:p.revision,operationId:randomUUID(),previewToken:p.previewToken,retryFailed:false};
  const results=await Promise.all([s.call(s.admin,body),s.call(s.admin,body)]);assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,409]);assert.equal((await s.mails()).length,2);
  assert.equal((await s.call(s.admin,body)).status,409);assert.equal((await s.mails()).length,2);
 },35));
 
-test('confirmed rejection needs an explicit failed-only retry; uncertain sends are never retried',()=>local(async f=>{
+void test('confirmed rejection needs an explicit failed-only retry; uncertain sends are never retried',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize();assert.equal((await s.send(await s.preview(),{},{'X-Fixture-Payment-Outcome':'failed'})).status,200);
  assert.equal((await s.mails()).length,1);assert.ok((await s.preview()).recipients.every(r=>r.state==='failed'));
  await s.send(await s.preview(),{},{'X-Fixture-Payment-Outcome':'sent'});assert.equal((await s.mails()).length,1);
  await s.send(await s.preview(),{retryFailed:true});assert.equal((await s.mails()).length,3);assert.ok((await s.preview()).recipients.every(r=>r.state==='sent'));
 },35));
-test('unknown first send remains blocked while proven-unsent recipients can be retried without duplicating it',()=>local(async f=>{
+void test('unknown first send remains blocked while proven-unsent recipients can be retried without duplicating it',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize();await s.send(await s.preview(),{},{'X-Fixture-Payment-Outcome':'unknown'});
  assert.deepEqual((await s.preview()).recipients.map(r=>r.state),['unknown','failed']);assert.equal((await s.mails()).length,1);
  await s.send(await s.preview(),{retryFailed:true},{'X-Fixture-Payment-Outcome':'sent'});assert.equal((await s.mails()).length,2);assert.deepEqual((await s.preview()).recipients.map(r=>r.state),['unknown','sent']);
 },35));
-test('blank optional instructions have an honest fallback; missing migration fails closed without modifying final bills',()=>local(async f=>{
+void test('blank optional instructions have an honest fallback; missing migration fails closed without modifying final bills',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize({instructions:'',paymentUrl:''});const before=(await f.sql('SELECT lines,total_cents FROM event_bills').all()).results;
  const p=await s.preview();assert.equal(p.missingInstructions,true);assert.match(p.recipients[0].text,/Contact the organizer/);await s.send(p);
  assert.deepEqual((await f.sql('SELECT lines,total_cents FROM event_bills').all()).results,before);
  await f.sql('DROP TABLE event_payment_info_emails').run();assert.equal((await s.command('payment-info-preview')).status,503);
 },35));
-test('one crew projection uses explicit corrected selections before or after finalization and never reveals guest/contact details',()=>local(async f=>{
+void test('one crew projection uses explicit corrected selections before or after finalization and never reveals guest/contact details',()=>local(async f=>{
  const s=await paymentExample(f),crew=async u=>{const r=await f.request('event-registration/'+s.id,u,undefined,proof(u));return {status:r.status,data:await r.json()};};
  let seen=await crew(s.outsider);assert.deepEqual(seen.data.crew[0].days,s.days);assert.equal(JSON.stringify(seen.data.crew).includes('Guest Nova'),false);
  await s.end();const person=(await s.review()).people.find(p=>p.id===s.member.id);await s.edit(person,[s.days[2]]);
@@ -68,7 +68,7 @@ test('one crew projection uses explicit corrected selections before or after fin
  await s.edit(person,[]);assert.deepEqual((await crew(s.outsider)).data.crew,[]);
 },35));
 
-test('larger confirmed recipient sets continue in bounded chunks without resending the first chunk',()=>local(async f=>{
+void test('larger confirmed recipient sets continue in bounded chunks without resending the first chunk',()=>local(async f=>{
  const s=await paymentExample(f);
  for(let index=0;index<2;index++){
   const member=await f.user();
@@ -80,7 +80,7 @@ test('larger confirmed recipient sets continue in bounded chunks without resendi
  assert.equal((await s.send(next)).status,200);assert.equal((await s.mails()).length,6);assert.equal(new Set((await s.mails()).map(m=>m.idempotencyKey)).size,6);
 },35));
 
-test('failed audit rolls back claims/revision before sending; deactivated owners and their guests are excluded',()=>local(async f=>{
+void test('failed audit rolls back claims/revision before sending; deactivated owners and their guests are excluded',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize();const p=await s.preview();
  await f.sql("CREATE TRIGGER reject_payment_audit BEFORE INSERT ON event_activity BEGIN SELECT RAISE(ABORT,'Fictional audit failure'); END").run();
  assert.equal((await s.send(p)).status,503);assert.equal(await s.revision(),p.revision);assert.equal(await f.sql('SELECT count(*) FROM event_payment_info_emails').first('count(*)'),0);assert.deepEqual(await s.mails(),[]);
@@ -88,7 +88,7 @@ test('failed audit rolls back claims/revision before sending; deactivated owners
  assert.equal((await s.send(p)).status,409);assert.deepEqual((await s.preview()).recipients,[]);assert.deepEqual(await s.mails(),[]);
 },35));
 
-test('hosted DEV previews explain blocked guests/settings and reject the entire send before any claim or provider attempt',()=>local(async f=>{
+void test('hosted DEV previews explain blocked guests/settings and reject the entire send before any claim or provider attempt',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize();const revision=await s.revision(),request=new Request('https://dev.lan-party.club/api/event-finance/'+s.id+'/manage');
  const address=await f.sql('SELECT email FROM users WHERE id=?',s.member.id).first('email');
  const env={DB:f.db,AUTH_ENVIRONMENT:'dev',AUTH_EMAIL_TRANSPORT:'resend',AUTH_PUBLIC_ORIGIN:'https://dev.lan-party.club',AUTH_DEV_RECIPIENT_ALLOWLIST:JSON.stringify([address])};
@@ -101,7 +101,7 @@ test('hosted DEV previews explain blocked guests/settings and reject the entire 
  assert.equal(paymentInfoSendBlock(request,env,[{email:s.guest.email,state:'sent'},{email:s.guest.email,state:'unknown'}]),undefined);
 },35));
 
-test('anonymous crew counts follow explicit member and guest day corrections without leaking guest identities',()=>local(async f=>{
+void test('anonymous crew counts follow explicit member and guest day corrections without leaking guest identities',()=>local(async f=>{
  const s=await paymentExample(f),crew=async()=>{const r=await f.request('event-registration/'+s.id,s.outsider,undefined,proof(s.outsider));assert.equal(r.status,200);return r.json();};
  let data=await crew();assert.equal(data.crewCounts.members,1);assert.equal(data.crewCounts.guests,1);assert.equal(data.crewCounts.total,2);assert.deepEqual(data.crewCounts.days.map(d=>d.total),[1,2,1]);
  await s.end();const review=await s.review(),member=review.people.find(p=>p.id===s.member.id),guest=review.people.find(p=>p.id===s.guest.id);await s.edit(member,[s.days[2]]);await s.edit(guest,[s.days[0],s.days[2]]);

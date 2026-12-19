@@ -21,7 +21,7 @@ async function recorded(f,admin,owner,{year=2020,days=3,guests=true,free=false,q
 }
 async function history(f,staff,member){const r=await f.request('manage/users/'+member.id,staff,undefined,proof(staff));assert.equal(r.status,200,await r.clone().text());assert.equal(r.headers.get('cache-control'),'no-store');return (await r.json()).member.attendance;}
 
-test('member detail shows actual finalized own days, including Free and excluded achievements; never guests or private billing fields',()=>local(async f=>{
+void test('member detail shows actual finalized own days, including Free and excluded achievements; never guests or private billing fields',()=>local(async f=>{
  const staff=await f.user({genuine:true}),member=await f.user(),other=await f.user();
  const older=await recorded(f,staff,member,{year:2019,days:1,guests:true});
  const newer=await recorded(f,staff,member,{year:2020,free:true,qualifies:true});
@@ -36,7 +36,7 @@ test('member detail shows actual finalized own days, including Free and excluded
  assert.deepEqual((await f.sql('SELECT id,lines,total_cents FROM event_bills ORDER BY id').all()).results,before);
  const list=await(await f.request('manage/users',staff,undefined,proof(staff))).json();assert.ok(list.members.every(m=>!('attendance' in m)));
 }));
-test('attendance history retains users.view, session proof and account isolation boundaries',()=>local(async f=>{
+void test('attendance history retains users.view, session proof and account isolation boundaries',()=>local(async f=>{
  const staff=await f.user({admin:true}),member=await f.user(),stranger=await f.user();
  await recorded(f,staff,member);
  for(const actor of [undefined,member,stranger]){assert.ok([401,403].includes((await f.request('manage/users/'+member.id,actor,undefined,proof(actor))).status));}
@@ -44,12 +44,12 @@ test('attendance history retains users.view, session proof and account isolation
  assert.deepEqual((await history(f,staff,stranger)).events,[]);
  await f.sql('DELETE FROM role_permissions').run();assert.equal((await f.request('manage/users/'+member.id,staff,undefined,proof(staff))).status,403);
 }));
-test('pre-event schemas report attendance unavailable rather than failing member details or inventing empty history',()=>local(async f=>{
+void test('pre-event schemas report attendance unavailable rather than failing member details or inventing empty history',()=>local(async f=>{
  const staff=await f.user({genuine:true}),member=await f.user();
  assert.deepEqual(await history(f,staff,member),{available:false,events:[],hasMore:false});
 },23));
 
-test('long histories are bounded to the latest 100 events and advertise additional rows',()=>local(async f=>{
+void test('long histories are bounded to the latest 100 events and advertise additional rows',()=>local(async f=>{
  const staff=await f.user({genuine:true}),member=await f.user(),seed=await recorded(f,staff,member);
  const templates=[];
  for(const [table,column] of [['events','id'],['event_management','event_id'],['event_finalizations','event_id'],['event_bills','event_id']]){templates.push({table,row:await f.sql(`SELECT * FROM ${table} WHERE ${column}=?`,seed.id).first()});}

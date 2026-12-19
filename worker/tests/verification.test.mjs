@@ -67,7 +67,7 @@ async function local(run, overrides = {}) {
 }
 const digest = token => createHash('sha256').update(`lan-party:email-verification:v1:${token}`).digest('hex');
 
-test('registration issues only a digest-bound 24h verification and explicit confirmation changes only its account', () => local(async ({ db, request, register, mail, proof }) => {
+void test('registration issues only a digest-bound 24h verification and explicit confirmation changes only its account', () => local(async ({ db, request, register, mail, proof }) => {
   const registration = await register(), body = await registration.json();
   assert.deepEqual(Object.keys(body), ['message']);
   const message = await mail(), input = proof(message);
@@ -88,7 +88,7 @@ test('registration issues only a digest-bound 24h verification and explicit conf
   assert.equal((await mail()), null); // Retrieval is one-shot; no ordinary token API.
 }));
 
-test('incorrect, foreign-account and wrong-purpose tokens cannot verify or consume the correct link', () => local(async ({ db, request, register, mail, proof, snapshot }) => {
+void test('incorrect, foreign-account and wrong-purpose tokens cannot verify or consume the correct link', () => local(async ({ db, request, register, mail, proof, snapshot }) => {
   await register(); const input = proof(await mail());
   await register({ ...profile, nickname: 'Other Player', email: 'other@example.test' });
   const other = await db.prepare('SELECT id FROM users WHERE email_normalized=?').bind('other@example.test').first('id');
@@ -102,7 +102,7 @@ test('incorrect, foreign-account and wrong-purpose tokens cannot verify or consu
   assert.equal(await db.prepare('SELECT email_verified_at FROM users WHERE id=?').bind(other).first('email_verified_at'), null);
 }));
 
-test('expired verification links fail at the HTTP boundary', () => local(async ({ db, request, register, mail, proof }) => {
+void test('expired verification links fail at the HTTP boundary', () => local(async ({ db, request, register, mail, proof }) => {
   await register(); const input = proof(await mail()), now = Math.floor(Date.now() / 1000);
   const row = await db.prepare('SELECT * FROM auth_action_tokens').first();
   await db.prepare('DELETE FROM auth_action_tokens WHERE id=?').bind(row.id).run();
@@ -113,14 +113,14 @@ test('expired verification links fail at the HTTP boundary', () => local(async (
   assert.equal(await db.prepare('SELECT email_verified_at FROM users').first('email_verified_at'), null);
 }));
 
-test('concurrent confirmations have exactly one winner', () => local(async ({ db, request, register, mail, proof }) => {
+void test('concurrent confirmations have exactly one winner', () => local(async ({ db, request, register, mail, proof }) => {
   await register(); const input = proof(await mail());
   const responses = await Promise.all([request('verify-email', input), request('verify-email', input)]);
   assert.deepEqual(responses.map(r => r.status).sort((a,b)=>a-b), [200, 400]);
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_action_tokens WHERE consumed_at IS NOT NULL').first('n'), 1);
 }));
 
-test('resend supersedes old links and duplicate signup does not rotate existing account tokens', () => local(async ({ db, request, register, mail, proof }) => {
+void test('resend supersedes old links and duplicate signup does not rotate existing account tokens', () => local(async ({ db, request, register, mail, proof }) => {
   const first = await register(), input = proof(await mail());
   assert.equal(await (await register()).text(), await first.text());
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM auth_action_tokens').first('n'), 1);
@@ -130,7 +130,7 @@ test('resend supersedes old links and duplicate signup does not rotate existing 
   assert.equal((await request('verify-email', replacement)).status, 200);
 }));
 
-test('concurrent resends leave one usable token and local mailbox skips reordered superseded deliveries', () => local(async ({ db, request, register, mail, proof }) => {
+void test('concurrent resends leave one usable token and local mailbox skips reordered superseded deliveries', () => local(async ({ db, request, register, mail, proof }) => {
   await register();
   const responses = await Promise.all([request('resend-verification', { email: profile.email }), request('resend-verification', { email: profile.email })]);
   assert.deepEqual(responses.map(r => r.status), [202, 202]);
@@ -140,7 +140,7 @@ test('concurrent resends leave one usable token and local mailbox skips reordere
   assert.equal(await mail(), null);
 }));
 
-test('generic resend responses cover missing, unverified, verified, disabled and failed delivery accounts', () => local(async ({ db, request, register }) => {
+void test('generic resend responses cover missing, unverified, verified, disabled and failed delivery accounts', () => local(async ({ db, request, register }) => {
   await register();
   const response = await request('resend-verification', { email: profile.email }), expected = await response.text();
   assert.equal(response.status, 202);
@@ -158,7 +158,7 @@ test('generic resend responses cover missing, unverified, verified, disabled and
     WHERE u.email_normalized='fictional@example.invalid' AND t.revoked_at IS NULL`).first('n'), 0);
 }));
 
-test('unverified accounts must verify before login; anonymous resend recovers access without private data', () => local(async ({ request, register, mail, proof }) => {
+void test('unverified accounts must verify before login; anonymous resend recovers access without private data', () => local(async ({ request, register, mail, proof }) => {
   await register();
   const denied = await request('login', { email: profile.email, password: profile.password }); assert.equal(denied.status, 403);
   assert.equal((await denied.json()).code, 'verification_required');
@@ -172,7 +172,7 @@ test('unverified accounts must verify before login; anonymous resend recovers ac
   for (const value of [profile.email, profile.firstName, profile.lastName, profile.password]) {assert.equal(JSON.stringify(after).includes(value), false);}
 }));
 
-test('resend preserves the approved maximum email length despite counter-domain prefixes', () => local(async ({ request, register, mail, proof }) => {
+void test('resend preserves the approved maximum email length despite counter-domain prefixes', () => local(async ({ request, register, mail, proof }) => {
   const email = 'a'.repeat(64) + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(56) + '.test';
   assert.equal(email.length, 254);
   await register({ ...profile, email });
@@ -180,7 +180,7 @@ test('resend preserves the approved maximum email length despite counter-domain 
   assert.equal((await request('verify-email', proof(await mail(email)))).status, 200);
 }));
 
-test('persistent email/account, IP and global verification rate limits prevent uncontrolled issuance', async () => {
+void test('persistent email/account, IP and global verification rate limits prevent uncontrolled issuance', async () => {
   await local(async ({ db, request, register }) => {
     await register();
     for (let i = 0; i < 3; i++) {assert.equal((await request('resend-verification', { email: i % 2 ? profile.email.toUpperCase() : profile.email })).status, 202);}
@@ -198,7 +198,7 @@ test('persistent email/account, IP and global verification rate limits prevent u
   });
 });
 
-test('mailbox is secret-protected, fictional-only, no-store, and unavailable on every hosted environment', async () => {
+void test('mailbox is secret-protected, fictional-only, no-store, and unavailable on every hosted environment', async () => {
   await local(async ({ request, register, instance }) => {
     await register();
     for (const token of ['', 'wrong', 'ff'.repeat(32)]) {assert.equal((await request('local-mail', { email: profile.email }, { Authorization: `Bearer ${token}` })).status, 401);}
@@ -218,7 +218,7 @@ test('mailbox is secret-protected, fictional-only, no-store, and unavailable on 
   await local(async ({ request }) => assert.equal((await request('local-mail', { email: profile.email })).status, 503), { AUTH_LOCAL_MAIL_SECRET: '22'.repeat(32) });
 });
 
-test('verification rejects unsafe requests and storage errors roll back single-use consumption', () => local(async ({ db, request, register, mail, proof }) => {
+void test('verification rejects unsafe requests and storage errors roll back single-use consumption', () => local(async ({ db, request, register, mail, proof }) => {
   await register(); const input = proof(await mail());
   for (const headers of [{ Origin: 'null' }, { 'X-LAN-Request': '' }, { 'Content-Type': 'text/plain' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
     assert.equal((await request('verify-email', input, headers)).status, 403);
@@ -231,7 +231,7 @@ test('verification rejects unsafe requests and storage errors roll back single-u
   assert.equal((await request('verify-email', input)).status, 200);
 }));
 
-test('delivery failure revokes its attempt and explicit resend recovers; failed replacement storage preserves the old token', () => local(async ({ db, register, snapshot }) => {
+void test('delivery failure revokes its attempt and explicit resend recovers; failed replacement storage preserves the old token', () => local(async ({ db, register, snapshot }) => {
   await register(); const account = await snapshot(), now = Math.floor(Date.now() / 1000);
   let calls = 0;
   assert.equal(await service.deliverVerification(db, account, profile.email, origin, { async send() { calls++; throw Error('private provider payload'); } }, now), false);
@@ -246,7 +246,7 @@ test('delivery failure revokes its attempt and explicit resend recovers; failed 
   assert.equal(await new actions.D1ActionTokenStore(db).completeEmailVerification(token, account.userId, now), true);
 }));
 
-test('Resend adapter uses only the documented API through a fake transport and sanitizes failures without retry', async () => {
+void test('Resend adapter uses only the documented API through a fake transport and sanitizes failures without retry', async () => {
   const mail = { to: 'fictional@example.test', url: 'https://dev.lan-party.club/verify-email#fictional-proof', expiresAt: 2_000_000_000, idempotencyKey: 'fictional-unique-id' };
   let calls = 0;
   const adapter = new providers.ResendEmailTransport('fictional-api-key', 'sender@example.test', async (url, init) => {
@@ -265,7 +265,7 @@ test('Resend adapter uses only the documented API through a fake transport and s
   }
 });
 
-test('local email transport bounds storage, expires mail and rejects real recipients', async () => {
+void test('local email transport bounds storage, expires mail and rejects real recipients', async () => {
   const transport = new providers.LocalEmailTransport(), now = Math.floor(Date.now() / 1000);
   const mail = { to: 'fictional@example.test', url: `${origin}/verify-email#fictional-proof`, expiresAt: now + 86_400, idempotencyKey: 'fixture' };
   await assert.rejects(transport.send({ ...mail, to: 'fictional@example.invalid' }));
@@ -276,7 +276,7 @@ test('local email transport bounds storage, expires mail and rejects real recipi
   assert.equal(transport.take(mail.to, now + 86_400), null);
 });
 
-test('verification bootstrap removes the URL proof before rendering, rejects malformed fragments and clears memory', async () => {
+void test('verification bootstrap removes the URL proof before rendering, rejects malformed fragments and clears memory', async () => {
   const link = await moduleFrom('../../src/lib/verification-link.ts', { 'import.meta.env.DEV': 'true' });
   const userId = '12345678-1234-1234-1234-123456789abc', token = 'aa'.repeat(32);
   const replacementPaths = [];

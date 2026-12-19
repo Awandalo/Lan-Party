@@ -42,7 +42,7 @@ after(async () => { await Promise.all([simulator?.dispose(), application?.dispos
 
 for (const name of ['passwords', 'passwordPolicy', 'malformedHashes', 'knownVector',
   'tokens', 'expiry', 'sessions', 'configuration', 'errors']) {
-  test(`auth foundation in workerd: ${name}`, async () => {
+  void test(`auth foundation in workerd: ${name}`, async () => {
     const response = await simulator.dispatchFetch(`http://localhost/${name}`);
     const body = await response.json();
     assert.equal(response.status, 200, JSON.stringify(body));
@@ -50,7 +50,7 @@ for (const name of ['passwords', 'passwordPolicy', 'malformedHashes', 'knownVect
   });
 }
 
-test('application retains health and exposes no unfinished authentication routes', async () => {
+void test('application retains health and exposes no unfinished authentication routes', async () => {
   const health = await application.dispatchFetch('http://localhost/api/health');
   assert.equal(health.status, 200);
   assert.deepEqual(await health.json(), { status: 'ok' });

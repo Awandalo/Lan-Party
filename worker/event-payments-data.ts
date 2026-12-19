@@ -1,8 +1,9 @@
+import type {JsonObject} from '../src/lib/json-value';
 import {EventError,eventActor} from './event-data';
 import {UUID} from './role-administration';
 
 export async function paymentTrackingReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE name='event_bill_payment_activity' AND type='table'").first();}
-export async function updateBillPayment(db:D1Database,id:string,userId:string,digest:string,raw:Record<string,unknown>){
+export async function updateBillPayment(db:D1Database,id:string,userId:string,digest:string,raw:JsonObject){
  if(Object.keys(raw).some(k=>!['action','revision','operationId','billId','paid'].includes(k))||raw.action!=='payment'||!UUID.test(String(raw.operationId))||!UUID.test(String(raw.billId))||!Number.isSafeInteger(raw.revision)||typeof raw.paid!=='boolean'){throw new EventError(400,'Invalid payment update');}
  if(!await paymentTrackingReady(db)){throw new EventError(503,'Payment tracking is awaiting its database migration');}
  const paid=raw.paid?1:0;

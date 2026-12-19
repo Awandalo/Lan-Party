@@ -1,3 +1,4 @@
+import { isHtmlInput } from '../lib/dom-elements';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -38,7 +39,7 @@ export default function ResetPassword() {
     finally {
       input.password = '';
       const field = form.elements.namedItem('password');
-      if (field instanceof HTMLInputElement) {field.value = '';}
+      if (isHtmlInput(field)) {field.value = '';}
       setBusy(false); requestAnimationFrame(() => (document.getElementById('reset-success') ?? feedbackRef.current)?.focus());
     }
   }

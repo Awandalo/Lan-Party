@@ -1,10 +1,10 @@
 import { fromHex, toHex } from './encoding';
 import { serverTime } from './database';
 
-export class LoginLimited extends Error {
+export class LoginLimitedError extends Error {
   constructor(readonly retryAfter: number) { super('Login temporarily restricted'); }
 }
-export class LoginBusy extends Error {}
+export class LoginBusyError extends Error {}
 const table = 'registration_rate_limits';
 const marks = (n: number) => Array(n).fill('?').join(',');
 const seconds = () => Math.floor(Date.now() / 1000);
@@ -85,8 +85,8 @@ export class LoginLimiter {
           WHERE key_hash IN (${marks(slots.length)}) AND expires_at>?`).bind(...slots, now).first<{n:number;earliest:number}>();
         if(failed?.n===slots.length){cooldown=Math.max(cooldown,failed.earliest-now);}
       }
-      if(cooldown>0){throw new LoginLimited(cooldown);}
-      if (Date.now() >= deadline) {throw new LoginBusy('Another check is pending');}
+      if(cooldown>0){throw new LoginLimitedError(cooldown);}
+      if (Date.now() >= deadline) {throw new LoginBusyError('Another check is pending');}
       await new Promise(resolve => { setTimeout(resolve, 50); });
     }
   }

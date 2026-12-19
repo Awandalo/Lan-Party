@@ -26,7 +26,7 @@ export function authenticationEmail(link: string, purpose: MailPurpose = 'email-
     'mfa-disabled':['Two-factor authentication was disabled on your LAN Party account','Two-factor authentication disabled','Your LAN Party account no longer requires an authenticator or recovery code. Your existing sign-in methods remain connected.'],
     'mfa-regenerated':['Your LAN Party recovery codes were replaced','Recovery codes replaced','A new set of recovery codes now protects your LAN Party account. The previous recovery codes no longer work.'],
   };
-  const mfa=purpose in mfaCopy?mfaCopy[purpose as keyof typeof mfaCopy]:null;
+  const mfa=purpose==='mfa-replaced'||purpose==='mfa-enabled'||purpose==='mfa-disabled'||purpose==='mfa-regenerated'?mfaCopy[purpose]:null;
   const notification = !!mfa || purpose === 'password-changed';
   const path = reactivation ? '/reactivate' : notification ? '/account/security' : reset ? '/reset-password' : '/verify-email';
   if (!['https://dev.lan-party.club', 'https://www.lan-party.club'].includes(url.origin) || url.username || url.password

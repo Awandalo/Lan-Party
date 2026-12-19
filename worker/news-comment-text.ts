@@ -1,9 +1,24 @@
 import { hasAsciiControl } from '../src/lib/ascii-control';
 import { COMMENT_LIMIT, MODERATION_REASON_LIMIT } from '../src/lib/news-comments';
 import { NewsError } from './news-data';
+import {isJsonObject,parseJsonValue} from './json-input';
 
 type Redaction = { note: string; digest: string; size: number };
 export type StoredCommentPart = { text: string } | Redaction;
+
+export function readStoredComment(body:string):Array<StoredCommentPart>{
+ const value=parseJsonValue(body);
+ if(!Array.isArray(value)){throw Error('Invalid stored comment');}
+ return value.map(part=>{
+  if(isJsonObject(part)){
+   if(typeof part.text==='string'){return {text:part.text};}
+   if(typeof part.note==='string'&&typeof part.digest==='string'&&typeof part.size==='number'&&Number.isSafeInteger(part.size)&&part.size>0){
+    return {note:part.note,digest:part.digest,size:part.size};
+   }
+  }
+  throw Error('Invalid stored comment part');
+ });
+}
 
 const encoder = new TextEncoder();
 const normalized = (value: string) => value.normalize('NFKC').toLowerCase().replaceAll(/\s+/gu, ' ').trim();

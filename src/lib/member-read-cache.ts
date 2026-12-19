@@ -41,8 +41,8 @@ export class MemberReadCache {
   const generation=this.generation,abort=new AbortController();
   // Evict oldest entries rather than accumulating a private directory in memory.
   if(!this.entries.has(href) && this.entries.size>=8) {
-   const oldest=this.entries.keys().next().value!;
-   this.pending.get(oldest)?.abort();this.pending.delete(oldest);this.entries.delete(oldest);this.completed.delete(oldest);
+   const oldest=this.entries.keys().next();
+   if(!oldest.done){this.pending.get(oldest.value)?.abort();this.pending.delete(oldest.value);this.entries.delete(oldest.value);this.completed.delete(oldest.value);}
   }
   this.pending.set(href,abort);
   this.entries.set(href,{data:this.entries.get(href)?.data??null,message:'',loading:true});this.publish();

@@ -95,7 +95,7 @@ before(async () => {
 });
 after(async () => { await simulator?.dispose(); });
 
-test('0008 preserves all prior records and foreign keys with additive user state', async () => {
+void test('0008 preserves all prior records and foreign keys with additive user state', async () => {
   const current = await snapshot(db);
   for (const [table, records] of Object.entries(originalData)) {
     assert.deepEqual(current[table], table === 'users' ? records.map((record) => ({ ...record, auth_version: 0 })) : records);
@@ -111,7 +111,7 @@ test('0008 preserves all prior records and foreign keys with additive user state
   assert.equal(await db.prepare('PRAGMA quick_check').first('quick_check'), 'ok');
 });
 
-test('nickname key is generated and D1 rejects case duplicates and malformed/reserved names', async () => {
+void test('nickname key is generated and D1 rejects case duplicates and malformed/reserved names', async () => {
   const first = await user();
   const second = await user();
   const values = { user_id: first, nickname: 'MiXeD Player', created_at: now, updated_at: now };
@@ -129,7 +129,7 @@ test('nickname key is generated and D1 rejects case duplicates and malformed/res
   await assert.rejects(() => db.prepare('DELETE FROM users WHERE id=?').bind(first).run());
 });
 
-test('nickname participant tracking is retained during correction and timestamps stay constrained', async () => {
+void test('nickname participant tracking is retained during correction and timestamps stay constrained', async () => {
   const id = await user();
   await insert(db, 'user_nicknames', { user_id: id, nickname: 'Original Name', created_at: now, updated_at: now });
   const change = now + 14 * 86_400;
@@ -141,7 +141,7 @@ test('nickname participant tracking is retained during correction and timestamps
   await assert.rejects(() => db.prepare('UPDATE user_nicknames SET nickname_changed_at=? WHERE user_id=?').bind(change + 11, id).run());
 });
 
-test('sessions and action tokens enforce STRICT constraints, digests, TTL, FKs and indexes', async () => {
+void test('sessions and action tokens enforce STRICT constraints, digests, TTL, FKs and indexes', async () => {
   const id = await user();
   for (const table of ['user_nicknames', 'auth_sessions', 'auth_action_tokens']) {
     const entry = (await db.prepare('PRAGMA table_list').all()).results.find((value) => value.name === table);
@@ -178,7 +178,7 @@ async function passwordUser() {
   return id;
 }
 
-test('password credential ownership cannot be reassigned, including during a hash update', async () => {
+void test('password credential ownership cannot be reassigned, including during a hash update', async () => {
   const source = await passwordUser();
   const target = await user();
   const existingSession = session(source);
@@ -209,7 +209,7 @@ function resetBatch(reset, at, passwordHash) {
       WHERE user_id=? AND changes()=1`).bind(passwordHash, at, at, reset.user_id),
   ]);
 }
-test('single-use reset atomically consumes token, changes password and invalidates every session', async () => {
+void test('single-use reset atomically consumes token, changes password and invalidates every session', async () => {
   const id = await passwordUser();
   const reset = token(id);
   await insert(db, 'auth_action_tokens', reset);
@@ -230,7 +230,7 @@ test('single-use reset atomically consumes token, changes password and invalidat
   await assert.rejects(() => db.prepare('UPDATE auth_sessions SET revoked_at=NULL WHERE user_id=? AND auth_version=0').bind(id).run());
 });
 
-test('verification consumption is single-use, purpose-bound and atomic with account verification', async () => {
+void test('verification consumption is single-use, purpose-bound and atomic with account verification', async () => {
   const id = await user();
   const verification = token(id, { purpose: 'email-verification', expires_at: now + 86_400, email_normalized: `${id}@example.test` });
   await insert(db, 'auth_action_tokens', verification);
@@ -251,7 +251,7 @@ test('verification consumption is single-use, purpose-bound and atomic with acco
   assert.equal((await verify(now + 11))[0].meta.changes, 0);
 });
 
-test('failed reset mutation rolls back consumption and revocation', async () => {
+void test('failed reset mutation rolls back consumption and revocation', async () => {
   const id = await passwordUser();
   const reset = token(id);
   await insert(db, 'auth_action_tokens', reset);
@@ -262,7 +262,7 @@ test('failed reset mutation rolls back consumption and revocation', async () => 
   assert.equal(await db.prepare('SELECT count(*) AS n FROM auth_sessions WHERE user_id=? AND revoked_at IS NULL').bind(id).first('n'), 1);
 });
 
-test('credential timestamp changes and deletion revoke existing authentication state', async () => {
+void test('credential timestamp changes and deletion revoke existing authentication state', async () => {
   const id = await passwordUser();
   await insert(db, 'auth_sessions', session(id));
   await insert(db, 'auth_action_tokens', token(id));
@@ -279,7 +279,7 @@ test('credential timestamp changes and deletion revoke existing authentication s
   assert.equal((await resetBatch(resetWithoutPassword, now + 30, 'dummy-no-credential'))[0].meta.changes, 0);
 });
 
-test('concurrent resets have exactly one winner and expired tokens cannot mutate credentials', async () => {
+void test('concurrent resets have exactly one winner and expired tokens cannot mutate credentials', async () => {
   const id = await passwordUser();
   const reset = token(id);
   await insert(db, 'auth_action_tokens', reset);
@@ -293,7 +293,7 @@ test('concurrent resets have exactly one winner and expired tokens cannot mutate
   assert.equal(denied[1].meta.changes, 0);
 });
 
-test('email and status changes invalidate state and clear outdated email verification', async () => {
+void test('email and status changes invalidate state and clear outdated email verification', async () => {
   const id = await user();
   await db.prepare('UPDATE users SET email_verified_at=? WHERE id=?').bind(now, id).run();
   await insert(db, 'auth_sessions', session(id));
@@ -310,7 +310,7 @@ test('email and status changes invalidate state and clear outdated email verific
   assert.equal(await db.prepare('SELECT count(*) AS n FROM auth_sessions WHERE user_id=? AND revoked_at IS NULL').bind(id).first('n'), 0);
 });
 
-test('migration refuses incompatible legacy nicknames and rolls back without changing records', async () => {
+void test('migration refuses incompatible legacy nicknames and rolls back without changing records', async () => {
   for (const names of [['Admin'], ['Duplicate', 'dUPLICATE'], [' Invalid']]) {
     const local = await localDatabase();
     try {

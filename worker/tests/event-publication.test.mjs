@@ -11,7 +11,7 @@ async function setup(f,overrides={}){
  const action=(name,revision,extra={})=>({action:name,id,revision,operationId:randomUUID(),confirmation:body.title,...extra});
  return {u,l,id,body,action};
 }
-test('publication exposes only approved public fields; unpublish and cancellation hide direct URLs',()=>local(async f=>{
+void test('publication exposes only approved public fields; unpublish and cancellation hide direct URLs',()=>local(async f=>{
  const {u,id,body,action}=await setup(f);
  assert.equal((await f.request('events/'+id)).status,404);
  assert.deepEqual(await(await f.request('events')).json(),{events:[]});
@@ -32,7 +32,7 @@ test('publication exposes only approved public fields; unpublish and cancellatio
  assert.equal((await call(f,u,action('publish',5,{confirmation:'Updated public title'}))).status,409);
  assert.deepEqual((await f.sql('SELECT operation FROM event_activity ORDER BY sequence').all()).results.map(r=>r.operation),['event.create','event.publish','event.update','event.unpublish','event.publish','event.cancel']);
 }));
-test('legacy public counts exclude cancelled registrations and identities; venue proof fences account changes',()=>local(async f=>{
+void test('legacy public counts exclude cancelled registrations and identities; venue proof fences account changes',()=>local(async f=>{
  const {u,id,action}=await setup(f),other=await f.user(),day=await f.sql('SELECT id FROM event_days WHERE event_id=? ORDER BY attendance_date',id).first('id');
  for(const [who,status] of [[u,'registered'],[other,'cancelled']]){const r=randomUUID();await f.sql('INSERT INTO registrations(id,user_id,event_id,status,cancelled_at,registered_at,created_at,updated_at) VALUES (?,?,?,?,?,0,0,0)',r,who.id,id,status,status==='cancelled'?0:null).run();await f.sql('INSERT INTO registration_days(registration_id,event_id,event_day_id,selected_at) VALUES (?,?,?,0)',r,id,day).run();}
  await f.sql("UPDATE events SET location_visibility='authenticated' WHERE id=?",id).run();assert.equal((await call(f,u,action('publish',0))).status,200);
@@ -43,7 +43,7 @@ test('legacy public counts exclude cancelled registrations and identities; venue
  assert.equal((await call(f,other,action('cancel',1))).status,403);
  const admin=await f.user({genuine:true});assert.equal((await call(f,admin,action('cancel',1))).status,409);
 },28));
-test('archived source confirmation, live permissions, stale revisions and audit failure guard lifecycle writes',()=>local(async f=>{
+void test('archived source confirmation, live permissions, stale revisions and audit failure guard lifecycle writes',()=>local(async f=>{
  const {u,l,id,action}=await setup(f),planner=await f.user({admin:true});
  await f.sql("DELETE FROM role_permissions WHERE role_id='30000000-0000-4000-8000-000000000001'").run();
  await f.sql("INSERT INTO role_permissions(role_id,permission_id,granted_at) SELECT '30000000-0000-4000-8000-000000000001',id,0 FROM permissions WHERE code='events.update'").run();
@@ -56,7 +56,7 @@ test('archived source confirmation, live permissions, stale revisions and audit 
  await f.sql('DROP TRIGGER fixture_publication_failure').run();
  const results=await Promise.all([call(f,u,action('publish',0,{acknowledgeArchivedTemplate:true})),call(f,u,action('cancel',0))]);assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b),[200,409]);
 }));
-test('public periods and next-event selection include ongoing events and published past archives',()=>local(async f=>{
+void test('public periods and next-event selection include ongoing events and published past archives',()=>local(async f=>{
  const {u,id,action}=await setup(f);assert.equal((await call(f,u,action('publish',0))).status,200);
  assert.equal((await(await f.request('events?period=upcoming&limit=1')).json()).events[0].id,id);
  assert.deepEqual((await(await f.request('events?period=past')).json()).events,[]);
@@ -68,7 +68,7 @@ test('public periods and next-event selection include ongoing events and publish
  assert.equal((await f.request('events',null,{})).status,405);
  for(const origin of ['https://www.lan-party.club','https://lan-party.club','https://preview.example.test','https://lan-party-dev.workers.dev']){assert.equal((await f.fetch(origin+'/api/events')).status,404);}
 }));
-test('0028 retains every audit row and allocated sequence; old schemas stay gated',()=>local(async f=>{
+void test('0028 retains every audit row and allocated sequence; old schemas stay gated',()=>local(async f=>{
  // An allocated-but-empty sequence must survive, along with deleted-event audit.
  await f.sql("INSERT INTO event_activity(sequence,operation_id,occurred_at,event_reference,event_title,operation,fields) VALUES (120,?,0,'deleted-fictional','Deleted fictional event','event.delete','[]')",randomUUID()).run();
  const l=randomUUID(),id=randomUUID();await f.sql("INSERT INTO locations(id,name,created_at,updated_at) VALUES (?,'Preserved venue',0,0)",l).run();
@@ -84,7 +84,7 @@ test('0028 retains every audit row and allocated sequence; old schemas stay gate
  assert.equal(await f.sql("SELECT count(*) n FROM sqlite_master WHERE name LIKE '%_next'").first('n'),0);
 },27));
 
-test('publishing an ongoing event opens connected registration; ended events stay closed',()=>local(async f=>{
+void test('publishing an ongoing event opens connected registration; ended events stay closed',()=>local(async f=>{
  const now=await f.sql('SELECT unixepoch() AS now').first('now'),hour=Math.floor(now/3600)*3600;
  for(const [startsAt,endsAt,expected] of [[hour-3600,hour+7200,true],[hour-7200,hour-3600,false]]){
   const {u,id,action}=await setup(f,{startsAt,endsAt});
@@ -95,13 +95,13 @@ test('publishing an ongoing event opens connected registration; ended events sta
   assert.equal(await f.sql('SELECT registration_status FROM events WHERE id=?',id).first('registration_status'),expected?'open':'closed');
  }
 }));
-test('publication before connected registration migration stays closed',()=>local(async f=>{
+void test('publication before connected registration migration stays closed',()=>local(async f=>{
  const {u,id,action}=await setup(f);
  assert.equal((await call(f,u,action('publish',0))).status,200);
  assert.equal(await f.sql('SELECT registration_status FROM events WHERE id=?',id).first('registration_status'),'closed');
 },28));
 
-test('optional empty and whitespace descriptions can be created, published and republished without changing registration rules',()=>local(async f=>{
+void test('optional empty and whitespace descriptions can be created, published and republished without changing registration rules',()=>local(async f=>{
  for(const description of [{type:'doc',content:[{type:'paragraph',content:[]}]},{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'   '}]}]}]){
   const {u,id,action}=await setup(f,{description});
   assert.equal(await f.sql('SELECT publication_status FROM events WHERE id=?',id).first('publication_status'),'draft');
@@ -111,7 +111,7 @@ test('optional empty and whitespace descriptions can be created, published and r
  }
 }));
 
-test('editing can clear an existing description and publish it; unsafe supplied documents remain rejected',()=>local(async f=>{
+void test('editing can clear an existing description and publish it; unsafe supplied documents remain rejected',()=>local(async f=>{
  const {u,id,body,action}=await setup(f),{locationId:_locationId,locationRevision:_locationRevision,...fields}=body;
  const empty={type:'doc',content:[{type:'paragraph',content:[]}]},update={...fields,action:'update',id,revision:0,operationId:randomUUID(),description:empty};
  assert.equal((await call(f,u,update)).status,200);assert.deepEqual(JSON.parse(await f.sql('SELECT description FROM events WHERE id=?',id).first('description')),empty);

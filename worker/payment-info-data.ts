@@ -1,10 +1,12 @@
+import type {JsonObject} from '../src/lib/json-value';
 import {paymentInfoText} from '../src/lib/payment-info';
 import type {PaymentInfo,PaymentInfoPreview} from '../src/lib/payment-info';
 import type {BillLine} from '../src/lib/event-billing';
+import {isJsonObject,parseJsonValue} from './json-input';
 import type {AuthenticationEnvironment} from './auth/http';
 import {authOrigin,emailTransport,hostedDev} from './auth/environment';
 import {EmailDeliveryError} from './auth/email';
-import {assertDevEmailRecipient,DevEmailPolicyError,DevEmailBudgetExceeded} from './auth/dev-email';
+import {assertDevEmailRecipient,DevEmailPolicyError,DevEmailBudgetExceededError} from './auth/dev-email';
 import {emailAddress} from './auth/accounts';
 import {EventError,eventActor} from './event-data';
 import {storedRegistrationDraft} from './event-registration-data';
@@ -16,16 +18,26 @@ const authority=eventActor('events.manage_registrations')+' AND '+eventActor('fi
 const BATCH_SIZE=5;
 interface Recipient {key:string;billId:string;recipientKey:string;owner:string;name:string;email:string;kind:'Member'|'Invited guest';info:PaymentInfo;state:'ready'|'sending'|'sent'|'failed'|'unknown'}
 export async function paymentInfoReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_payment_info_emails'").first();}
+function storedBillLines(text:string):Array<BillLine>{
+ const value=parseJsonValue(text);
+ if(!Array.isArray(value)){throw new EventError(409,'Bill details changed. Check the event before sending');}
+ return value.map(line=>{
+  if(!isJsonObject(line)||typeof line.name!=='string'||typeof line.kind!=='string'||typeof line.totalCents!=='number'||typeof line.complimentary!=='boolean'||!Array.isArray(line.days)||!line.days.every((day):day is string=>typeof day==='string')){
+   throw new EventError(409,'Bill details changed. Check the event before sending');
+  }
+  return {name:line.name,kind:line.kind,totalCents:line.totalCents,complimentary:line.complimentary,days:line.days};
+ });
+}
 async function plan(db:D1Database,id:string,userId:string){
  if(!await paymentInfoReady(db)){throw new EventError(503,'Payment emails are awaiting their database migration');}
  const final=await finalizedEvent(db,id);if(!final){throw new EventError(409,'Finish the event before sending payment information');}
  if(final.skip_payment_emails===1){throw new EventError(409,'Payment emails were skipped when this event was finished. Sending is disabled for this event.');}
  const review=await reviewSnapshot(db,id,userId);
- const bills=(await db.prepare(`SELECT b.id,b.owner_id,b.lines,b.total_cents,u.email,coalesce(n.nickname,'Member') AS name,p.draft FROM event_bills b JOIN users u ON u.id=b.owner_id LEFT JOIN user_nicknames n ON n.user_id=u.id JOIN registrations r ON r.event_id=b.event_id AND r.user_id=b.owner_id JOIN event_registration_parties p ON p.registration_id=r.id WHERE b.event_id=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) ORDER BY b.id`).bind(id).all<Record<string,unknown>>()).results;
+ const bills=(await db.prepare(`SELECT b.id,b.owner_id,b.lines,b.total_cents,u.email,coalesce(n.nickname,'Member') AS name,p.draft FROM event_bills b JOIN users u ON u.id=b.owner_id LEFT JOIN user_nicknames n ON n.user_id=u.id JOIN registrations r ON r.event_id=b.event_id AND r.user_id=b.owner_id JOIN event_registration_parties p ON p.registration_id=r.id WHERE b.event_id=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) ORDER BY b.id`).bind(id).all<{id:string;owner_id:string;lines:string;total_cents:number;email:string;name:string;draft:string}>()).results;
  const records=(await db.prepare('SELECT bill_id,recipient_key,state FROM event_payment_info_emails WHERE bill_id IN (SELECT id FROM event_bills WHERE event_id=?)').bind(id).all<{bill_id:string;recipient_key:string;state:Recipient['state']}>()).results;
  const recipients:Array<Recipient>=[];
  for(const bill of bills){
-  const lines=JSON.parse(String(bill.lines)) as Array<BillLine>,owner=String(bill.owner_id),billId=String(bill.id),name=String(bill.name);
+  const lines=storedBillLines(bill.lines),owner=bill.owner_id,billId=bill.id,name=bill.name;
   if(!lines.length){continue;}
   const info:PaymentInfo={name,event:String(review.snapshot.meta.title),dailyRateCents:Number(final.daily_rate_cents),lines,totalCents:Number(bill.total_cents),paymentUrl:String(final.payment_url),instructions:String(final.instructions)};
   const add=(recipientKey:string,email:string,name:string,kind:Recipient['kind'],info:PaymentInfo)=>{recipients.push({key:billId+':'+recipientKey,billId,recipientKey,owner,email:emailAddress(email).toLowerCase(),name,kind,info,state:records.find(r=>r.bill_id===billId&&r.recipient_key===recipientKey)?.state??'ready'});};
@@ -50,7 +62,7 @@ export function paymentInfoSendBlock(request:Request,env:AuthenticationEnvironme
  catch(error){if(error instanceof DevEmailPolicyError){return 'DEV email sending is blocked: a recipient is not approved for DEV, or DEV email settings are unavailable. Check the recipient addresses. Nothing was sent by this action.';}throw error;}
  return undefined;
 }
-export async function paymentInfoAction(request:Request,env:AuthenticationEnvironment,id:string,userId:string,digest:string,raw:Record<string,unknown>){
+export async function paymentInfoAction(request:Request,env:AuthenticationEnvironment,id:string,userId:string,digest:string,raw:JsonObject){
  if(!['payment-info-preview','send-payment-info'].includes(String(raw.action))||Object.keys(raw).some(k=>!['action','revision','operationId','previewToken','retryFailed'].includes(k))||!UUID.test(String(raw.operationId))||!Number.isSafeInteger(raw.revision)){throw new EventError(400,'Invalid payment email request');}
  const value=await plan(env.DB,id,userId);
  const check=()=>env.DB.prepare(`SELECT 1 FROM event_management WHERE event_id=? AND revision=? AND ${authority}`).bind(id,raw.revision,userId,digest,userId,digest).first();
@@ -84,7 +96,7 @@ export async function paymentInfoAction(request:Request,env:AuthenticationEnviro
     }
    }
    }
-  }catch(error){state=error instanceof EmailDeliveryError?error.outcome:error instanceof DevEmailPolicyError||error instanceof DevEmailBudgetExceeded?'failed':'unknown';}
+  }catch(error){state=error instanceof EmailDeliveryError?error.outcome:error instanceof DevEmailPolicyError||error instanceof DevEmailBudgetExceededError?'failed':'unknown';}
   if(state!=='sent'){stopped=true;}
   await env.DB.prepare("UPDATE event_payment_info_emails SET state=?,provider_id=?,updated_at=unixepoch() WHERE bill_id=? AND recipient_key=? AND operation_id=? AND state='sending'").bind(state,providerId,r.billId,r.recipientKey,raw.operationId).run();
  }

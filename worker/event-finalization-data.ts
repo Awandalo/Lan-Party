@@ -1,3 +1,4 @@
+import type {JsonObject} from '../src/lib/json-value';
 import {EventError,eventActor} from './event-data';
 import {reviewSnapshot} from './event-review-data';
 import {calculateEventBills} from '../src/lib/event-billing';
@@ -5,7 +6,11 @@ import {UUID} from './role-administration';
 
 export async function finalizationReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_finalizations'").first();}
 export async function paymentEmailChoiceReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM pragma_table_info('event_finalizations') WHERE name='skip_payment_emails'").first();}
-export async function finalizedEvent(db:D1Database,id:string){return await finalizationReady(db)?db.prepare('SELECT * FROM event_finalizations WHERE event_id=?').bind(id).first<Record<string,unknown>>():null;}
+interface FinalizationRow {
+ event_id:string;operation_id:string;actor_id:string|null;closed_at:number;rental_cents:number;participant_days:number;
+ daily_rate_cents:number;payment_url:string;instructions:string;skip_payment_emails?:number;
+}
+export async function finalizedEvent(db:D1Database,id:string){return await finalizationReady(db)?db.prepare('SELECT * FROM event_finalizations WHERE event_id=?').bind(id).first<FinalizationRow>():null;}
 export async function closurePreview(db:D1Database,id:string,userId:string){
  const review=await reviewSnapshot(db,id,userId);
  if(review.snapshot.meta.publication_status!=='published'){throw new EventError(409,'Only a published event can be finalized');}
@@ -14,7 +19,7 @@ export async function closurePreview(db:D1Database,id:string,userId:string){
  if(review.people.some(p=>p.days.some(d=>!validDays.has(d)))){throw new EventError(409,'Resolve invalid attendance days before finalizing');}
  return {review,summary};
 }
-export async function finalizeEvent(db:D1Database,id:string,userId:string,digest:string,raw:Record<string,unknown>){
+export async function finalizeEvent(db:D1Database,id:string,userId:string,digest:string,raw:JsonObject){
  if(Object.keys(raw).some(k=>!['action','revision','operationId','confirmation','acknowledgeEarly','skipPaymentEmails'].includes(k))||raw.action!=='finalize'||!UUID.test(String(raw.operationId))||!Number.isSafeInteger(raw.revision)||raw.acknowledgeEarly!==undefined&&typeof raw.acknowledgeEarly!=='boolean'||raw.skipPaymentEmails!==undefined&&typeof raw.skipPaymentEmails!=='boolean'){throw new EventError(400,'Invalid finalization request');}
  const emailChoiceReady=await paymentEmailChoiceReady(db);
  if(raw.skipPaymentEmails===true&&!emailChoiceReady){throw new EventError(503,'Skipping payment emails is awaiting its database migration');}

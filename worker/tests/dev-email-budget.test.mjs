@@ -52,13 +52,13 @@ async function local(run) {
 const reserve = (db, now = day + 60, daily = 100, monthly = 3000) => policy.reserveDevEmailAttempt(db, now, daily, monthly);
 const count = db => db.prepare('SELECT COALESCE(SUM(attempts),0) AS n FROM auth_email_daily_budget').first('n');
 
-test('security notifications use guarded Security URLs and the same shared budget',()=>local(async db=>{
+void test('security notifications use guarded Security URLs and the same shared budget',()=>local(async db=>{
  const sent=[];const transport=new policy.DevResendEmailTransport(db,env,async(input,init)=>{sent.push(JSON.parse(init.body));return new Response('{}');},()=>day);
  for(const purpose of ['password-changed','mfa-enabled','mfa-disabled','mfa-regenerated','mfa-replaced']){await transport.send({...message,purpose,url:'https://dev.lan-party.club/account/security',idempotencyKey:'fictional-'+purpose});}
  assert.equal(sent.length,5);assert.equal(await count(db),5);
  for(const item of sent){assert.deepEqual(item.to,['recipient@example.test']);}
 }));
-test('event notices share the DEV recipient policy and budget and deny unsafe event links',()=>local(async db=>{
+void test('event notices share the DEV recipient policy and budget and deny unsafe event links',()=>local(async db=>{
  const sent=[],transport=new policy.DevResendEmailTransport(db,env,async(_input,init)=>{sent.push(JSON.parse(init.body));return new Response('{}');},()=>day);
  const notification={...message,purpose:'event-registration',url:'https://dev.lan-party.club/events/10000000-0000-4000-8000-000000000001'};
  await transport.send(notification);assert.equal(sent.length,1);assert.equal(await count(db),1);assert.match(sent[0].text,/registration has changed/);assert.deepEqual(sent[0].to,['recipient@example.test']);
@@ -66,23 +66,23 @@ test('event notices share the DEV recipient policy and budget and deny unsafe ev
  await assert.rejects(transport.send({...notification,to:'denied@example.test'}));assert.equal(sent.length,1);
 }));
 
-test('payment information uses the DEV allowlist/shared budget, canonical crew link and provider receipt',()=>local(async db=>{
+void test('payment information uses the DEV allowlist/shared budget, canonical crew link and provider receipt',()=>local(async db=>{
  const sent=[],transport=new policy.DevResendEmailTransport(db,env,async(_input,init)=>{sent.push(JSON.parse(init.body));return Response.json({id:'10000000-0000-4000-8000-000000000001'});},()=>day);
  const notification={...message,purpose:'event-payment',url:'https://dev.lan-party.club/events/10000000-0000-4000-8000-000000000001/registration',paymentInfo:{name:'Fictional Member',event:'Fictional LAN',dailyRateCents:1000,lines:[{name:'Fictional Member',kind:'Member',days:['2030-11-01'],complimentary:false,totalCents:1000}],totalCents:1000,paymentUrl:'',instructions:''}};
  assert.deepEqual(await transport.send(notification),{id:'10000000-0000-4000-8000-000000000001'});assert.equal(sent.length,1);assert.equal(await count(db),1);assert.match(sent[0].text,/Combined total/);
  for(const url of ['https://www.lan-party.club/events/10000000-0000-4000-8000-000000000001/registration','https://dev.lan-party.club/events/not-an-id/registration','https://dev.lan-party.club/account/security']){await assert.rejects(transport.send({...notification,url}));}
  await assert.rejects(transport.send({...notification,to:'denied@example.test'}));assert.equal(sent.length,1);assert.equal(await count(db),1);
- await db.prepare('UPDATE auth_email_daily_budget SET attempts=60').run();await assert.rejects(transport.send(notification),policy.DevEmailBudgetExceeded);assert.equal(sent.length,1);
+ await db.prepare('UPDATE auth_email_daily_budget SET attempts=60').run();await assert.rejects(transport.send(notification),policy.DevEmailBudgetExceededError);assert.equal(sent.length,1);
 }));
 
-test('migration discovery rejects missing, unexpected and renamed SQL files', () => {
+void test('migration discovery rejects missing, unexpected and renamed SQL files', () => {
   assertMigrationHistory([...expectedHistory]);
   assert.throws(() => assertMigrationHistory(expectedHistory.slice(0, -1)));
   assert.throws(() => assertMigrationHistory([...expectedHistory, '0012_unreviewed.sql']));
   assert.throws(() => assertMigrationHistory([...expectedHistory.slice(0, -1), 'unexpected.sql']));
 });
 
-test('reviewed migrations apply locally with STRICT, empty, non-PII budget tables', () => local(async db => {
+void test('reviewed migrations apply locally with STRICT, empty, non-PII budget tables', () => local(async db => {
   assert.equal(await count(db), 0);
   assert.equal(await db.prepare('SELECT count(*) AS n FROM auth_email_budget_extensions').first('n'), 0);
   for (const name of ['auth_email_daily_budget', 'auth_email_budget_extensions']) {
@@ -95,20 +95,21 @@ test('reviewed migrations apply locally with STRICT, empty, non-PII budget table
   assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);
 }));
 
-test('concurrent reservations across independent callers admit exactly sixty and restart cannot reset it', () => local(async db => {
+void test('concurrent reservations across independent callers admit exactly sixty and restart cannot reset it', () => local(async db => {
   const results = await Promise.allSettled(Array.from({ length: 75 }, () => reserve(db)));
+  const { DevEmailBudgetExceededError } = policy;
   assert.equal(results.filter(x => x.status === 'fulfilled').length, 60);
-  assert.equal(results.filter(x => x.status === 'rejected' && x.reason instanceof policy.DevEmailBudgetExceeded).length, 15);
+  assert.equal(results.filter(x => x.status === 'rejected' && x.reason instanceof DevEmailBudgetExceededError).length, 15);
   assert.equal(await count(db), 60);
-  await assert.rejects(reserve(db), policy.DevEmailBudgetExceeded);
+  await assert.rejects(reserve(db), policy.DevEmailBudgetExceededError);
   let calls = 0;
   const restartedTransport = new policy.DevResendEmailTransport(db, env, async () => { calls++; return new Response('{}'); }, () => day + 60);
-  await assert.rejects(restartedTransport.send(message), policy.DevEmailBudgetExceeded);
+  await assert.rejects(restartedTransport.send(message), policy.DevEmailBudgetExceededError);
   assert.equal(calls, 0);
   assert.equal(await count(db), 60);
 }));
 
-test('verification/resend/reset share one allowance, including failed and uncertain provider attempts', () => local(async db => {
+void test('verification/resend/reset share one allowance, including failed and uncertain provider attempts', () => local(async db => {
   let calls = 0;
   const transport = new policy.DevResendEmailTransport(db, env, async () => {
     calls++; if (calls === 2) {throw Error('fictional private provider payload');}
@@ -119,11 +120,11 @@ test('verification/resend/reset share one allowance, including failed and uncert
   await assert.rejects(transport.send({ ...message, purpose: 'password-reset', url: 'https://dev.lan-party.club/reset-password#fictional-proof' }), /Email delivery unavailable/);
   assert.equal(calls, 3); assert.equal(await count(db), 3);
   await db.prepare('UPDATE auth_email_daily_budget SET attempts=60 WHERE utc_day=?').bind(day).run();
-  await assert.rejects(transport.send(message), policy.DevEmailBudgetExceeded);
+  await assert.rejects(transport.send(message), policy.DevEmailBudgetExceededError);
   assert.equal(calls, 3); assert.equal(await count(db), 60);
 }));
 
-test('missing/empty/malformed/wildcard/nonmatching allowlists deny before reservations or HTTP', () => local(async db => {
+void test('missing/empty/malformed/wildcard/nonmatching allowlists deny before reservations or HTTP', () => local(async db => {
   let calls = 0;
   for (const list of [undefined, '', '[]', 'not-json', '["*"]', '["someone@example.test"]']) {
     const config = { ...env, AUTH_DEV_RECIPIENT_ALLOWLIST: list };
@@ -135,34 +136,34 @@ test('missing/empty/malformed/wildcard/nonmatching allowlists deny before reserv
   assert.equal(calls, 0); assert.equal(await count(db), 0);
 }));
 
-test('separate recorded day-specific 5-10 extensions expire with their UTC day and never override provider limits', () => local(async db => {
+void test('separate recorded day-specific 5-10 extensions expire with their UTC day and never override provider limits', () => local(async db => {
   await db.prepare('INSERT INTO auth_email_daily_budget VALUES (?,60)').bind(day).run();
-  await assert.rejects(reserve(db), policy.DevEmailBudgetExceeded);
+  await assert.rejects(reserve(db), policy.DevEmailBudgetExceededError);
   await db.prepare('INSERT INTO auth_email_budget_extensions VALUES (?,5,?,?)').bind(day, 'fictional test approval only', day).run();
   for (let i = 0; i < 5; i++) {await reserve(db);}
-  await assert.rejects(reserve(db), policy.DevEmailBudgetExceeded);
+  await assert.rejects(reserve(db), policy.DevEmailBudgetExceededError);
   const next = day + 86_400;
   await db.prepare('INSERT INTO auth_email_daily_budget VALUES (?,60)').bind(next).run();
-  await assert.rejects(reserve(db, next), policy.DevEmailBudgetExceeded);
+  await assert.rejects(reserve(db, next), policy.DevEmailBudgetExceededError);
   await db.prepare('INSERT INTO auth_email_budget_extensions VALUES (?,10,?,?)').bind(next, 'another fictional approval', next).run();
   for (let i = 0; i < 4; i++) {await reserve(db, next, 64);}
-  await assert.rejects(reserve(db, next, 64), policy.DevEmailBudgetExceeded);
+  await assert.rejects(reserve(db, next, 64), policy.DevEmailBudgetExceededError);
   for (let i = 0; i < 6; i++) {await reserve(db, next);}
-  await assert.rejects(reserve(db, next), policy.DevEmailBudgetExceeded);
+  await assert.rejects(reserve(db, next), policy.DevEmailBudgetExceededError);
   await assert.rejects(db.prepare('INSERT INTO auth_email_budget_extensions VALUES (?,5,?,?)').bind(next, 'duplicate approval', next).run());
 }));
 
-test('UTC day resets only at midnight and monthly provider allocation remains shared across days', () => local(async db => {
+void test('UTC day resets only at midnight and monthly provider allocation remains shared across days', () => local(async db => {
   await reserve(db, day + 86_399, 1, 2);
-  await assert.rejects(reserve(db, day + 86_399, 1, 2), policy.DevEmailBudgetExceeded);
+  await assert.rejects(reserve(db, day + 86_399, 1, 2), policy.DevEmailBudgetExceededError);
   await reserve(db, day + 86_400, 1, 2);
-  await assert.rejects(reserve(db, day + 172_800, 100, 2), policy.DevEmailBudgetExceeded);
+  await assert.rejects(reserve(db, day + 172_800, 100, 2), policy.DevEmailBudgetExceededError);
   const nextMonth = Date.UTC(2026, 10, 1) / 1000;
   await reserve(db, nextMonth, 1, 2);
   assert.equal(await count(db), 3);
 }));
 
-test('unsafe environment, callback or unverified provider allocation cannot send', () => local(async db => {
+void test('unsafe environment, callback or unverified provider allocation cannot send', () => local(async db => {
   for (const overrides of [{ AUTH_ENVIRONMENT: 'prod' }, { AUTH_PUBLIC_ORIGIN: 'https://lan-party.club' },
     { AUTH_EMAIL_TRANSPORT: 'local' }, { RESEND_API_KEY: undefined },
     { AUTH_EMAIL_PROVIDER_DAILY_LIMIT: undefined }, { AUTH_EMAIL_PROVIDER_DAILY_LIMIT: '0' },
@@ -177,7 +178,7 @@ test('unsafe environment, callback or unverified provider allocation cannot send
   assert.equal(calls, 0); assert.equal(await count(db), 0);
 }));
 
-test('database failure prevents provider calls and has no in-memory quota fallback', async () => {
+void test('database failure prevents provider calls and has no in-memory quota fallback', async () => {
   let calls = 0;
   const unavailable = { prepare() { throw Error('fictional database unavailable'); } };
   const transport = new policy.DevResendEmailTransport(unavailable, env, async () => { calls++; return new Response('{}'); }, () => day);
@@ -185,7 +186,7 @@ test('database failure prevents provider calls and has no in-memory quota fallba
   assert.equal(calls, 0);
 });
 
-test('reactivation uses existing DEV recipient and shared provider budget without bypass',()=>local(async db=>{
+void test('reactivation uses existing DEV recipient and shared provider budget without bypass',()=>local(async db=>{
  let calls=0;
  const transport=new policy.DevResendEmailTransport(db,env,async()=>{calls++;return new Response('{}');},()=>day);
  const invitation={...message,purpose:'account-reactivation',url:'https://dev.lan-party.club/reactivate#'+'a'.repeat(64)};

@@ -9,7 +9,7 @@ const require=createRequire(import.meta.url),wr=createRequire(require.resolve('w
 const {Miniflare,convertV4MiniflareOptions}=wr('miniflare'),{build}=wr('esbuild');
 const origin='http://127.0.0.1:5173';
 
-test('password-only Worker supports retained schema and reviewed migrations without retired provider dependencies',async()=>{
+void test('password-only Worker supports retained schema and reviewed migrations without retired provider dependencies',async()=>{
  const root=fileURLToPath(new URL('../../',import.meta.url));
  const script=(await build({stdin:{resolveDir:root,contents:`import app from './worker/index';import {localMailbox} from './worker/auth/email';
  globalThis.fetch=async()=>{throw Error('External traffic forbidden in compatibility fixture');};

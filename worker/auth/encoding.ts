@@ -4,5 +4,12 @@ export function toHex(bytes: Uint8Array): string {
 
 export function fromHex(value: string, byteLength: number): Uint8Array | null {
   if (value.length !== byteLength * 2 || !/^[0-9a-f]+$/.test(value)) {return null;}
-  return Uint8Array.from(value.match(/../g)!, (pair) => Number.parseInt(pair, 16));
+  const pairs = value.match(/../g);
+  return pairs ? Uint8Array.from(pairs, (pair) => Number.parseInt(pair, 16)) : null;
+}
+
+export function requireHex(value: string, byteLength: number): Uint8Array {
+  const bytes = fromHex(value, byteLength);
+  if (!bytes) {throw new Error('Invalid hexadecimal encoding');}
+  return bytes;
 }

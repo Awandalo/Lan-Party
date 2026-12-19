@@ -27,20 +27,20 @@ const compiled = new Module(import.meta.filename);
 compiled.paths = Module._nodeModulePaths(process.cwd());
 compiled._compile(result.outputFiles[0].text, import.meta.filename);
 const ui = compiled.exports;
-test('public home exposes event navigation and named content sections', () => {
+void test('public home exposes event navigation and named content sections', () => {
   const html = ui.home();
   assert.match(html, /<h1[^>]*>/);
   assert.match(html, /href="\/events"/);
   assert.match(html, /aria-labelledby="news-title"/);
 });
-test('public events exposes both filters and a polite result region', () => {
+void test('public events exposes both filters and a polite result region', () => {
   const html = ui.events();
   assert.match(html, /aria-pressed="true">Upcoming events/);
   assert.match(html, /aria-pressed="false">Past events/);
   assert.match(html, /aria-live="polite"/);
   assert.doesNotMatch(html, /Manage events|href="\/manage/);
 });
-test('public footer renders site identity', () => {
+void test('public footer renders site identity', () => {
   assert.match(ui.footer(), /<footer/);
   assert.match(ui.footer(), /LAN Party/);
 });

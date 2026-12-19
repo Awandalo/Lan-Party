@@ -1,8 +1,9 @@
+import { isDomNode } from '../lib/dom-elements';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../lib/auth';
-import { newsRequest } from '../lib/news';
+import { newsReactionRequest } from '../lib/news';
 import type { NewsLanguage } from '../lib/news-language';
 import { reactionChoices } from '../lib/news-reactions';
 import type { NewsReaction, NewsReactionState } from '../lib/news-reactions';
@@ -43,7 +44,7 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
   useEffect(() => {
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
-    void newsRequest<NewsReactionState>(endpoint, proof, undefined, signal).then(state => {
+    void newsReactionRequest(endpoint, proof, undefined, signal).then(state => {
       if (!controller.signal.aborted) {setData(state);}
     }).catch(() => {
       if (!controller.signal.aborted) {setFailed(true);}
@@ -62,7 +63,7 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
     (choices?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ??
       choices?.querySelector<HTMLButtonElement>('.news-reaction-option'))?.focus();
     function dismissOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !picker.current?.contains(event.target)) {setOpen(false);}
+      if (isDomNode(event.target) && !picker.current?.contains(event.target)) {setOpen(false);}
     }
     document.addEventListener('pointerdown', dismissOutside);
     return () => document.removeEventListener('pointerdown', dismissOutside);
@@ -83,7 +84,7 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
     const reaction = data.reaction === choice ? null : choice;
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
-      const next = await newsRequest<NewsReactionState>(endpoint, proof, { reaction }, signal);
+      const next = await newsReactionRequest(endpoint, proof, { reaction }, signal);
       if (!controller.signal.aborted) {
         setData(next);
         setResult(reaction === null ? 'removed' : 'saved');
@@ -104,7 +105,7 @@ function ReactionPicker({ articleId, language, proof, signIn, verifyEmail, actio
     <div className="news-reaction-bar" aria-busy={pending}>
       {proof && data && <div className="news-reaction-picker" ref={picker}
         onBlur={event => {
-          if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {setOpen(false);}
+          if (isDomNode(event.relatedTarget) && !event.currentTarget.contains(event.relatedTarget)) {setOpen(false);}
         }}
         onKeyDown={event => {
           if (open && event.key === 'Escape') {

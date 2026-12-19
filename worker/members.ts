@@ -11,8 +11,8 @@ const memberColumns = `u.id AS userId,n.nickname,CAST(m.member_number AS TEXT) A
  CASE WHEN l.state='deleting' THEN 'deleting' WHEN u.status='disabled' AND l.state='deactivated'
  THEN 'deactivated' WHEN u.status='disabled' THEN 'disabled' ELSE 'active' END AS status`;
 interface Member {userId: string; nickname: string | null; memberNumber: string; status: string}
-class InvalidQuery extends Error {}
-function invalid(): never {throw new InvalidQuery();}
+class InvalidQueryError extends Error {}
+function invalid(): never {throw new InvalidQueryError();}
 async function roles(db: D1Database, ids: Array<string>) {
  if (!ids.length) {return [];}
  return (await db.prepare(`SELECT ur.user_id AS userId,r.code,r.name,r.is_active AS active
@@ -77,7 +77,7 @@ export async function memberRead(db: D1Database, url: URL): Promise<{status: num
   return {status:200,body:{members:page.map(row=>({...row,roles:assignments.filter(r=>r.userId===row.userId).map(({code,name,active})=>({code,name,active:active===1}))})),
    nextCursor:rows.results.length>limit && last?`v1.${hash}.${last.memberNumber}.${last.userId}`:null}};
  } catch (error) {
-  if (error instanceof InvalidQuery) {return {status:400,body:{error:'Invalid member query'}};}
+  if (error instanceof InvalidQueryError) {return {status:400,body:{error:'Invalid member query'}};}
   throw error;
  }
 }

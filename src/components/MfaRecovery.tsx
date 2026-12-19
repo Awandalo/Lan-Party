@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import PasswordInput from './PasswordInput';
 import LoginChallenge from './LoginChallenge';
 import '../CSS/MfaRecovery_style.css';
+import {readFrontendResponse,responseField,responseFlag,responseNumber,responseText} from '../lib/frontend-response';
 
 interface Status {phase:'initial'|'pending'|'committed'|'acknowledged';expiresAt:number;csrfToken:string;password:boolean;primaryRequired:boolean}
 function validCodes(value:unknown):value is Array<string>{
@@ -24,9 +25,11 @@ export default function MfaRecovery(){
  function clearSecrets(){setSetup(null);setQr('');setCodes([]);setCopied(false);}
  async function refresh(signal?:AbortSignal):Promise<Status>{
   const r=await fetch('/api/auth/mfa/recovery/status',{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1'},signal:signal??AbortSignal.timeout(15_000)});
-  if(!r.ok){throw Error();}const value:Status=await r.json();
-  if(!['initial','pending','committed','acknowledged'].includes(value.phase)||!Number.isSafeInteger(value.expiresAt)||value.expiresAt<=Date.now()/1000
-   ||!/^[a-f0-9]{64}$/.test(value.csrfToken)||typeof value.password!=='boolean'||typeof value.primaryRequired!=='boolean'){throw Error();}
+  if(!r.ok){throw Error();}const body=await readFrontendResponse(r);
+  const phase=responseText(body,'phase'),expiresAt=responseNumber(body,'expiresAt'),csrfToken=responseText(body,'csrfToken'),password=responseFlag(body,'password'),primaryRequired=responseFlag(body,'primaryRequired');
+  if(!(phase==='initial'||phase==='pending'||phase==='committed'||phase==='acknowledged')||expiresAt===undefined||!Number.isSafeInteger(expiresAt)||expiresAt<=Date.now()/1000
+   ||csrfToken===undefined||!/^[a-f0-9]{64}$/.test(csrfToken)||password===undefined||primaryRequired===undefined){throw Error();}
+  const value:Status={phase,expiresAt,csrfToken,password,primaryRequired};
   if(mounted.current){setStatus(value);}return value;
  }
  useEffect(()=>{mounted.current=true;const controller=new AbortController();void refresh(controller.signal).catch(()=>{
@@ -45,12 +48,16 @@ export default function MfaRecovery(){
  async function showSetup(current:Status){
   // A confirmed primary response may continue to this read-only setup request;
   // replacement/reveal/acknowledgment are always separate explicit user actions.
-  const response=await post('setup',{},current);if(!response.ok){throw Error();}const body=await response.json(),uri=new URL(body.uri);
-  if(typeof body.secret!=='string'||!/^[A-Z2-7]{32}$/.test(body.secret)||uri.protocol!=='otpauth:'||uri.hostname!=='totp'||uri.username||uri.password||uri.port||uri.hash
-   ||uri.searchParams.get('secret')!==body.secret||uri.searchParams.get('issuer')!=='LAN Party'||uri.searchParams.get('algorithm')!=='SHA1'
+  const response=await post('setup',{},current);if(!response.ok){throw Error();}
+  const body=await readFrontendResponse(response);
+  const address=responseText(body,'uri'),secret=responseText(body,'secret');
+  if(!address||!secret){throw Error();}
+  const uri=new URL(address);
+  if(!/^[A-Z2-7]{32}$/.test(secret)||uri.protocol!=='otpauth:'||uri.hostname!=='totp'||uri.username||uri.password||uri.port||uri.hash
+   ||uri.searchParams.get('secret')!==secret||uri.searchParams.get('issuer')!=='LAN Party'||uri.searchParams.get('algorithm')!=='SHA1'
    ||uri.searchParams.get('digits')!=='6'||uri.searchParams.get('period')!=='30'||[...uri.searchParams.keys()].sort().join(',')!=='algorithm,digits,issuer,period,secret'
-   ||body.expiresAt!==current.expiresAt){throw Error();}
-  const image=await QRCode.toDataURL(body.uri,{margin:2,width:240});if(mounted.current){setSetup({secret:body.secret,uri:body.uri});setQr(image);}
+   ||responseNumber(body,'expiresAt')!==current.expiresAt){throw Error();}
+  const image=await QRCode.toDataURL(address,{margin:2,width:240});if(mounted.current){setSetup({secret,uri:address});setQr(image);}
  }
  async function checkStatus(){
   if(lock.current){return;}lock.current=true;setBusy(true);clearSecrets();
@@ -62,7 +69,10 @@ export default function MfaRecovery(){
   if(lock.current||!status||uncertain){return;}lock.current=true;setBusy(true);setFeedback('');
   try{
    if(action==='setup'){await showSetup(status);return;}
-   const r=await post(action,input,status),body=await r.json();if(!mounted.current){return;}
+   const r=await post(action,input,status);
+   const value=await readFrontendResponse(r);
+   const body={siteKey:responseText(value,'siteKey'),code:responseText(value,'code'),error:responseText(value,'error'),codes:responseField(value,'codes'),expiresAt:responseNumber(value,'expiresAt'),displayExpiresAt:responseNumber(value,'displayExpiresAt'),message:responseText(value,'message')};
+   if(!mounted.current){return;}
    if(!r.ok){
     if(r.status===403&&body.siteKey){setSiteKey(body.siteKey);}
     if(r.status===428&&body.code==='reauth_required'){setStatus({...status,primaryRequired:true});setFeedback('Confirm your password to continue this same recovery. The fixed deadline does not change.');return;}
@@ -79,12 +89,12 @@ export default function MfaRecovery(){
     return;
    }
    if(action==='commit'){
-    if(!Number.isSafeInteger(body.displayExpiresAt)||body.displayExpiresAt<=Date.now()/1000||body.displayExpiresAt>Date.now()/1000+301){throw Error();}
+    if(typeof body.displayExpiresAt!=='number'||!Number.isSafeInteger(body.displayExpiresAt)||body.displayExpiresAt<=Date.now()/1000||body.displayExpiresAt>Date.now()/1000+301){throw Error();}
     if(!validCodes(body.codes)){throw Error();}
     clearSecrets();setStatus({...status,phase:'committed',expiresAt:body.displayExpiresAt,primaryRequired:false});setCodes(body.codes);
     setFeedback('Your replacement authenticator is active. Save these ten recovery codes privately, then finish.');return;
    }
-   if(action==='ack'||action==='cancel'){clearSecrets();setStatus(null);setOutcome(action==='ack'?'complete':'closed');setFeedback(body.message);return;}
+   if(action==='ack'||action==='cancel'){clearSecrets();setStatus(null);setOutcome(action==='ack'?'complete':'closed');setFeedback(body.message??'');return;}
    const latest=await refresh();
    if((action==='primary'||action==='start')&&latest.phase==='pending'&&!latest.primaryRequired){await showSetup(latest);}
    if(action==='primary'){setFeedback(latest.phase==='pending'?'Identity confirmed. Scan your replacement authenticator below.':'Identity confirmed. Continue to display the same recovery codes.');}
@@ -107,17 +117,17 @@ export default function MfaRecovery(){
    <p>Use an unused recovery code, including your last one. It will be spent immediately. Losing this browser context may require administrator assistance.</p>
    <label htmlFor="replace-code">Unused recovery code</label><input id="replace-code" name="code" required maxLength={40} autoComplete="one-time-code"/>
    <label><SwitchInput name="confirmed" required/> I understand this code will be spent and I have five minutes to replace my authenticator.</label>
-   <button className="button" disabled={!!siteKey&&!proof}>Start restricted recovery</button></fieldset></form>}
+   <button type="submit" className="button" disabled={!!siteKey&&!proof}>Start restricted recovery</button></fieldset></form>}
   {!uncertain&&active&&status.primaryRequired&&<form onSubmit={e=>submit(e,'primary','password')}><fieldset disabled={busy}>
    <label htmlFor="recovery-password">Confirm current password</label><PasswordInput id="recovery-password" name="password" required autoComplete="current-password" maxLength={256}/>
-   <button className="button" disabled={!status.password||!!siteKey&&!proof}>Confirm and continue</button></fieldset></form>}
+   <button type="submit" className="button" disabled={!status.password||!!siteKey&&!proof}>Confirm and continue</button></fieldset></form>}
   {!uncertain&&active&&!status.primaryRequired&&status.phase==='pending'&&<>
-   {!setup&&<button className="button" disabled={busy} onClick={()=>void run('setup')}>Continue to authenticator setup</button>}
+   {!setup&&<button type="submit" className="button" disabled={busy} onClick={()=>void run('setup')}>Continue to authenticator setup</button>}
    {setup&&<><p>Scan with your replacement authenticator, or enter the manual key. Keep it private.</p>
     {qr&&<img src={qr} alt="Replacement authenticator setup QR code" width="240" height="240"/>}<code className="mfa-recovery-secret">{setup.secret}</code>
     <form onSubmit={e=>submit(e,'commit')}><fieldset disabled={busy}><label htmlFor="replacement-totp">Code from the new authenticator</label>
      <input id="replacement-totp" name="code" required pattern="[0-9]{6}" inputMode="numeric" maxLength={6} autoComplete="one-time-code"/>
-     <p>Replacing invalidates the old authenticator, all old recovery codes and existing sessions.</p><button className="button" disabled={!!siteKey&&!proof}>Replace authenticator</button></fieldset></form></>}
+     <p>Replacing invalidates the old authenticator, all old recovery codes and existing sessions.</p><button type="submit" className="button" disabled={!!siteKey&&!proof}>Replace authenticator</button></fieldset></form></>}
   </>}
   {!uncertain&&active&&status.phase==='committed'&&!status.primaryRequired&&!codes.length&&<>
    <p>Your replacement authenticator has already been verified. Display the same ten recovery codes within this restricted window.</p>
@@ -125,12 +135,12 @@ export default function MfaRecovery(){
    <p>If this display window expires, log in with your new authenticator and regenerate recovery codes in Account Security.</p>
   </>}
   {!uncertain&&codes.length===10&&<><p>Save all ten one-use recovery codes somewhere private.</p><ul className="mfa-recovery-codes" aria-label="Replacement recovery codes">{codes.map(code=><li key={code}><code>{code}</code></li>)}</ul>
-   <p className="mfa-clipboard-guidance">Clipboard contents are sensitive. Paste into a secure password manager and clear the clipboard when finished.</p><button className="button button-secondary" disabled={busy} onClick={()=>void copy()}>{copied?'Copied':'Copy all codes'}</button>
-   <form onSubmit={e=>{e.preventDefault();void run('ack',{confirmed:true});}}><fieldset disabled={busy}><label><SwitchInput id="recovery-saved" required/> I saved these recovery codes somewhere private</label><button className="button">Finish recovery</button></fieldset></form></>}
+   <p className="mfa-clipboard-guidance">Clipboard contents are sensitive. Paste into a secure password manager and clear the clipboard when finished.</p><button type="submit" className="button button-secondary" disabled={busy} onClick={()=>void copy()}>{copied?'Copied':'Copy all codes'}</button>
+   <form onSubmit={e=>{e.preventDefault();void run('ack',{confirmed:true});}}><fieldset disabled={busy}><label><SwitchInput id="recovery-saved" required/> I saved these recovery codes somewhere private</label><button type="submit" className="button">Finish recovery</button></fieldset></form></>}
   {siteKey&&<LoginChallenge key={attempt} siteKey={siteKey} onToken={setProof}/>}
   <p role="status" aria-live="polite">{busy?'Checking securely…':feedback}</p>
   <footer className="mfa-recovery-footer">
-   {uncertain?<button className="button" disabled={busy} onClick={()=>void checkStatus()}>Check recovery status</button>:active?<><p>{status.phase==='committed'?'Closing does not undo your new authenticator. Unsaved codes remain subject to this fixed display deadline.':'Cancelling does not restore a spent recovery code.'}</p><button className="button button-secondary" disabled={busy} onClick={()=>void run('cancel',{confirmed:true})}>{status.phase==='committed'?'Close without saving':'Cancel recovery'}</button></>:null}
+   {uncertain?<button type="submit" className="button" disabled={busy} onClick={()=>void checkStatus()}>Check recovery status</button>:active?<><p>{status.phase==='committed'?'Closing does not undo your new authenticator. Unsaved codes remain subject to this fixed display deadline.':'Cancelling does not restore a spent recovery code.'}</p><button type="submit" className="button button-secondary" disabled={busy} onClick={()=>void run('cancel',{confirmed:true})}>{status.phase==='committed'?'Close without saving':'Cancel recovery'}</button></>:null}
    {(!status||uncertain||status.phase==='acknowledged')&&<Link to="/login">Return to normal login</Link>}
   </footer></div>
  </section>;

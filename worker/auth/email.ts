@@ -39,7 +39,10 @@ export class LocalEmailTransport implements EmailTransport {
     const url = new URL(mail.url);
     if (!recipient.endsWith('.test') || url.protocol !== 'http:'
       || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {throw new Error('Local fictional delivery only');}
-    if(mail.purpose==='event-payment'){paymentInfoEmail(mail.paymentInfo!);}
+    if(mail.purpose==='event-payment'){
+      if(!mail.paymentInfo){throw new Error('Payment information is missing');}
+      paymentInfoEmail(mail.paymentInfo);
+    }
     this.purge(Math.floor(Date.now() / 1000));
     if (!this.messages.has(mail.idempotencyKey) && this.messages.size >= 50) {throw new Error('Local mailbox full');}
     this.messages.set(mail.idempotencyKey, { ...mail, to: recipient });
@@ -58,6 +61,7 @@ export class LocalEmailTransport implements EmailTransport {
   }
 }
 export const localMailbox = new LocalEmailTransport();
+type ResendResult = {outcome:'accepted';receipt?:EmailReceipt} | {outcome:'failed'|'unknown'};
 
 // Provider adapter selected only through the guarded environment transport wrappers.
 // RESEND_API_KEY comes from Worker secrets; the wrapper enforces sender, recipient
@@ -70,9 +74,18 @@ export class ResendEmailTransport implements EmailTransport {
   }
   async send(mail: AccountMail): Promise<EmailReceipt|void> {
     emailAddress(mail.to);
+    const result=await this.submit(mail);
+    if(result.outcome==='accepted'){return result.receipt;}
+    if(mail.purpose==='event-payment'){throw new EmailDeliveryError(result.outcome);}
+    throw new Error('Email delivery unavailable');
+  }
+  private async submit(mail:AccountMail):Promise<ResendResult>{
     try {
-      const payment=mail.purpose==='event-payment';
-      const template = payment?paymentInfoEmail(mail.paymentInfo!):authenticationEmail(mail.url, mail.purpose as Exclude<AccountMail['purpose'],'event-payment'>);
+      const {purpose,paymentInfo}=mail;
+      const template=purpose==='event-payment'
+        ?paymentInfo&&paymentInfoEmail(paymentInfo)
+        :authenticationEmail(mail.url,purpose);
+      if(!template){return {outcome:'unknown'};}
       // Native Workers fetch must not receive this transport as its receiver.
       const sendRequest = this.sendRequest;
       const response = await sendRequest('https://api.resend.com/emails', {
@@ -83,14 +96,17 @@ export class ResendEmailTransport implements EmailTransport {
         // Keep mailbox validation separate from the fixed, trusted display name.
         body: JSON.stringify({ from: `LAN Party <${this.from}>`, to: [mail.to], ...template }),
       });
-      if(payment){
-        if(!response.ok){await response.body?.cancel();throw new EmailDeliveryError([400,401,403,404,413,422,429].includes(response.status)?'failed':'unknown');}
-        const value:unknown=await response.json();
-        if(!value||typeof value!=='object'||!('id' in value)||typeof value.id!=='string'||! /^[0-9a-f-]{36}$/i.test(value.id)){throw new EmailDeliveryError('unknown');}
-        return {id:value.id};
+      if(!response.ok||purpose!=='event-payment'){
+        await response.body?.cancel();
+        if(response.ok){return {outcome:'accepted'};}
+        return {outcome:[400,401,403,404,413,422,429].includes(response.status)?'failed':'unknown'};
       }
-      await response.body?.cancel(); // Never log or propagate provider payloads.
-      if (!response.ok) {throw new Error('Delivery failed');}
-    } catch(error) {if(mail.purpose==='event-payment'){throw error instanceof EmailDeliveryError?error:new EmailDeliveryError('unknown');}throw new Error('Email delivery unavailable');}
+      const value:unknown=await response.json();
+      if(!value||typeof value!=='object'||!('id' in value)||typeof value.id!=='string'||! /^[0-9a-f-]{36}$/i.test(value.id)){return {outcome:'unknown'};}
+      return {outcome:'accepted',receipt:{id:value.id}};
+    }catch(error){
+      // Transport failures can contain private provider details. Only emit a delivery outcome.
+      return {outcome:error instanceof EmailDeliveryError?error.outcome:'unknown'};
+    }
   }
 }

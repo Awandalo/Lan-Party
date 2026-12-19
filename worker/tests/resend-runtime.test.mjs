@@ -8,7 +8,7 @@ const wr = createRequire(require.resolve('wrangler/package.json'));
 const { Miniflare, convertV4MiniflareOptions } = wr('miniflare');
 const { build } = wr('esbuild');
 
-test('native Workers fetch reaches only the intercepted Resend fixture and rejects redirects and failures', async () => {
+void test('native Workers fetch reaches only the intercepted Resend fixture and rejects redirects and failures', async () => {
   const { outputFiles } = await build({
     stdin: {
       resolveDir: fileURLToPath(new URL('../auth/', import.meta.url)),

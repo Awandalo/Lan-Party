@@ -1,13 +1,15 @@
 import { hasAsciiControl } from '../src/lib/ascii-control';
+import type {JsonValue} from '../src/lib/json-value';
+import {isJsonObject} from './json-input';
 import {NewsError} from './news-data';
 export async function pollsReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='news_poll_selections'").first();}
 export type PollMode='single'|'multiple';
-export function pollDraft(raw:unknown){
- if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new NewsError(400,'Check poll choices');}
- const p=raw as Record<string,unknown>;
- if(Object.keys(p).sort().join(',')!=='mode,options'||!['single','multiple'].includes(String(p.mode))||!Array.isArray(p.options)||p.options.length<2||p.options.length>8||p.options.some(o=>typeof o!=='string'||!o.trim()||o.trim().length>120||hasAsciiControl(o))){throw new NewsError(400,'Choose a voting mode and 2–8 answers up to 120 characters');}
- const options=(p.options as Array<string>).map(o=>o.trim());if(new Set(options.map(o=>o.toLocaleLowerCase('en'))).size!==options.length){throw new NewsError(400,'Each answer must be different');}
- return {mode:p.mode as PollMode,options};
+export function pollDraft(p:JsonValue):{mode:PollMode;options:Array<string>}{
+ if(!isJsonObject(p)){throw new NewsError(400,'Check poll choices');}
+ const {mode,options:submitted}=p;
+ if(Object.keys(p).sort().join(',')!=='mode,options'||mode!=='single'&&mode!=='multiple'||!Array.isArray(submitted)||submitted.length<2||submitted.length>8||!submitted.every((option):option is string=>typeof option==='string'&&!!option.trim()&&option.trim().length<=120&&!hasAsciiControl(option))){throw new NewsError(400,'Choose a voting mode and 2–8 answers up to 120 characters');}
+ const options=submitted.map(o=>o.trim());if(new Set(options.map(o=>o.toLocaleLowerCase('en'))).size!==options.length){throw new NewsError(400,'Each answer must be different');}
+ return {mode,options};
 }
 export async function pollSummaries(db:D1Database,ids:Array<string>){
  if(!ids.length||!await pollsReady(db)){return new Map<string,PollSummary>();}

@@ -6,7 +6,7 @@ import {mfaSchemaReady} from './mfa-session';
 import {sessionCompletion} from './mfa-login';
 import {digestToken,generateToken} from './tokens';
 
-export class RecentMfaRequired extends Error {}
+export class RecentMfaRequiredError extends Error {}
 
 // Use the database clock INSIDE the write, including after password hashing or
 // primary confirmation. An earlier application-clock check is only a UX precheck.
@@ -23,7 +23,7 @@ export async function mfaMutationGuard(db:D1Database,account:AccountIdentity,dig
 }
 export async function requireRecentMfa(db:D1Database,account:AccountIdentity,digest:string){
   const guard=await mfaMutationGuard(db,account,digest);
-  if(!await db.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.values).first()){throw new RecentMfaRequired();}
+  if(!await db.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.values).first()){throw new RecentMfaRequiredError();}
   return guard;
 }
 

@@ -1,3 +1,5 @@
+import {fixtureValue} from './fixture-input';
+import { requireFixtureRoot } from './fixture-root';
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {BrowserRouter} from 'react-router';
@@ -32,14 +34,14 @@ window.fetch=async(input)=>{
 const controls=document.createElement('div');controls.style='position:fixed;right:0;bottom:0;background:white;color:black;z-index:999;font:12px monospace';
 controls.innerHTML='<button id="member-focus">Simulate focus return</button><button id="member-background-deny">Deny member read on focus</button><button id="member-background-outage">Fail member read on focus</button><button id="member-revoke">Revoke access</button><button id="member-switch">Switch identity</button><button id="member-outage">API outage</button><button id="member-expire">Expire session</button><output id="member-counters"></output>';document.body.append(controls);
 const focus=()=>{tracking=true;minRows=document.querySelectorAll('tbody tr').length;window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));};
-document.querySelector('#member-focus')!.addEventListener('click',focus);
-document.querySelector('#member-background-deny')!.addEventListener('click',()=>{readDenied=true;focus();});
-document.querySelector('#member-background-outage')!.addEventListener('click',()=>{fail=true;focus();});
+fixtureValue(document.querySelector('#member-focus'),'#member-focus').addEventListener('click',focus);
+fixtureValue(document.querySelector('#member-background-deny'),'#member-background-deny').addEventListener('click',()=>{readDenied=true;focus();});
+fixtureValue(document.querySelector('#member-background-outage'),'#member-background-outage').addEventListener('click',()=>{fail=true;focus();});
 const invalidate=()=>new BroadcastChannel('lan-auth-invalidation').postMessage('invalidate');
-document.querySelector('#member-revoke')!.addEventListener('click',()=>{denied=true;invalidate();});
-document.querySelector('#member-switch')!.addEventListener('click',()=>{identity=identity==='A'?'B':'A';invalidate();});
-document.querySelector('#member-expire')!.addEventListener('click',()=>{signedOut=true;invalidate();});
-document.querySelector('#member-outage')!.addEventListener('click',()=>{fail=true;invalidate();});
-setInterval(()=>{if(tracking){minRows=Math.min(minRows,document.querySelectorAll('tbody tr').length);}document.querySelector('#member-counters')!.textContent=JSON.stringify({requests,memberRequests,pending,identity,denied,fail,minRows,overflow:document.documentElement.scrollWidth>innerWidth});},20);
+fixtureValue(document.querySelector('#member-revoke'),'#member-revoke').addEventListener('click',()=>{denied=true;invalidate();});
+fixtureValue(document.querySelector('#member-switch'),'#member-switch').addEventListener('click',()=>{identity=identity==='A'?'B':'A';invalidate();});
+fixtureValue(document.querySelector('#member-expire'),'#member-expire').addEventListener('click',()=>{signedOut=true;invalidate();});
+fixtureValue(document.querySelector('#member-outage'),'#member-outage').addEventListener('click',()=>{fail=true;invalidate();});
+setInterval(()=>{if(tracking){minRows=Math.min(minRows,document.querySelectorAll('tbody tr').length);}fixtureValue(document.querySelector('#member-counters'),'#member-counters').textContent=JSON.stringify({requests,memberRequests,pending,identity,denied,fail,minRows,overflow:document.documentElement.scrollWidth>innerWidth});},20);
 if(location.pathname.endsWith('.html')){history.replaceState(null,'',params.get('route')??'/manage/users');}
-createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>);
+createRoot(requireFixtureRoot()).render(<BrowserRouter><App/></BrowserRouter>);

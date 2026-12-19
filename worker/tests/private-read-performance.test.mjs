@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {local} from './helpers/role-fixture.mjs';
 
-test('private endpoints deduplicate schema checks per request and schedule feedback cleanup off the foreground path',()=>local(async f=>{
+void test('private endpoints deduplicate schema checks per request and schedule feedback cleanup off the foreground path',()=>local(async f=>{
  const admin=await f.user({genuine:true}),member=await f.user();
  const profile=async(path,user)=>{
   const r=await f.request(path,user,undefined,{'X-LAN-Session-Proof':user.csrf,'X-Fixture-Read-Profile':'1'});

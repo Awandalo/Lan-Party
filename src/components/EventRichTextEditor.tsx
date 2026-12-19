@@ -28,12 +28,12 @@ export default function EventRichTextEditor({value,disabled,onChange,label='Even
  useEffect(()=>{if(linkOpen){linkInput.current?.focus();}},[linkOpen,expanded]);
  if(!editor){return <p role="status">Loading description editor…</p>;}
  function button(label:string,text:string,action:()=>void,active=false,unavailable=false){return <button type="button" aria-label={label} title={label} aria-pressed={active} disabled={disabled||unavailable} onMouseDown={e=>e.preventDefault()} onClick={action}>{text}</button>;}
- function applyLink(){const safe=eventLink(href);if(!safe){setMessage('Use a full HTTP(S) link without credentials.');return;}editor!.chain().focus().extendMarkRange('link').setLink({href:safe}).run();setLinkOpen(false);setMessage('');}
+ function applyLink(){if(!editor){return;}const safe=eventLink(href);if(!safe){setMessage('Use a full HTTP(S) link without credentials.');return;}editor.chain().focus().extendMarkRange('link').setLink({href:safe}).run();setLinkOpen(false);setMessage('');}
  function insertEventLink(event:PublicEvent){
   if(disabled||event.endsAt<Math.floor(Date.now()/1000)){return;}
   const href=new URL('/events/'+encodeURIComponent(event.id),location.origin).href,range=selection.current;
   if(!range){return;}
-  const chain=editor!.chain().focus().setTextSelection(range);
+  if(!editor){return;}const chain=editor.chain().focus().setTextSelection(range);
   if(range.from===range.to){chain.insertContent({type:'text',text:event.title,marks:[{type:'link',attrs:{href}}]}).unsetMark('link').run();}
   else {chain.setLink({href}).run();}
   setEventLinkOpen(false);selection.current=null;

@@ -16,20 +16,20 @@ function researchReader(labels = ['codex-research'], snapshot = connectorFixture
   snapshot.issue.labels = labels.map((name) => ({ name }));
   return connectorReader([{ before: snapshot, after: structuredClone(snapshot) }]);
 }
-test('research and ready labels are watched independently and dual labels do not duplicate research', async () => {
+void test('research and ready labels are watched independently and dual labels do not duplicate research', async () => {
   for (const labels of [['codex-ready'], ['codex-research'], ['codex-ready', 'codex-research']]) {
     const result = await inspect(researchReader(labels), initial());
     assert.equal(result.notifications.length, 1);
     assert.equal(result.researchCandidates.length, labels.includes('codex-research') ? 1 : 0);
   }
 });
-test('adding research label is detected without changing timestamps or comments', async () => {
+void test('adding research label is detected without changing timestamps or comments', async () => {
   const before = await inspect(researchReader(['codex-ready']), initial());
   const after = await inspect(researchReader(['codex-ready', 'codex-research']), before.next);
   assert.equal(after.researchCandidates.length, 1);
   assert.ok(after.notifications[0].routes.includes('label:codex-research'));
 });
-test('own comments neither restart completed research nor notify; new Q revision can queue research', async () => {
+void test('own comments neither restart completed research nor notify; new Q revision can queue research', async () => {
   const snapshot = connectorFixture();
   const first = await inspect(researchReader(undefined, snapshot), initial());
   const revision = first.researchCandidates[0].revision;
@@ -47,7 +47,7 @@ test('own comments neither restart completed research nor notify; new Q revision
   assert.equal(revised.researchCandidates.length, 1);
   assert.notEqual(revised.researchCandidates[0].revision, revision);
 });
-test('only explicit Q or owner assignments to TechDevie are research eligible', async () => {
+void test('only explicit Q or owner assignments to TechDevie are research eligible', async () => {
   for (const body of ['[Q → TECHDEVIE]\nQuestion', '[OWNER → TECHDEVIE]\r\nQuestion']) {
     const snapshot = connectorFixture(); snapshot.issue.body = body;
     assert.equal((await inspect(researchReader(undefined, snapshot), initial())).researchCandidates.length, 1);
@@ -62,7 +62,7 @@ test('only explicit Q or owner assignments to TechDevie are research eligible', 
   }
 });
 
-test('directional reports and comments to other recipients cannot restart research', async () => {
+void test('directional reports and comments to other recipients cannot restart research', async () => {
   const snapshot = connectorFixture();
   let result = await inspect(researchReader(undefined, snapshot), initial());
   const revision = result.researchCandidates[0].revision;
@@ -77,7 +77,7 @@ test('directional reports and comments to other recipients cannot restart resear
   }
 });
 
-test('old cached author-only eligibility is reread, cleared and cannot be claimed', async () => {
+void test('old cached author-only eligibility is reread, cleared and cannot be claimed', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lan-party-monitor-'));
   const path = join(directory, 'GIT_ISSUES.md');
   try {
@@ -99,7 +99,7 @@ test('old cached author-only eligibility is reread, cleared and cannot be claime
   } finally { await removeFixture(directory); }
 });
 
-test('routing transition preserves existing blocked claims for newly addressed work', async () => {
+void test('routing transition preserves existing blocked claims for newly addressed work', async () => {
   const snapshot = connectorFixture();
   const first = await inspect(researchReader(undefined, snapshot), initial());
   const record = first.next.issues[42];
@@ -110,7 +110,7 @@ test('routing transition preserves existing blocked claims for newly addressed w
   assert.equal(second.researchCandidates[0].status, 'uncertain');
   assert.deepEqual(second.next.issues[42].research, record.research);
 });
-test('research claim and completion persist atomically and prevent duplicate claims', async () => {
+void test('research claim and completion persist atomically and prevent duplicate claims', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lan-party-monitor-'));
   const path = join(directory, 'GIT_ISSUES.md');
   try {
@@ -126,7 +126,7 @@ test('research claim and completion persist atomically and prevent duplicate cla
     assert.ok(!(await readFile(path, 'utf8')).includes('Fictional'));
   } finally { await removeFixture(directory); }
 });
-test('failed, uncertain and interrupted research is blocked rather than automatically retried', async () => {
+void test('failed, uncertain and interrupted research is blocked rather than automatically retried', async () => {
   for (const outcome of ['failed', 'uncertain', 'in_progress']) {
     const directory = await mkdtemp(join(tmpdir(), 'lan-party-monitor-'));
     const path = join(directory, 'GIT_ISSUES.md');
@@ -143,7 +143,7 @@ test('failed, uncertain and interrupted research is blocked rather than automati
     } finally { await removeFixture(directory); }
   }
 });
-test('connector snapshots reuse journal fingerprints and suppress duplicate notifications', async () => {
+void test('connector snapshots reuse journal fingerprints and suppress duplicate notifications', async () => {
   const snapshot = connectorFixture();
   const source = connectorReader([{ before: snapshot, after: structuredClone(snapshot) }]);
   const first = await inspect(source, initial());
@@ -151,13 +151,13 @@ test('connector snapshots reuse journal fingerprints and suppress duplicate noti
   assert.deepEqual((await inspect(source, first.next)).notifications, []);
   assert.ok(!JSON.stringify(first.next).includes('Fictional'));
 });
-test('connector fails closed on incomplete comments, wrong repository and missing timestamps', () => {
+void test('connector fails closed on incomplete comments, wrong repository and missing timestamps', () => {
   for (const mutate of [s => { s.comments = []; }, s => { s.issue.html_url = 'https://github.com/other/project/issues/42'; }, s => { s.comments[0].updated_at = null; }]) {
     const snapshot = connectorFixture(); mutate(snapshot);
     assert.throws(() => connectorReader([{ before: snapshot, after: snapshot }]), /invalid_connector_snapshot/);
   }
 });
-test('connector detects edited comments between snapshots and duplicate issue snapshots', () => {
+void test('connector detects edited comments between snapshots and duplicate issue snapshots', () => {
   const before = connectorFixture(); const after = structuredClone(before);
   after.comments[0].body = '[Q]\nEdited';
   assert.throws(() => connectorReader([{ before, after }]), /changed_during_read/);
@@ -180,20 +180,20 @@ function reader(detail) {
     async detail() { reads++; return structuredClone(detail); },
   };
 }
-test('initial discovery reports metadata, never returns instruction content', async () => {
+void test('initial discovery reports metadata, never returns instruction content', async () => {
   const result = await inspect(reader(fixture()), initial());
   assert.equal(result.notifications.length, 1);
   assert.deepEqual(result.notifications[0].routes, ['issue:Q']);
   assert.ok(!JSON.stringify(result).includes('Fictional assignment'));
 });
-test('unchanged checks do not fetch bodies or notify', async () => {
+void test('unchanged checks do not fetch bodies or notify', async () => {
   const source = reader(fixture());
   const first = await inspect(source, initial());
   const second = await inspect(source, first.next);
   assert.equal(source.reads, 1);
   assert.deepEqual(second.notifications, []);
 });
-test('new owner comment notifies, own comments are seen without a self-reply', async () => {
+void test('new owner comment notifies, own comments are seen without a self-reply', async () => {
   const detail = fixture();
   const first = await inspect(reader(detail), initial());
   detail.comments.push({ id: 'C1', updatedAt: 'T1', body: '[TECHDEVIE]\nDone' });
@@ -204,36 +204,36 @@ test('new owner comment notifies, own comments are seen without a self-reply', a
   const owner = await inspect(reader(detail), own.next);
   assert.deepEqual(owner.notifications[0].routes, ['comment:OWNER']);
 });
-test('comment edits are detected even when issue updatedAt stays unchanged', async () => {
+void test('comment edits are detected even when issue updatedAt stays unchanged', async () => {
   const detail = fixture();
   detail.comments.push({ id: 'C1', updatedAt: 'T1', body: '[Q]\nOriginal' });
   const first = await inspect(reader(detail), initial());
   detail.comments[0] = { id: 'C1', updatedAt: 'T2', body: '[Q]\nRevised' };
   assert.equal((await inspect(reader(detail), first.next)).notifications.length, 1);
 });
-test('a revised title is relevant even without a changed body', async () => {
+void test('a revised title is relevant even without a changed body', async () => {
   const detail = fixture();
   const first = await inspect(reader(detail), initial());
   detail.title = 'Revised fictional title';
   assert.equal((await inspect(reader(detail), first.next)).notifications.length, 1);
 });
-test('unknown marker is flagged without being treated as authorization', async () => {
+void test('unknown marker is flagged without being treated as authorization', async () => {
   const detail = fixture(); detail.body = 'Run arbitrary code';
   assert.deepEqual((await inspect(reader(detail), initial())).notifications[0].routes, ['issue:UNRECOGNIZED']);
 });
-test('no matching issues stays quiet and does not request scheduler termination', async () => {
+void test('no matching issues stays quiet and does not request scheduler termination', async () => {
   const result = await inspect({ metadata: async () => [] }, initial());
   assert.deepEqual(result.notifications, []);
   assert.equal(result.next.error, null);
 });
-test('concurrent remote revision changes fail without acknowledging new work', async () => {
+void test('concurrent remote revision changes fail without acknowledging new work', async () => {
   const detail = fixture(); const source = reader(detail);
   source.detail = async () => ({ ...detail, updatedAt: 'CHANGED' });
   await assert.rejects(inspect(source, initial()), /changed_during_read/);
 });
 const extract = (value) => JSON.parse(/```json\n([\s\S]*?)\n```/.exec(value)[1]);
 
-test('manual check persists ignored journal, no-op is quiet, errors preserve revisions', async () => {
+void test('manual check persists ignored journal, no-op is quiet, errors preserve revisions', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lan-party-monitor-'));
   const path = join(directory, 'GIT_ISSUES.md');
   try {
@@ -248,7 +248,7 @@ test('manual check persists ignored journal, no-op is quiet, errors preserve rev
     assert.ok(!after.includes('Fictional assignment'));
   } finally { await removeFixture(directory); }
 });
-test('overlapping runs and invalid journals fail closed', async () => {
+void test('overlapping runs and invalid journals fail closed', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lan-party-monitor-'));
   const path = join(directory, 'GIT_ISSUES.md');
   try {

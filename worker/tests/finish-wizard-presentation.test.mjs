@@ -13,14 +13,14 @@ const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(pro
 const reviewData={revision:1,ended:true,open:false,canFinance:true,rentalCents:10_000,days:['2030-11-01'],people:[{registrationId:'reg',owner:'member',id:'person',name:'Pixel Alice',kind:'Member',confirmed:['2030-11-01'],days:['2030-11-01']}],anonymousDays:[],anonymousPeople:0,deletedAccounts:0,settings:{payment_url:'',instructions:'Fictional saved instructions'},activity:[]};
 const financeData={revision:1,ended:true,finalized:false,rentalCents:10_000,participantDays:1,dailyRateCents:10_000,bills:[],canSkipPaymentEmails:true};
 
-test('returning wizard steps render cached attendance and payment instructions immediately with edits blocked during refresh',()=>{
+void test('returning wizard steps render cached attendance and payment instructions immediately with edits blocked during refresh',()=>{
  const attendance=mod.exports.review(reviewData,'attendance');
  assert.ok(attendance.includes('Pixel Alice'));assert.equal(attendance.includes('Loading attendance review'),false);
  assert.ok(attendance.includes('aria-busy="true"'));assert.match(attendance,/<button[^>]*disabled=""[^>]*>Review days/);
  const instructions=mod.exports.review(reviewData,'instructions');
  assert.ok(instructions.includes('Fictional saved instructions'));assert.ok(instructions.includes('<fieldset disabled=""'));
 });
-test('both bill and confirmation steps render cached totals without a blank loading panel and cannot finalize during refresh',()=>{
+void test('both bill and confirmation steps render cached totals without a blank loading panel and cannot finalize during refresh',()=>{
  for(const mode of ['preview','confirm']){
   const html=mod.exports.finance(financeData,mode);
   assert.ok(html.includes('Retained participant-days'));assert.equal(html.includes('Loading bills'),false);

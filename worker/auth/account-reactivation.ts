@@ -7,7 +7,7 @@ import {privateName} from './accounts';
 import {verifyPassword} from './passwords';
 import {assertChanged,LifecycleDenied} from './account-lifecycle';
 import type {LoginReservation} from './login-limits';
-import {requireAdmin,commandReplay,commandReceipt,LifecycleConflict} from './lifecycle-admin';
+import {requireAdmin,commandReplay,commandReceipt,LifecycleConflictError} from './lifecycle-admin';
 import type {LifecycleCommand} from './lifecycle-admin';
 import {userActivityReady,userEvent} from './user-activity';
 
@@ -15,7 +15,7 @@ export async function initiateReactivation(db:D1Database,actor:string,version:nu
  const guard=await requireAdmin(db,actor,version,session);
  const audited=await userActivityReady(db);
  const snapshot=await db.prepare(`SELECT auth_version version,unixepoch() issuedAt${audited?",(SELECT operation_id FROM account_reactivation WHERE user_id=users.id AND phase IN ('invited','claimed') AND expires_at>unixepoch()) invitationId":''} FROM users WHERE id=?`).bind(userId).first<{version:number;issuedAt:number;invitationId?:string|null}>();
- if(!snapshot){throw new LifecycleConflict();}
+ if(!snapshot){throw new LifecycleConflictError();}
  const c=command??{operationId:crypto.randomUUID(),userId,action:'invite',version:snapshot.version,issuedAt:snapshot.issuedAt,invitationId:snapshot.invitationId??null};
  if(audited){const replay=await commandReplay(db,actor,c);if(replay){return replay;}}
  const token=generateToken(),digest=await mfaDigest('reactivation-invitation',token);
@@ -35,7 +35,8 @@ export async function initiateReactivation(db:D1Database,actor:string,version:nu
  RETURNING email_normalized,expires_at`).bind(digest,...(audited?[c.operationId]:[]),userId,userId,c.version,c.issuedAt,c.issuedAt,...guard.values),assertChanged(db),
  ...(audited?[commandReceipt(db,actor,c,'pending'),userEvent(db,'invitation.prepared',actor,userId,c.operationId)]:[]),
  ]);
- const row=results.flatMap(r=>r.results as Array<{email_normalized?:string;expires_at?:number}>).find(r=>typeof r.email_normalized==='string') as {email_normalized:string;expires_at:number}|undefined;
+ const row=results.flatMap(r=>r.results).find((r):r is {email_normalized:string;expires_at:number}=>
+  !!r&&typeof r==='object'&&'email_normalized'in r&&typeof r.email_normalized==='string'&&'expires_at'in r&&typeof r.expires_at==='number');
  if(!row){throw new LifecycleDenied();}
  return {token,digest,email:row.email_normalized,expiresAt:row.expires_at,operationId:c.operationId};
 }

@@ -1,5 +1,5 @@
 import { readSessionCookie } from './auth/cookies';
-import { sessionCsrfToken } from './auth/csrf';
+import {sessionCsrfBytes} from './auth/csrf';
 import { fromHex } from './auth/encoding';
 import type { AuthenticationEnvironment } from './auth/http';
 import { resolveSession } from './auth/sessions';
@@ -14,6 +14,6 @@ export async function verifiedNewsMember(request: Request, env: AuthenticationEn
   const account = await resolveSession(env.DB, token, Math.floor(Date.now() / 1000));
   if (!account || account.emailVerifiedAt === null) {return;}
   const digest = await digestToken(token, 'session');
-  const expected = fromHex(await sessionCsrfToken(digest, env.AUTH_RATE_LIMIT_SECRET), 32)!;
+  const expected = await sessionCsrfBytes(digest, env.AUTH_RATE_LIMIT_SECRET);
   if (crypto.subtle.timingSafeEqual(proof, expected)) {return { userId: account.userId, digest };}
 }

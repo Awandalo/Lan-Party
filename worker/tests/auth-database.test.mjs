@@ -28,7 +28,7 @@ before(async () => {
 });
 after(async () => { await simulator?.dispose(); });
 for (const name of ['sessions', 'verification', 'reset', 'rollback', 'accountChanges', 'identities']) {
-  test(`authentication database in local workerd/D1: ${name}`, async () => {
+  void test(`authentication database in local workerd/D1: ${name}`, async () => {
     const response = await simulator.dispatchFetch(`http://localhost/${name}`);
     assert.deepEqual(await response.json(), { passed: true });
     assert.equal(response.status, 200);

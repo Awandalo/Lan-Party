@@ -9,7 +9,7 @@ import {EVENT_ARTWORK,EVENT_ARTWORK_ALT} from '../src/lib/event-artwork';
 import {pageShell} from './site-page';
 
 const genericDescription='Find your next LAN party, dates and event details on LAN Party.';
-const escape=(text:string)=>text.replaceAll(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+const escape=(text:string)=>text.replaceAll(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c));
 function description(source:string){
  const plain=(node:EventNode):string=>[node.text??'',...(node.content??[]).map(plain)].join(' ');
  const text=plain(eventDocument(source)).replaceAll(/\s+/g,' ').trim(),chars=Array.from(text);

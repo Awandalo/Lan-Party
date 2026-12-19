@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { COMMENT_LIMIT, MODERATION_REASON_LIMIT } from '../lib/news-comments';
 import type { NewsComment, NewsCommentAction, NewsCommentPage } from '../lib/news-comments';
 import type { NewsLanguage } from '../lib/news-language';
-import { newsRequest } from '../lib/news';
+import { newsCommentRequest } from '../lib/news';
 import SwitchInput from './SwitchInput';
 import './NewsComments.css';
 
@@ -59,7 +59,7 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
     const controller = new AbortController();
     request.current = controller;
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
-    void newsRequest<NewsCommentPage>(endpoint, proof, undefined, signal).then(result => {
+    void newsCommentRequest(endpoint, proof, undefined, signal).then(result => {
       if (!controller.signal.aborted) {setPage(result);}
     }).catch(() => {
       if (!controller.signal.aborted) {setError(copy.unavailable);}
@@ -79,7 +79,7 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
     try {
       const path = cursor ? endpoint + '?before=' + encodeURIComponent(cursor) : endpoint;
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
-      const result = await newsRequest<NewsCommentPage>(path, proof, action, signal);
+      const result = await newsCommentRequest(path, proof, action, signal);
       if (controller.signal.aborted) {return false;}
       setPage(current => cursor && current ? { ...result, comments: [...current.comments, ...result.comments] } : result);
       if (action) { setForm(null); setMessage(copy.saved); }
@@ -160,7 +160,7 @@ function Thread({ articleId, proof, language }: { articleId: string; proof: stri
         })}
       </ul>
       {page.next && <button type="button" className="button button-secondary" disabled={pending || !!error || !!form}
-        onClick={() => void load(undefined, page.next!)}>{copy.older}</button>}
+        onClick={() => {if(page.next){void load(undefined,page.next);}}}>{copy.older}</button>}
     </>}
   </section>;
 }

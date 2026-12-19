@@ -1,4 +1,4 @@
-import {assertChanged,requireLifecycleProof,lastAdministratorSql,LastAdministrator,eraseLifecycleOperations,LifecycleStateConflict} from './account-lifecycle';
+import {assertChanged,requireLifecycleProof,lastAdministratorSql,LastAdministratorError,eraseLifecycleOperations,LifecycleStateConflictError} from './account-lifecycle';
 import {registrationRemoval} from '../event-registration-removal';
 import {registrationReady} from '../event-registration-data';
 
@@ -12,8 +12,8 @@ export async function deletionSchemaReady(db:D1Database){
 }
 export async function prepareAccountDeletion(db:D1Database,userId:string,version:number,digest:string){
  const guard=await requireLifecycleProof(db,userId,version,digest);
- if(!await db.prepare(`SELECT 1 FROM users u WHERE u.id=? AND ${lastAdministratorSql}`).bind(userId).first()){throw new LastAdministrator();}
- if(await db.prepare('SELECT 1 FROM account_lifecycle WHERE user_id=?').bind(userId).first()){throw new LifecycleStateConflict();}
+ if(!await db.prepare(`SELECT 1 FROM users u WHERE u.id=? AND ${lastAdministratorSql}`).bind(userId).first()){throw new LastAdministratorError();}
+ if(await db.prepare('SELECT 1 FROM account_lifecycle WHERE user_id=?').bind(userId).first()){throw new LifecycleStateConflictError();}
  return guard;
 }
 export async function deleteAccount(db:D1Database,userId:string,version:number,digest:string){

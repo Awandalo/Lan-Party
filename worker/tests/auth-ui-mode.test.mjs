@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 const require = createRequire(import.meta.url), wr = createRequire(require.resolve('wrangler/package.json'));
 const { build } = wr('esbuild');
-test('frontend defaults off and explicit hosted flags isolate DEV/PROD and deny apex/aliases', async () => {
+void test('frontend defaults off and explicit hosted flags isolate DEV/PROD and deny apex/aliases', async () => {
   const previous = globalThis.window;
   try {
     for (const [local, flag] of [[false, ''], [false, 'hosted-dev'], [false, 'hosted-prod'], [true, '']]) {

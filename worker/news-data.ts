@@ -1,3 +1,4 @@
+import type {JsonObject} from '../src/lib/json-value';
 import { hasAsciiControl } from '../src/lib/ascii-control';
 import {pollsReady,pollDraft,pollSummaries} from './poll-data';
 import {validateEventDocument} from '../src/lib/event-document';
@@ -11,6 +12,7 @@ export class NewsError extends Error {constructor(public status:number,message:s
 export const newsPermissions=['news.create','news.update','news.publish','news.archive'] as const;
 const permission={create:'news.create',update:'news.update',publish:'news.publish',unpublish:'news.archive',delete:null,'close-poll':'news.publish','reopen-poll':'news.publish'} as const;
 export type NewsAction=keyof typeof permission;
+function isNewsAction(action:string):action is NewsAction{return Object.hasOwn(permission,action);}
 export async function newsReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='news_activity'").first();}
 export function newsText(node:EventNode):string{return [node.text??'',...(node.content??[]).map(newsText)].join(' ').replaceAll(/\s+/g,' ').trim();}
 const columns=`a.id,a.slug,a.title,a.excerpt,a.publication_status AS status,a.created_at AS createdAt,a.updated_at AS updatedAt,a.published_at AS publishedAt,(SELECT nickname FROM user_nicknames WHERE user_id=a.updated_by_user_id) AS editorName`;
@@ -29,7 +31,10 @@ export async function newsList(db:D1Database,publicView:boolean,limit=20,offset=
 export async function newsArticle(db:D1Database,key:string,publicView:boolean){
  const language=await languageReady(db)?',a.language':'';
  const comments=!publicView&&await commentsReady(db)?',a.comments_open AS commentsOpen,a.comments_revision AS commentsRevision':'';
- const row=await db.prepare(`SELECT ${columns},a.content${language}${comments}${publicView?'':','+revision+' AS revision'} FROM news_articles a WHERE a.${publicView?'slug':'id'}=? ${publicView?"AND a.publication_status='published'":''}`).bind(key).first<{id:string;title:string;content:string;status:string;revision:number;commentsOpen?:number;commentsRevision?:number;[key:string]:unknown}>();
+ const row=await db.prepare(`SELECT ${columns},a.content${language}${comments}${publicView?'':','+revision+' AS revision'} FROM news_articles a WHERE a.${publicView?'slug':'id'}=? ${publicView?"AND a.publication_status='published'":''}`).bind(key).first<{
+  id:string;slug:string;title:string;excerpt:string|null;content:string;status:string;createdAt:number;updatedAt:number;publishedAt:number|null;editorName:string|null;
+  revision?:number;language?:string;commentsOpen?:number;commentsRevision?:number;
+ }>();
  if(!row){return null;}
  const poll=(await pollSummaries(db,[String(row.id)])).get(String(row.id));
  return {...row,...(comments && {commentsOpen:row.commentsOpen===1}),language:newsLanguage(row.language),...(poll && {kind:'poll',poll})};
@@ -37,9 +42,9 @@ export async function newsArticle(db:D1Database,key:string,publicView:boolean){
 
 const assertChange=(db:D1Database)=>db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('news-stale-or-permission-changed') END");
 const hash=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
-export async function writeNews(db:D1Database,userId:string,digest:string,raw:Record<string,unknown>){
- const action=String(raw.action) as NewsAction;
- if(!Object.hasOwn(permission,action)||typeof raw.operationId!=='string'||!UUID.test(raw.operationId)){throw new NewsError(400,'Invalid News action');}
+export async function writeNews(db:D1Database,userId:string,digest:string,raw:JsonObject){
+ const action=String(raw.action);
+ if(!isNewsAction(action)||typeof raw.operationId!=='string'||!UUID.test(raw.operationId)){throw new NewsError(400,'Invalid News action');}
  const allowed=new Set(['action','operationId',...(action==='create'?['title','content','poll','language','commentsOpen']:['id','revision',...(action==='update'?['title','content','poll','language','commentsOpen','commentsRevision']:action==='delete'?['confirmation']:[])])]);
  if(Object.keys(raw).some(k=>!allowed.has(k))){throw new NewsError(400,'Unsupported News fields');}
  const payload=await hash(JSON.stringify(raw));
@@ -71,7 +76,7 @@ export async function writeNews(db:D1Database,userId:string,digest:string,raw:Re
   if(typeof raw.title!=='string'||!raw.title.trim()||raw.title.length>160||hasAsciiControl(raw.title)){throw new NewsError(400,'Enter a title up to 160 characters');}title=raw.title.trim();
   if(raw.language!==undefined&&!isNewsLanguage(raw.language)){throw new NewsError(400,'Choose Dutch or English');}
   if(!storesLanguage&&language==='en'){throw new NewsError(503,'English content selection is awaiting a database update');}
-  let doc:EventNode;try{doc=validateEventDocument(raw.content);}catch(error){throw new NewsError(400,(error as Error).message);}
+  let doc:EventNode;try{doc=validateEventDocument(raw.content);}catch(error){throw new NewsError(400,error instanceof Error?error.message:'Invalid News content');}
   content=JSON.stringify(doc);excerpt=Array.from(newsText(doc)).slice(0,180).join('');
   if(old?.status==='published'&&!oldPoll&&!excerpt){throw new NewsError(400,'Published posts need content');}
  }

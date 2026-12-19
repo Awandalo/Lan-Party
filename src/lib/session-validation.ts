@@ -1,4 +1,5 @@
 import {isMemberNumber} from './member-number';
+import {arrayOf,hasFields,isBoolean,isObject,isString} from './response-fields';
 
 export interface Session {account: {userId: string; nickname: string; memberNumber: string}; csrfToken: string; emailVerified: boolean; recoveryCodesRemaining?: number}
 export type Section = 'users' | 'roles' | 'events' | 'activity' | 'userActivity' | 'feedback' | 'locations' | 'news';
@@ -46,13 +47,13 @@ export class SessionValidation {
           this.set({session: null, status: 'ready', access: {sections: [], status: 'ready'}}); return false;
         }
         if (!response.ok) {throw Error('Session unavailable');}
-        const value: Session = await response.json();
+        const value: unknown = await response.json();
         if (!current()) {return false;}
-        if (typeof value.account?.userId !== 'string' || typeof value.account?.nickname !== 'string'
-          || !isMemberNumber(value.account?.memberNumber) || typeof value.emailVerified !== 'boolean'
+        if (!hasFields(value,{account:(account): account is Session['account']=>hasFields(account,{userId:isString,nickname:isString,memberNumber:isMemberNumber}),emailVerified:isBoolean,csrfToken:isString})
           || !/^[0-9a-f]{64}$/.test(value.csrfToken)) {throw Error('Invalid session');}
-        if (value.recoveryCodesRemaining !== undefined && (!Number.isInteger(value.recoveryCodesRemaining) || value.recoveryCodesRemaining < 0 || value.recoveryCodesRemaining > 10)) {delete value.recoveryCodesRemaining;}
-        session = value;
+        const remaining='recoveryCodesRemaining'in value?value.recoveryCodesRemaining:undefined;
+        session = {account:value.account,emailVerified:value.emailVerified,csrfToken:value.csrfToken,
+          ...(typeof remaining==='number'&&Number.isInteger(remaining)&&remaining>=0&&remaining<=10 && {recoveryCodesRemaining:remaining})};
         const sameContext = previous.session?.account.userId === value.account.userId && previous.session.csrfToken === value.csrfToken;
         this.set({session, status: 'ready', access: sameContext ? {...this.state.access, revalidating: true} : empty()});
         if (!this.administration) {
@@ -68,15 +69,18 @@ export class SessionValidation {
           this.set({session, status: 'ready', access: {sections: [], status: 'ready'}}); return true;
         }
         if (!capabilities.ok) {throw Error('Capabilities unavailable');}
-        const body: {sections?: Array<Section>; authorization?: string} = await capabilities.json();
+        const body: unknown = await capabilities.json();
         if (!current()) {return false;}
-        if (!Array.isArray(body.sections) || !body.sections.every((s: unknown) => typeof s === 'string' && ['users','roles','events','activity','userActivity','feedback','locations','news'].includes(s))) {throw Error('Invalid capabilities');}
-        if(body.authorization!==undefined&&(typeof body.authorization!=='string'||!/^[0-9a-f]{64}$/.test(body.authorization))){throw Error('Invalid authorization hint');}
+        const knownSections: ReadonlyArray<Section>=['users','roles','events','activity','userActivity','feedback','locations','news'];
+        const isSection=(value:unknown):value is Section=>knownSections.some(section=>section===value);
+        if(!isObject(body)||!('sections'in body)||!arrayOf(isSection)(body.sections)){throw Error('Invalid capabilities');}
+        const authorization='authorization'in body?body.authorization:undefined;
+        if(authorization!==undefined&&(typeof authorization!=='string'||!/^[0-9a-f]{64}$/.test(authorization))){throw Error('Invalid authorization hint');}
         const sections = [...new Set<Section>(body.sections)];
         const unchanged = sameContext && previous.access.status === 'ready'
-          && typeof body.authorization==='string' && body.authorization===previous.access.authorization
+          && typeof authorization==='string' && authorization===previous.access.authorization
           && sections.length === previous.access.sections.length && sections.every(s=>previous.access.sections.includes(s));
-        this.set({session, status: 'ready', access: {sections: unchanged ? previous.access.sections : sections, status: 'ready', authorization:body.authorization, revision: background && unchanged ? revision : generation}});
+        this.set({session, status: 'ready', access: {sections: unchanged ? previous.access.sections : sections, status: 'ready', authorization, revision: background && unchanged ? revision : generation}});
         return true;
       } catch {
         if (current()) {this.set({session, status: session ? 'ready' : 'error', access: {sections: [], status: 'error'}});}

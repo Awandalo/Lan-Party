@@ -81,14 +81,14 @@ async function local(run,count=18){
  assert.equal(await sql('PRAGMA quick_check').first('quick_check'),'ok');assert.deepEqual((await sql('PRAGMA foreign_key_check').all()).results,[]);
  }finally{await simulator.dispose();}
 }
-test('lifecycle absent and partial schema fail closed; deletion remains unavailable',()=>local(async({request,user,db})=>{
+void test('lifecycle absent and partial schema fail closed; deletion remains unavailable',()=>local(async({request,user,db})=>{
  const u=await user();assert.deepEqual(await(await request('status',u)).json(),{available:false});
  assert.equal((await request('deactivate',u,{confirm:'DEACTIVATE'})).status,503);
  assert.equal((await request('delete',u,{confirm:'DELETE'})).status,503);
  await db.batch(migrations[16].slice(0,1).map(p=>db.prepare(p)));
  assert.equal((await request('status',u)).status,503);
 },16));
-test('deactivation erases private names, preserves protection and numbers, revokes sessions and refuses normal login',()=>local(async({user,value,sql,request,simulator})=>{
+void test('deactivation erases private names, preserves protection and numbers, revokes sessions and refuses normal login',()=>local(async({user,value,sql,request,simulator})=>{
  const u=await user({mfa:true});const number=await sql('SELECT member_number FROM member_numbers WHERE user_id=?',u.id).first('member_number');
  assert.equal((await request('deactivate',u,{confirm:'DEACTIVATE'},{'X-CSRF-Token':'00'.repeat(32)})).status,403);
  await value('deactivateAccount',u.id,0,u.digest);
@@ -100,7 +100,7 @@ test('deactivation erases private names, preserves protection and numbers, revok
  assert.equal((await simulator.dispatchFetch(origin+'/api/auth/session',{headers:{'X-LAN-Request':'1',Cookie:'__Host-lan_session='+u.token}})).status,401);
  assert.equal((await request('reactivation/claim',null,{token:'00'.repeat(32)})).status,409);
 }));
-test('last active administrator cannot deactivate; two simultaneous administrators leave one active',()=>local(async({user,call,sql})=>{
+void test('last active administrator cannot deactivate; two simultaneous administrators leave one active',()=>local(async({user,call,sql})=>{
  const a=await user({admin:true});
  assert.equal((await call('deactivateAccount',a.id,0,a.digest)).status,409);
  const b=await user({admin:true});
@@ -109,7 +109,7 @@ test('last active administrator cannot deactivate; two simultaneous administrato
  assert.equal(await sql("SELECT count(*) AS n FROM users WHERE status='active'").first('n'),1);
 }));
 
-test('concurrent administrator deletion and deactivation preserve one genuine active administrator',()=>local(async({user,call,sql})=>{
+void test('concurrent administrator deletion and deactivation preserve one genuine active administrator',()=>local(async({user,call,sql})=>{
  const a=await user({admin:true}),b=await user({admin:true});
  const results=await Promise.all([call('deleteAccount',a.id,0,a.digest),call('deactivateAccount',b.id,0,b.digest)]);
  assert.equal(results.filter(r=>r.status===200).length,1);
@@ -121,7 +121,7 @@ test('concurrent administrator deletion and deactivation preserve one genuine ac
  assert.equal((await call('deactivateAccount',survivor.id,0,survivor.digest)).status,409);
  assert.equal(await sql('SELECT status FROM users WHERE id=?',survivor.id).first('status'),'active');
 }));
-test('exact two-minute primary or MFA boundary refuses deactivation without touching identity',()=>local(async({user,call,sql})=>{
+void test('exact two-minute primary or MFA boundary refuses deactivation without touching identity',()=>local(async({user,call,sql})=>{
  for(const which of ['primary','mfa']){
  const u=await user({mfa:true});
  if(which==='primary'){await sql('UPDATE auth_recent_authentication SET authenticated_at=unixepoch()-120,expires_at=unixepoch()+180 WHERE user_id=?',u.id).run();}
@@ -130,7 +130,7 @@ test('exact two-minute primary or MFA boundary refuses deactivation without touc
  assert.equal(await sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'active');
  }
 }));
-test('admin invitation is required, expires, single-use claim, and replacement invalidates old browser proof',()=>local(async({user,value,call,sql,request})=>{
+void test('admin invitation is required, expires, single-use claim, and replacement invalidates old browser proof',()=>local(async({user,value,call,sql,request})=>{
  const admin=await user({admin:true}),u=await user(),other=await user();
  await value('deactivateAccount',u.id,0,u.digest);
  assert.equal((await call('initiateReactivation',other.id,0,other.digest,u.id)).status,409);
@@ -144,7 +144,7 @@ test('admin invitation is required, expires, single-use claim, and replacement i
  await sql("UPDATE users SET auth_version=auth_version+1 WHERE id=?",u.id).run();
  assert.equal(await value('claimReactivation',invite.token),null);
 }));
-test('restricted reactivation requires password and unused MFA, restores names, never promotes old session',()=>local(async({user,value,call,sql,request})=>{
+void test('restricted reactivation requires password and unused MFA, restores names, never promotes old session',()=>local(async({user,value,call,sql,request})=>{
  const admin=await user({admin:true}),u=await user({mfa:true});
  await value('deactivateAccount',u.id,0,u.digest);
  const invite=await value('initiateReactivation',admin.id,0,admin.digest,u.id),c=await value('claimReactivation',invite.token);
@@ -158,7 +158,7 @@ test('restricted reactivation requires password and unused MFA, restores names, 
  assert.equal((await request('status',u)).status,401);
  assert.equal(await value('reactivationContext','11'.repeat(32)),null);
 }));
-test('TOTP reactivation consumes a fresh step while stale factors and spent recovery proof are rejected',()=>local(async({user,value,sql,now})=>{
+void test('TOTP reactivation consumes a fresh step while stale factors and spent recovery proof are rejected',()=>local(async({user,value,sql,now})=>{
  const admin=await user({admin:true}),u=await user({mfa:true});
  await value('deactivateAccount',u.id,0,u.digest);
  const invite=await value('initiateReactivation',admin.id,0,admin.digest,u.id),c=await value('claimReactivation',invite.token);
@@ -166,7 +166,7 @@ test('TOTP reactivation consumes a fresh step while stale factors and spent reco
  assert.ok((await value('finish',c.context,password,{firstName:'Fresh',lastName:'Proof',code,method:'totp'})).token);
  assert.ok(await sql('SELECT last_step FROM auth_totp_factors WHERE user_id=?',u.id).first('last_step')>0);
 }));
-test('location audit survives real account deletion with its actor identity cleared',()=>local(async({user,value,sql})=>{
+void test('location audit survives real account deletion with its actor identity cleared',()=>local(async({user,value,sql})=>{
  const u=await user(),location=randomUUID();
  await sql("INSERT INTO locations(id,name,created_at,updated_at) VALUES (?,'Fictional retained venue',0,0)",location).run();
  await sql("INSERT INTO location_activity(operation_id,occurred_at,actor_id,location_id,operation,fields) VALUES (?,unixepoch(),?,?,'location.create','[\"name\"]')",randomUUID(),u.id,location).run();
@@ -176,7 +176,7 @@ test('location audit survives real account deletion with its actor identity clea
  assert.equal(await sql('SELECT count(*) n FROM locations WHERE id=?',location).first('n'),1);
 },24));
 
-test('deletion has atomic anonymous event/day totals, removes identity links, preserves unrelated content and number non-reuse',()=>local(async({user,value,sql,now,db})=>{
+void test('deletion has atomic anonymous event/day totals, removes identity links, preserves unrelated content and number non-reuse',()=>local(async({user,value,sql,now,db})=>{
  const u=await user(),other=await user(),time=await now(),event=randomUUID(),future=randomUUID(),day1=randomUUID(),day2=randomUUID(),futureDay=randomUUID();
  const number=await sql('SELECT member_number FROM member_numbers WHERE user_id=?',u.id).first('member_number');
  for(const [id,slug]of[[event,'closed'],[future,'future']]){await sql("INSERT INTO events(id,slug,title,description,publication_status,created_at,updated_at) VALUES (?,?,'Fixture','Fictional','archived',?,?)",id,slug,time-100,time-100).run();}
@@ -201,7 +201,7 @@ test('deletion has atomic anonymous event/day totals, removes identity links, pr
  await assert.rejects(sql('UPDATE member_numbers SET retired=0,user_id=? WHERE member_number=?',newer.id,number).run());
  await assert.rejects(sql('INSERT OR REPLACE INTO member_numbers(member_number,user_id,registered,issued_at) VALUES (?,?,1,?)',number,newer.id,time).run());
 }));
-test('injected deletion failure rolls back aggregate, account, credential and number changes',()=>local(async({user,value,call,sql,db})=>{
+void test('injected deletion failure rolls back aggregate, account, credential and number changes',()=>local(async({user,value,call,sql,db})=>{
  const u=await user(),time=Math.floor(Date.now()/1000),event=randomUUID(),day=randomUUID(),registration=randomUUID();
  await sql("INSERT INTO events(id,slug,title,description,publication_status,created_at,updated_at) VALUES (?,'rollback-history','History','Fictional','archived',?,?)",event,time-100,time-100).run();
  await sql("INSERT INTO event_days(id,event_id,attendance_date,starts_at,ends_at,created_at,updated_at) VALUES (?,?,'2026-10-10',?,?,?,?)",day,event,time-100,time-90,time-100,time-100).run();
@@ -216,7 +216,7 @@ test('injected deletion failure rolls back aggregate, account, credential and nu
  assert.equal(await sql('SELECT count(*) AS n FROM anonymous_event_registrations').first('n'),0);
  assert.equal(await sql('SELECT count(*) AS n FROM registrations WHERE user_id=?',u.id).first('n'),1);
 }));
-test('HTTP lifecycle enforces session, origin, proof and administrator access; pending context has no normal API access',()=>local(async({user,request,value,simulator})=>{
+void test('HTTP lifecycle enforces session, origin, proof and administrator access; pending context has no normal API access',()=>local(async({user,request,value,simulator})=>{
  const u=await user(),admin=await user({admin:true});
  assert.equal((await request('status')).status,401);
  assert.equal((await request('users',u,{query:'fictional'})).status,403);
@@ -234,7 +234,7 @@ test('HTTP lifecycle enforces session, origin, proof and administrator access; p
  assert.equal((await simulator.dispatchFetch(origin+'/api/auth/session',{headers:{'X-LAN-Request':'1',Cookie:normal}})).status,200);
 }));
 
-test('invitation and claimed context use strict fixed deadlines and cannot revive expired proof',()=>local(async({user,value,sql,request})=>{
+void test('invitation and claimed context use strict fixed deadlines and cannot revive expired proof',()=>local(async({user,value,sql,request})=>{
  const admin=await user({admin:true}),u=await user();await value('deactivateAccount',u.id,0,u.digest);
  const invitation=await value('initiateReactivation',admin.id,0,admin.digest,u.id);
  await sql("UPDATE account_reactivation SET phase='cancelled' WHERE user_id=?",u.id).run();
@@ -251,7 +251,7 @@ test('invitation and claimed context use strict fixed deadlines and cannot reviv
  await sql("INSERT INTO account_reactivation(invitation_digest,user_id,auth_version,email_normalized,phase,created_at,expires_at,context_digest,claimed_at) VALUES (?,?,?,?,'claimed',unixepoch()-400,unixepoch()+1400,?,unixepoch()-300)",claimed.invitation_digest,u.id,claimed.auth_version,claimed.email_normalized,claimed.context_digest).run();
  assert.equal(await value('reactivationContext',context.context),null);
 }));
-test('reactivation HTTP uses existing email transport; completion rejects foreign browser, wrong password and spent code',()=>local(async({user,value,call,sql,request,simulator})=>{
+void test('reactivation HTTP uses existing email transport; completion rejects foreign browser, wrong password and spent code',()=>local(async({user,value,call,sql,request,simulator})=>{
  const admin=await user({admin:true}),u=await user({mfa:true});
  await sql('UPDATE auth_mfa_recovery_codes SET consumed_at=unixepoch() WHERE user_id=? AND verifier=?',u.id,u.codes.verifiers[0]).run();
  await value('deactivateAccount',u.id,0,u.digest);
@@ -268,7 +268,7 @@ test('reactivation HTTP uses existing email transport; completion rejects foreig
  assert.equal((await request('reactivation/complete',null,{...input,code:u.codes.codes[1]},{Cookie:cookie,'X-CSRF-Token':csrf})).status,401);
  assert.equal(await sql('SELECT count(*) AS n FROM auth_mfa_recovery_codes WHERE user_id=? AND consumed_at IS NOT NULL',u.id).first('n'),2);
 }));
-test('legacy disabled users are not eligible and last administrator cannot delete',()=>local(async({user,value,call,sql})=>{
+void test('legacy disabled users are not eligible and last administrator cannot delete',()=>local(async({user,value,call,sql})=>{
  const admin=await user({admin:true}),u=await user();
  await sql("UPDATE users SET status='disabled' WHERE id=?",u.id).run();
  assert.equal((await call('initiateReactivation',admin.id,0,admin.digest,u.id)).status,409);
@@ -276,14 +276,14 @@ test('legacy disabled users are not eligible and last administrator cannot delet
  assert.equal(await sql('SELECT status FROM users WHERE id=?',admin.id).first('status'),'active');
 }));
 
-test('0017 alone enables lifecycle but not deletion without the required 0018 schema',()=>local(async({user,request,value})=>{
+void test('0017 alone enables lifecycle but not deletion without the required 0018 schema',()=>local(async({user,request,value})=>{
  const admin=await user({admin:true}),u=await user();
  const status=await request('status',u);assert.equal(status.status,200);assert.equal((await status.json()).deletionAvailable,false);
  assert.equal((await request('delete',u,{confirm:'DELETE'})).status,503);
  await value('deactivateAccount',u.id,0,u.digest);
  assert.equal((await request('invite',admin,{userId:u.id})).status,200);
 },17));
-test('cancelled context and expired verification lease cannot consume proof or reactivate',()=>local(async({user,value,call,sql,request})=>{
+void test('cancelled context and expired verification lease cannot consume proof or reactivate',()=>local(async({user,value,call,sql,request})=>{
  const admin=await user({admin:true}),u=await user({mfa:true});await value('deactivateAccount',u.id,0,u.digest);
  let invite=await value('initiateReactivation',admin.id,0,admin.digest,u.id);
  const context=await value('claimReactivation',invite.token);
@@ -297,7 +297,7 @@ test('cancelled context and expired verification lease cannot consume proof or r
  assert.equal((await request('reactivation/cancel',null,{}, {Cookie:cookie,'X-CSRF-Token':csrf})).status,200);
  assert.equal((await request('reactivation/status',null,undefined,{Cookie:cookie})).status,401);
 },17));
-test('completed cancellation exclusions, consecutive deletion and role actor scrubbing preserve anonymous totals exactly once',()=>local(async({user,value,call,sql,now})=>{
+void test('completed cancellation exclusions, consecutive deletion and role actor scrubbing preserve anonymous totals exactly once',()=>local(async({user,value,call,sql,now})=>{
  const a=await user({admin:true}),b=await user({admin:true}),u=await user(),time=await now(),event=randomUUID(),day=randomUUID();
  await sql("UPDATE user_roles SET assigned_by_user_id=? WHERE user_id=?",a.id,b.id).run();
  await sql("INSERT INTO events(id,slug,title,description,publication_status,created_at,updated_at) VALUES (?,'history','History','Fictional','archived',?,?)",event,time-100,time-100).run();
@@ -313,7 +313,7 @@ test('completed cancellation exclusions, consecutive deletion and role actor scr
  assert.equal(await sql('SELECT count(*) AS n FROM users WHERE id=?',b.id).first('n'),1);
 }));
 
-test('missing lifecycle trigger blocks readiness and reserved member attribution can be erased without releasing its number',()=>local(async({user,value,sql,request,db,now})=>{
+void test('missing lifecycle trigger blocks readiness and reserved member attribution can be erased without releasing its number',()=>local(async({user,value,sql,request,db,now})=>{
  const actor=await user({admin:true}),other=await user({admin:true}),reserved=randomUUID(),time=await now();
  await db.batch([
  sql('UPDATE member_numbers SET user_id=?,reserved_by_user_id=? WHERE member_number=1',reserved,actor.id),
@@ -325,7 +325,7 @@ test('missing lifecycle trigger blocks readiness and reserved member attribution
  await db.exec('DROP TRIGGER account_reactivation_identity;');
  assert.equal((await request('status',other)).status,503);
 }));
-test('new schema migration failure rolls back ledger, attribution, sequence and lifecycle dependencies',()=>local(async({user,db,sql})=>{
+void test('new schema migration failure rolls back ledger, attribution, sequence and lifecycle dependencies',()=>local(async({user,db,sql})=>{
  const u=await user(),snapshot=await sql('SELECT * FROM member_numbers ORDER BY member_number').all();
  const schema=await sql('SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name').all();
  const statements=migrations[17].map(part=>db.prepare(part));
@@ -336,7 +336,7 @@ test('new schema migration failure rolls back ledger, attribution, sequence and 
  assert.equal(await sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'active');
 },17));
 
-test('final recovery code reactivation issues a new assured session without reusing the code or promoting the restricted cookie',()=>local(async({user,value,sql,request,simulator})=>{
+void test('final recovery code reactivation issues a new assured session without reusing the code or promoting the restricted cookie',()=>local(async({user,value,sql,request,simulator})=>{
  const admin=await user({admin:true}),u=await user({mfa:true});
  await sql('UPDATE auth_mfa_recovery_codes SET consumed_at=unixepoch() WHERE user_id=? AND verifier<>?',u.id,u.codes.verifiers[0]).run();
  await value('deactivateAccount',u.id,0,u.digest);
@@ -354,7 +354,7 @@ test('final recovery code reactivation issues a new assured session without reus
  assert.equal((await request('status',u)).status,401);
 }));
 
-for(const method of ['totp','recovery']){test('HTTP '+method+' step-up continues deactivation once with the rotated session and no second proof',()=>local(async({user,sql,now,value,request,simulator})=>{
+for(const method of ['totp','recovery']){void test('HTTP '+method+' step-up continues deactivation once with the rotated session and no second proof',()=>local(async({user,sql,now,value,request,simulator})=>{
  const u=await user({mfa:true}),time=await now();
  await sql('DELETE FROM auth_session_mfa WHERE session_digest=?',u.digest).run();
  await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',?,'password',?)",u.digest,u.id,u.factor,time-121,u.time).run();
@@ -378,7 +378,7 @@ for(const method of ['totp','recovery']){test('HTTP '+method+' step-up continues
  assert.equal((await request('deactivate',next,{confirm:'DEACTIVATE'})).status,401);
 }));}
 
-test('lifecycle expiry diagnosis returns explicit primary or MFA requirements without account changes',()=>local(async({user,sql,request})=>{
+void test('lifecycle expiry diagnosis returns explicit primary or MFA requirements without account changes',()=>local(async({user,sql,request})=>{
  const primary=await user();await sql('UPDATE auth_recent_authentication SET authenticated_at=unixepoch()-120,expires_at=unixepoch()+180 WHERE user_id=?',primary.id).run();
  const p=await request('deactivate',primary,{confirm:'DEACTIVATE'});assert.equal(p.status,428);assert.equal((await p.json()).code,'primary_required');
  const mfa=await user({mfa:true});await sql('DELETE FROM auth_session_mfa WHERE user_id=?',mfa.id).run();
@@ -386,14 +386,14 @@ test('lifecycle expiry diagnosis returns explicit primary or MFA requirements wi
  const m=await request('deactivate',mfa,{confirm:'DEACTIVATE'});assert.equal(m.status,428);assert.equal((await m.json()).code,'mfa_required');
  for(const u of [primary,mfa]){assert.equal(await sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'active');assert.equal(await sql('SELECT count(*) AS n FROM account_lifecycle WHERE user_id=?',u.id).first('n'),0);}
 }));
-test('inconsistent manual restoration rejects deactivation without changing records',()=>local(async({user,sql,request})=>{
+void test('inconsistent manual restoration rejects deactivation without changing records',()=>local(async({user,sql,request})=>{
  const u=await user();await sql("INSERT INTO account_lifecycle VALUES (?,'deactivated',unixepoch())",u.id).run();
  const r=await request('deactivate',u,{confirm:'DEACTIVATE'});assert.equal(r.status,409);assert.equal((await r.json()).code,'lifecycle_state_conflict');
  assert.equal(await sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'active');
  assert.equal(await sql('SELECT count(*) AS n FROM account_lifecycle WHERE user_id=?',u.id).first('n'),1);
 }));
 
-for(const method of ['password','totp','recovery']){test('HTTP deletion '+method+' requires explicit final confirmation and erases identity without a registry',()=>local(async({user,sql,now,value,request,simulator})=>{
+for(const method of ['password','totp','recovery']){void test('HTTP deletion '+method+' requires explicit final confirmation and erases identity without a registry',()=>local(async({user,sql,now,value,request,simulator})=>{
  const u=await user({mfa:method!=='password'}),other=await user();let current=u;
  assert.equal((await request('delete/prepare',u,{confirm:'PREPARE_DELETE'},{'X-CSRF-Token':'0'.repeat(64)})).status,403);
  if(method!=='password'){
@@ -419,7 +419,7 @@ for(const method of ['password','totp','recovery']){test('HTTP deletion '+method
  assert.equal(await sql('SELECT count(*) AS n FROM users WHERE id=?',other.id).first('n'),1);
  assert.equal((await request('delete',current,{confirm:'DELETE',acknowledged:true})).status,401);
 }));}
-test('deletion preparation cannot bypass last-admin or final proof expiry',()=>local(async({user,sql,request})=>{
+void test('deletion preparation cannot bypass last-admin or final proof expiry',()=>local(async({user,sql,request})=>{
  const admin=await user({admin:true});assert.equal((await request('delete/prepare',admin,{confirm:'PREPARE_DELETE'})).status,409);assert.equal((await request('delete',admin,{confirm:'DELETE',acknowledged:true})).status,409);
  const u=await user();assert.equal((await request('delete/prepare',u,{confirm:'PREPARE_DELETE'})).status,200);
  await sql('UPDATE auth_recent_authentication SET authenticated_at=unixepoch()-120,expires_at=unixepoch()+180 WHERE user_id=?',u.id).run();
@@ -428,14 +428,14 @@ test('deletion preparation cannot bypass last-admin or final proof expiry',()=>l
  assert.equal(await sql('SELECT count(*) AS n FROM account_lifecycle WHERE user_id=?',u.id).first('n'),0);
 }));
 
-test('concurrent final deletion has one winner and never creates a persistent deletion marker',()=>local(async({user,sql,request})=>{
+void test('concurrent final deletion has one winner and never creates a persistent deletion marker',()=>local(async({user,sql,request})=>{
  const u=await user();const results=await Promise.all([request('delete',u,{confirm:'DELETE',acknowledged:true}),request('delete',u,{confirm:'DELETE',acknowledged:true})]);
  assert.equal(results.filter(r=>r.status===200).length,1);
  assert.equal(await sql('SELECT count(*) AS n FROM users WHERE id=?',u.id).first('n'),0);
  assert.equal(await sql('SELECT count(*) AS n FROM account_lifecycle WHERE user_id=?',u.id).first('n'),0);
 }));
 
-test('final deletion rechecks MFA and cannot be enabled on production origin',()=>local(async({user,sql,request,simulator})=>{
+void test('final deletion rechecks MFA and cannot be enabled on production origin',()=>local(async({user,sql,request,simulator})=>{
  const u=await user({mfa:true});assert.equal((await request('delete/prepare',u,{confirm:'PREPARE_DELETE'})).status,200);
  await sql('DELETE FROM auth_session_mfa WHERE user_id=?',u.id).run();
  await sql("INSERT INTO auth_session_mfa VALUES (?,?,0,?,'totp',?,'password',?)",u.digest,u.id,u.factor,u.time-121,u.time).run();
@@ -448,7 +448,7 @@ async function memberCommand(f,admin,target,action='invite',overrides={}) {
  const snapshot=await f.sql("SELECT auth_version version,unixepoch() issuedAt,(SELECT operation_id FROM account_reactivation WHERE user_id=users.id AND phase IN ('invited','claimed') AND expires_at>unixepoch()) invitationId FROM users WHERE id=?",target.id).first();
  return {userId:target.id,action,operationId:randomUUID(),...snapshot,...overrides};
 }
-test('member commands need genuine authority and CSRF but no fresh primary or MFA step-up',()=>local(async f=>{
+void test('member commands need genuine authority and CSRF but no fresh primary or MFA step-up',()=>local(async f=>{
  const admin=await f.user({admin:true,mfa:true}),u=await f.user(),ordinary=await f.user();
  await f.value('deactivateAccount',u.id,0,u.digest);
  await f.sql('DELETE FROM auth_recent_authentication WHERE user_id=?',admin.id).run();
@@ -466,7 +466,7 @@ test('member commands need genuine authority and CSRF but no fresh primary or MF
  await f.sql('DELETE FROM auth_session_mfa WHERE user_id=?',admin.id).run();
  assert.equal((await f.request('command',admin,c)).status,401);
 },21));
-test('admin disable preserves names and roles, revokes sessions, exposes distinct origin and can be securely invited',()=>local(async f=>{
+void test('admin disable preserves names and roles, revokes sessions, exposes distinct origin and can be securely invited',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user({admin:true});
  const c=await memberCommand(f,a,u,'disable');const r=await f.request('command',a,c);assert.equal(r.status,200,await r.clone().text());
  assert.deepEqual(await f.sql('SELECT first_name first,last_name last,status FROM users WHERE id=?',u.id).first(),{first:'Fictional',last:'Person',status:'disabled'});
@@ -481,7 +481,7 @@ test('admin disable preserves names and roles, revokes sessions, exposes distinc
  assert.equal(await f.sql("SELECT count(*) n FROM user_activity WHERE target_id=? AND event='account.activated'",u.id).first('n'),1);
  assert.equal((await (await f.request('command',a,invite)).json()).outcome,'completed');
 },21));
-test('only exact pending invitation is cancelled and stale commands cannot cancel a replacement',()=>local(async f=>{
+void test('only exact pending invitation is cancelled and stale commands cannot cancel a replacement',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();await f.value('deactivateAccount',u.id,0,u.digest);
  await f.request('command',a,await memberCommand(f,a,u));
  const oldCancel=await memberCommand(f,a,u,'cancel');
@@ -492,7 +492,7 @@ test('only exact pending invitation is cancelled and stale commands cannot cance
  assert.equal(await f.sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'disabled');
  assert.equal((await (await f.request('command',a,cancel)).json()).replayed,true);
 },21));
-test('uncertain send cancels claimed context, records outcome and never resends on replay',()=>local(async f=>{
+void test('uncertain send cancels claimed context, records outcome and never resends on replay',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();await f.value('deactivateAccount',u.id,0,u.digest);await f.value('mailMode','claim-fail');
  const c=await memberCommand(f,a,u);let r=await f.request('command',a,c);assert.equal(r.status,200);assert.equal((await r.json()).outcome,'unconfirmed');
  assert.equal(await f.sql("SELECT phase FROM account_reactivation WHERE user_id=?",u.id).first('phase'),'cancelled');
@@ -500,7 +500,7 @@ test('uncertain send cancels claimed context, records outcome and never resends 
  assert.equal(await f.value('mail',u.id+'@example.test'),null);
  assert.equal(await f.sql("SELECT count(*) n FROM user_activity WHERE event='invitation.unconfirmed'").first('n'),1);
 },21));
-test('concurrent duplicate Save issues one invitation; changed replay payload is rejected',()=>local(async f=>{
+void test('concurrent duplicate Save issues one invitation; changed replay payload is rejected',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();await f.value('deactivateAccount',u.id,0,u.digest);const c=await memberCommand(f,a,u);
  const responses=await Promise.all([f.request('command',a,c),f.request('command',a,c)]);
  assert.ok(responses.every(r=>r.status===200));
@@ -509,7 +509,7 @@ test('concurrent duplicate Save issues one invitation; changed replay payload is
  assert.equal((await f.request('command',a,{...c,version:c.version+1})).status,409);
  assert.equal((await f.request('command',a,{...c,issuedAt:c.issuedAt-86_400})).status,400);
 },21));
-test('audit failure rolls back state and receipt; missing migration blocks new commands',()=>local(async f=>{
+void test('audit failure rolls back state and receipt; missing migration blocks new commands',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();const c=await memberCommand(f,a,u,'disable');
  await f.sql("CREATE TRIGGER fictional_audit_failure BEFORE INSERT ON user_activity BEGIN SELECT RAISE(ABORT,'fictional failure'); END").run();
  assert.equal((await f.request('command',a,c)).status,409);
@@ -519,7 +519,7 @@ test('audit failure rolls back state and receipt; missing migration blocks new c
  await f.sql('DROP TRIGGER fictional_audit_failure').run();await f.sql('DROP TRIGGER user_activity_created').run();
  assert.equal((await f.request('command',a,c)).status,503);
 },21));
-test('deletion removes actor, target and operation links while retaining anonymous day-level facts',()=>local(async f=>{
+void test('deletion removes actor, target and operation links while retaining anonymous day-level facts',()=>local(async f=>{
  const a=await f.user({admin:true}),other=await f.user({admin:true}),u=await f.user();
  await f.value('deactivateAccount',u.id,0,u.digest);await f.request('command',a,await memberCommand(f,a,u));
  // The audit must unlink outcome groups even after their short-lived receipts were purged.
@@ -531,7 +531,7 @@ test('deletion removes actor, target and operation links while retaining anonymo
  assert.equal(await f.sql("SELECT count(*) n FROM user_activity WHERE event='account.deleted'").first('n'),1);
  assert.equal(await f.sql('SELECT status FROM users WHERE id=?',other.id).first('status'),'active');
 },21));
-test('two-calendar-year maintenance purges history and expired receipts without changing live invitations',()=>local(async f=>{
+void test('two-calendar-year maintenance purges history and expired receipts without changing live invitations',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();await f.value('deactivateAccount',u.id,0,u.digest);await f.request('command',a,await memberCommand(f,a,u));
  await f.sql("INSERT INTO user_activity(event,actor_kind,occurred_at) VALUES ('account.created','anonymous',CAST(strftime('%s','now','-2 years') AS INTEGER))").run();
  await f.sql("INSERT INTO user_activity(event,actor_kind,occurred_at) VALUES ('account.created','anonymous',CAST(strftime('%s','now','-2 years') AS INTEGER)+86400)").run();
@@ -546,7 +546,7 @@ test('two-calendar-year maintenance purges history and expired receipts without 
  assert.ok(!(JSON.stringify((await f.sql('SELECT * FROM user_activity').all()).results).includes('@example.test')));
 },21));
 
-test('opposing admin disables preserve one genuine administrator; self and revoked actor are denied',()=>local(async f=>{
+void test('opposing admin disables preserve one genuine administrator; self and revoked actor are denied',()=>local(async f=>{
  const a=await f.user({admin:true}),b=await f.user({admin:true});
  const ca=await memberCommand(f,a,b,'disable'),cb=await memberCommand(f,b,a,'disable');
  const rr=await Promise.all([f.request('command',a,ca),f.request('command',b,cb)]);
@@ -558,7 +558,7 @@ test('opposing admin disables preserve one genuine administrator; self and revok
  assert.equal((await f.request('command',u,c)).status,403);
  assert.equal(await f.sql('SELECT status FROM users WHERE id=?',target.id).first('status'),'active');
 },21));
-test('issuer revocation does not invalidate invitation; recipient MFA and one-use recovery remain mandatory',()=>local(async f=>{
+void test('issuer revocation does not invalidate invitation; recipient MFA and one-use recovery remain mandatory',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user({mfa:true});await f.value('deactivateAccount',u.id,0,u.digest);
  const c=await memberCommand(f,a,u);assert.equal((await f.request('command',a,c)).status,200);
  await f.sql('DELETE FROM user_roles WHERE user_id=?',a.id).run();const mail=await f.value('mail',u.id+'@example.test');
@@ -570,7 +570,7 @@ test('issuer revocation does not invalidate invitation; recipient MFA and one-us
  assert.equal((await f.request('reactivation/complete',null,{...body,code:u.codes.codes[0]},{Cookie:cookie,'X-CSRF-Token':csrf})).status,401);
  assert.equal((await f.request('status',u)).status,401);
 },21));
-test('delivery cleanup does not cancel newer invitation or undo completed activation',()=>local(async f=>{
+void test('delivery cleanup does not cancel newer invitation or undo completed activation',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();await f.value('deactivateAccount',u.id,0,u.digest);
  const old=await f.value('initiateReactivation',a.id,0,a.digest,u.id),fresh=await f.value('initiateReactivation',a.id,0,a.digest,u.id);
  await f.value('cancelInvitation',old.digest);
@@ -580,7 +580,7 @@ test('delivery cleanup does not cancel newer invitation or undo completed activa
  assert.equal(await f.sql('SELECT status FROM users WHERE id=?',u.id).first('status'),'active');
  assert.equal(await f.sql('SELECT outcome FROM lifecycle_commands WHERE operation_id=?',fresh.operationId).first('outcome'),'completed');
 },21));
-test('cancellation racing recipient completion has one winner and never leaves an active restricted context',()=>local(async f=>{
+void test('cancellation racing recipient completion has one winner and never leaves an active restricted context',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();await f.value('deactivateAccount',u.id,0,u.digest);
  await f.request('command',a,await memberCommand(f,a,u));const mail=await f.value('mail',u.id+'@example.test'),ctx=await f.value('claimReactivation',new URL(mail.url).hash.slice(1)),c=await memberCommand(f,a,u,'cancel');
  const [cancel,finish]=await Promise.all([f.request('command',a,c),f.call('finish',ctx.context,password,{firstName:'New',lastName:'Fixture',code:'',method:'totp'})]);
@@ -589,7 +589,7 @@ test('cancellation racing recipient completion has one winner and never leaves a
  assert.equal(await f.sql('SELECT status FROM users WHERE id=?',u.id).first('status'),activated?'active':'disabled');
 },21));
 
-test('passive invitation inspection reveals only eligibility/origin and does not claim or write audit state',()=>local(async f=>{
+void test('passive invitation inspection reveals only eligibility/origin and does not claim or write audit state',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();await f.value('deactivateAccount',u.id,0,u.digest);
  const invite=await f.value('initiateReactivation',a.id,0,a.digest,u.id),before=await f.sql('SELECT count(*) n FROM user_activity').first('n');
  for(let i=0;i<2;i++){const r=await f.request('reactivation/inspect',null,{token:invite.token});assert.equal(r.status,200);assert.equal(r.headers.get('set-cookie'),null);assert.deepEqual(await r.json(),{available:true,claimed:false,origin:'voluntary'});}
@@ -599,7 +599,7 @@ test('passive invitation inspection reveals only eligibility/origin and does not
  assert.equal((await f.request('reactivation/inspect',null,{token:invite.token,extra:true})).status,400);
  assert.deepEqual(await (await f.request('reactivation/inspect',null,{token:'invalid'})).json(),{available:false});
 },21));
-test('inspection rejects cancelled/replaced/foreign claimed links and resumes only the matching browser context',()=>local(async f=>{
+void test('inspection rejects cancelled/replaced/foreign claimed links and resumes only the matching browser context',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();await f.value('deactivateAccount',u.id,0,u.digest);
  const old=await f.value('initiateReactivation',a.id,0,a.digest,u.id),fresh=await f.value('initiateReactivation',a.id,0,a.digest,u.id);
  assert.deepEqual(await (await f.request('reactivation/inspect',null,{token:old.token})).json(),{available:false});
@@ -610,7 +610,7 @@ test('inspection rejects cancelled/replaced/foreign claimed links and resumes on
  await f.value('cancelInvitation',fresh.digest);
  assert.deepEqual(await (await f.request('reactivation/inspect',null,{token:fresh.token},{Cookie:cookie})).json(),{available:false});
 },21));
-test('admin-origin inspection/status preserves privacy and successful completion hands off to account overview',()=>local(async f=>{
+void test('admin-origin inspection/status preserves privacy and successful completion hands off to account overview',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();assert.equal((await f.request('command',a,await memberCommand(f,a,u,'disable'))).status,200);
  const invite=await f.value('initiateReactivation',a.id,0,a.digest,u.id);
  assert.deepEqual(await (await f.request('reactivation/inspect',null,{token:invite.token})).json(),{available:true,claimed:false,origin:'administrator'});
@@ -621,14 +621,14 @@ test('admin-origin inspection/status preserves privacy and successful completion
  const session=done.headers.getSetCookie().find(c=>c.startsWith('__Host-lan_session=')).split(';')[0];assert.equal((await f.simulator.dispatchFetch(origin+'/api/auth/session',{headers:{Cookie:session,'X-LAN-Request':'1'}})).status,200);
  assert.equal(await f.sql("SELECT count(*) n FROM user_activity WHERE event='account.activated' AND target_id=?",u.id).first('n'),1);
 },21));
-test('expired invitation inspection is unavailable without mutating the token',()=>local(async f=>{
+void test('expired invitation inspection is unavailable without mutating the token',()=>local(async f=>{
  const a=await f.user({admin:true}),u=await f.user();await f.value('deactivateAccount',u.id,0,u.digest);const invite=await f.value('initiateReactivation',a.id,0,a.digest,u.id);
  await f.sql('DELETE FROM account_reactivation WHERE user_id=?',u.id).run();
  await f.sql("INSERT INTO account_reactivation(invitation_digest,user_id,auth_version,email_normalized,phase,created_at,expires_at) SELECT ?,id,auth_version,email_normalized,'invited',unixepoch()-1800,unixepoch() FROM users WHERE id=?",invite.digest,u.id).run();
  assert.deepEqual(await (await f.request('reactivation/inspect',null,{token:invite.token})).json(),{available:false});assert.equal(await f.sql('SELECT phase FROM account_reactivation WHERE invitation_digest=?',invite.digest).first('phase'),'invited');
 },21));
 
-test('Phase 4.6 feedback cascades inside real permanent account deletion and anonymizes an administrator in other threads',()=>local(async({user,value,sql})=>{
+void test('Phase 4.6 feedback cascades inside real permanent account deletion and anonymizes an administrator in other threads',()=>local(async({user,value,sql})=>{
  const member=await user({admin:true}),admin=await user({admin:true});await user({admin:true});
  const own=randomUUID(),other=randomUUID();
  for(const [id,owner] of [[own,member.id],[other,admin.id]]){await sql('INSERT INTO feedback_requests(id,owner_id,creation_id,creation_hash,kind,title,description) VALUES (?,?,?,?,?,?,?)',id,owner,randomUUID(),'fixture','bug','Fictional feedback','Fictional private text').run();}
@@ -641,7 +641,7 @@ test('Phase 4.6 feedback cascades inside real permanent account deletion and ano
  assert.equal(await sql('SELECT count(*) n FROM feedback_requests WHERE id=?',other).first('n'),1);
 },23));
 
-test('existing DEV scheduler purges feedback past 30 days while preserving open, reopened and younger closures',()=>local(async({user,value,sql})=>{
+void test('existing DEV scheduler purges feedback past 30 days while preserving open, reopened and younger closures',()=>local(async({user,value,sql})=>{
  const u=await user(),ids=[];
  for(const days of [31,29,null]){const id=randomUUID();ids.push(id);await sql("INSERT INTO feedback_requests(id,owner_id,creation_id,creation_hash,kind,title,description,progress,closed_at) VALUES (?,?,?,?,?,?,?,CASE WHEN ? IS NULL THEN 'new' ELSE 'closed' END,CASE WHEN ? IS NULL THEN NULL ELSE unixepoch()-?*86400 END)",id,u.id,randomUUID(),'fixture','bug','Fictional retention','Fictional content',days,days,days).run();}
  assert.equal(await sql('SELECT count(*) n FROM feedback_requests').first('n'),3);

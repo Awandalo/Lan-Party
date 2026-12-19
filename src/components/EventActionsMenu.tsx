@@ -1,3 +1,4 @@
+import { isDomNode } from '../lib/dom-elements';
 import {useEffect,useId,useRef,useState} from 'react';
 import type {KeyboardEvent} from 'react';
 import '../CSS/EventActionsMenu_style.css';
@@ -28,14 +29,14 @@ export default function EventActionsMenu({actions,label='Actions',menuLabel='Eve
  useEffect(()=>{
   if(!open){return;}
   const items=enabled();focusItem(items[initial.current===-1?items.length-1:0]??menu.current??undefined);
-  const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target)){close(true);}};
+  const outside=(event:PointerEvent)=>{if(isDomNode(event.target)&&!root.current?.contains(event.target)){close(true);}};
   document.addEventListener('pointerdown',outside);window.addEventListener('resize',place);window.addEventListener('scroll',place,true);
   return()=>{document.removeEventListener('pointerdown',outside);window.removeEventListener('resize',place);window.removeEventListener('scroll',place,true);};
  },[open]);
  function navigate(event:KeyboardEvent){
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(true);return;}
   if(event.key==='Tab'){close();return;}
-  const items=enabled(),current=items.indexOf(document.activeElement as HTMLButtonElement);
+  const items=enabled(),focused=document.activeElement,current=focused?.tagName==='BUTTON'?Array<Element>(...items).indexOf(focused):-1;
   let next:number|undefined;
   if(event.key==='ArrowDown'){next=(current+1)%items.length;}
   if(event.key==='ArrowUp'){next=(current-1+items.length)%items.length;}

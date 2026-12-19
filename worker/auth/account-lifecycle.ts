@@ -3,9 +3,9 @@ import {mfaSchemaReady} from './mfa-session';
 import {administratorPredicate} from '../rbac-authority';
 
 export class LifecycleDenied extends Error {}
-export class LifecycleProofRequired extends Error {}
-export class LifecycleStateConflict extends Error {}
-export class LastAdministrator extends Error {}
+export class LifecycleProofRequiredError extends Error {}
+export class LifecycleStateConflictError extends Error {}
+export class LastAdministratorError extends Error {}
 export const LIVE_DELETION_ENABLED=true; // Owner-approved local/DEV flow; existing environment gate excludes PROD.
 
 // Missing OR partial schema never enables a lifecycle operation.
@@ -33,7 +33,7 @@ export async function lifecycleGuard(db:D1Database,userId:string,version:number,
 }
 export async function requireLifecycleProof(db:D1Database,userId:string,version:number,digest:string,admin=false){
  const guard=await lifecycleGuard(db,userId,version,digest,admin);
- if(!await db.prepare('SELECT 1 WHERE '+guard.sql).bind(...guard.values).first()){throw new LifecycleProofRequired();}
+ if(!await db.prepare('SELECT 1 WHERE '+guard.sql).bind(...guard.values).first()){throw new LifecycleProofRequiredError();}
  return guard;
 }
 export function eraseLifecycleOperations(db:D1Database,userId:string){
@@ -47,8 +47,8 @@ export function eraseLifecycleOperations(db:D1Database,userId:string){
 }
 export async function deactivateAccount(db:D1Database,userId:string,version:number,digest:string){
  const guard=await requireLifecycleProof(db,userId,version,digest);
- if(await db.prepare('SELECT 1 FROM account_lifecycle WHERE user_id=?').bind(userId).first()){throw new LifecycleStateConflict();}
- if(!await db.prepare(`SELECT 1 FROM users u WHERE u.id=? AND ${lastAdministratorSql}`).bind(userId).first()){throw new LastAdministrator();}
+ if(await db.prepare('SELECT 1 FROM account_lifecycle WHERE user_id=?').bind(userId).first()){throw new LifecycleStateConflictError();}
+ if(!await db.prepare(`SELECT 1 FROM users u WHERE u.id=? AND ${lastAdministratorSql}`).bind(userId).first()){throw new LastAdministratorError();}
  await db.batch([
  db.prepare(`INSERT INTO account_lifecycle(user_id,state,deactivated_at)
  SELECT u.id,'deactivated',unixepoch() FROM users u WHERE u.id=? AND ${lastAdministratorSql} AND ${guard.sql}`)

@@ -2,7 +2,7 @@ import { EVENT_ARTWORK, EVENT_ARTWORK_ALT } from '../src/lib/event-artwork';
 
 export const escapePreview = (value: string) => value.replaceAll(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[char]!);
+})[char]??char);
 
 export function previewTags({
   title, description, canonical, type = 'website', language,

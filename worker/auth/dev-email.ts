@@ -9,7 +9,7 @@ const defaultDailyAttempts = 60;
 export class DevEmailPolicyError extends Error {
   constructor() { super('DEV email policy unavailable or request denied.'); }
 }
-export class DevEmailBudgetExceeded extends Error {
+export class DevEmailBudgetExceededError extends Error {
   constructor() { super('DEV email allowance exhausted.'); }
 }
 
@@ -54,7 +54,7 @@ export async function reserveDevEmailAttempt(db: D1Database, now: number,
     RETURNING attempts`)
     .bind(day, month, day, monthlyProviderLimit, defaultDailyAttempts, day, dailyProviderLimit,
       month, day, monthlyProviderLimit).first();
-  if (!reserved) {throw new DevEmailBudgetExceeded();}
+  if (!reserved) {throw new DevEmailBudgetExceededError();}
 }
 
 // Hosted routes select only this wrapper, after the DEV hostname/mode guards.

@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 // Fictional browser-only transport. Never connects to an authentication provider or sends mail.
+import {fixtureBody} from './fixture-input';
+import { requireFixtureRoot } from './fixture-root';
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import MfaRegeneration from '../../../src/components/MfaRegeneration';
@@ -19,12 +21,12 @@ const originalNow=Date.now.bind(Date),nativeSetTimeout=window.setTimeout.bind(wi
 let offset=0;
 Date.now=()=>originalNow()+offset;
 const timers=new Map<number,{at:number;run:()=>void}>();
-window.setTimeout=((handler:TimerHandler,delay=0,...args:Array<unknown>)=>{
+window.setTimeout=(handler:TimerHandler,delay=0,...args:Array<unknown>)=>{
  if(typeof handler!=='function'){throw Error('String timer forbidden in fixture');}
  const callback:(...parameters:Array<unknown>)=>void=handler;
  const run=()=>{callback(...args);},id=nativeSetTimeout(()=>{timers.delete(id);run();},delay);
  timers.set(id,{at:Date.now()+delay,run});return id;
-}) as typeof window.setTimeout;
+};
 window.clearTimeout=(id?:number)=>{if(id!==undefined){timers.delete(id);}nativeClearTimeout(id);};
 function advance(){offset+=86_400_000;for(const [id,timer] of timers){if(timer.at<=Date.now()){timers.delete(id);nativeClearTimeout(id);timer.run();}}primary=false;mfa=false;}
 const perfDelay=Number(fixtureParams.get('delay')??0);
@@ -45,10 +47,10 @@ function measure(){
  if(clickAt&&document.querySelector('#regeneration-password')&&!('password' in perfTimes)){perfTimes.password=Math.round(performance.now()-clickAt);}
  meter.textContent=JSON.stringify({delay:perfDelay,requests:perfCounts,milliseconds:perfTimes,cardHeights,panelHeights});
 }
-new MutationObserver(measure).observe(document.getElementById('root')!,{childList:true,subtree:true});
-document.addEventListener('click',e=>{if((e.target as HTMLElement).textContent==='Regenerate recovery codes'){clickAt=performance.now();delete perfTimes.panel;delete perfTimes.authenticator;delete perfTimes.password;panelHeights.length=0;}},true);
+new MutationObserver(measure).observe(requireFixtureRoot(),{childList:true,subtree:true});
+document.addEventListener('click',e=>{if((e.target&&'textContent' in e.target?e.target.textContent:null)==='Regenerate recovery codes'){clickAt=performance.now();delete perfTimes.panel;delete perfTimes.authenticator;delete perfTimes.password;panelHeights.length=0;}},true);
 window.fetch=async(input,init)=>{
- const path=String(input),data=JSON.parse(String(init?.body??'{}'));
+ const path=String(input),data=fixtureBody(init?.body);
  perfCounts[path]=(perfCounts[path]??0)+1;measure();if(perfDelay){await new Promise(resolve=>{ nativeSetTimeout(resolve,perfDelay); });}
  if(path==='/api/auth/logout'){if(fixtureParams.has('logout-fails')){return Response.json({error:'Fictional sign-out failure'},{status:503});}expired=true;return Response.json({signedOut:true});}
  if(path==='/api/auth/session'&&expired){return Response.json({}, {status:401});}
@@ -82,16 +84,16 @@ window.fetch=async(input,init)=>{
  if(action==='finish'&&data.acknowledgment===ack&&data.confirmed===true){active=true;operation=false;if(loseActivation){loseActivation=false;throw Error('Fictional lost activation response');}return Response.json({notification:'attempted'});}
  throw Error('Unexpected fictional request');
 };
-function FixtureSessionControls(){const {refresh}=useAuth();return <><button onClick={()=>void refresh()}>Refresh same fictional session</button><button onClick={()=>{sessionGeneration++;void refresh();}}>Rotate fictional session</button><button onClick={()=>{expired=true;void refresh();}}>Expire fictional session</button></>;}
+function FixtureSessionControls(){const {refresh}=useAuth();return <><button type="submit" onClick={()=>void refresh()}>Refresh same fictional session</button><button type="submit" onClick={()=>{sessionGeneration++;void refresh();}}>Rotate fictional session</button><button type="submit" onClick={()=>{expired=true;void refresh();}}>Expire fictional session</button></>;}
 function App(){const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[show,setShow]=useState(true),[version,setVersion]=useState(0);
  return <main className="page-section"><div className="panel account-security-card" style={{maxWidth:fixtureParams.has('mobile')?360:640,marginInline:'auto'}}><h1>Fictional recovery-code UI test</h1><p>No real accounts, credentials, messages or provider requests.</p>
- <button onClick={()=>{advance();setVersion(n=>n+1);}}>Advance beyond one day (proof stale only)</button>
- <button onClick={()=>setShow(false)}>Leave code view</button><button onClick={()=>{loseReveal=true;}}>Lose next reveal response</button><button onClick={()=>{loseActivation=true;}}>Lose next activation response</button><button onClick={()=>{contextChanged=true;}}>Switch fictional session</button><button onClick={()=>setShow(true)}>Return to new view</button>
- <button onClick={()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('Fictional denial');}}});}}>Deny clipboard</button>
- <button onClick={()=>setVersion(n=>n+1)}>Inspect safe counters</button>
+ <button type="submit" onClick={()=>{advance();setVersion(n=>n+1);}}>Advance beyond one day (proof stale only)</button>
+ <button type="submit" onClick={()=>setShow(false)}>Leave code view</button><button type="submit" onClick={()=>{loseReveal=true;}}>Lose next reveal response</button><button type="submit" onClick={()=>{loseActivation=true;}}>Lose next activation response</button><button type="submit" onClick={()=>{contextChanged=true;}}>Switch fictional session</button><button type="submit" onClick={()=>setShow(true)}>Return to new view</button>
+ <button type="submit" onClick={()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('Fictional denial');}}});}}>Deny clipboard</button>
+ <button type="submit" onClick={()=>setVersion(n=>n+1)}>Inspect safe counters</button>
  <p aria-label="Fixture counters">{JSON.stringify({version,seen,reveals,cancels,active})}</p>
  {show&&(fixtureParams.has('account')?<BrowserRouter><AuthProvider>{perfDelay?<><FixtureSessionControls/><Link to="/account">Fixture overview</Link><Link to="/account/security">Fixture settings</Link><Routes><Route path="/login" element={<p>Fictional signed-out page</p>}/><Route path="/account" element={<p>Fictional overview</p>}/><Route path="*" element={<AccountSecurity/>}/></Routes></>:<AccountSecurity/>}</AuthProvider></BrowserRouter>:fixtureParams.has('integration')?<MfaManagement csrf={'c'.repeat(64)} open={open} disabled={busy} methods={{password:true}} onOpen={()=>setOpen(true)} onBusy={setBusy} onActivated={async()=>{setVersion(n=>n+1);}}/>:<MfaRegeneration csrf={'c'.repeat(64)} open={open} disabled={false} methods={{password:true}} onOpen={()=>setOpen(true)} onBusy={()=>{}} onActivated={async()=>{setVersion(n=>n+1);}}/>)}
  </div></main>;
 }
-const fixtureRoot=createRoot(document.getElementById('root')!);fixtureRoot.render(<App/>);
+const fixtureRoot=createRoot(requireFixtureRoot());fixtureRoot.render(<App/>);
 if(import.meta.hot){import.meta.hot.dispose(()=>fixtureRoot.unmount());}

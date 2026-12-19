@@ -98,7 +98,7 @@ async function userIds() {
   return (await db.prepare('SELECT id FROM users ORDER BY id').all()).results.map((value) => value.id);
 }
 
-test('all four migrations apply and authorization tables are STRICT with expected fields and keys', async () => {
+void test('all four migrations apply and authorization tables are STRICT with expected fields and keys', async () => {
   const expected = {
     roles: { id: 'TEXT', code: 'TEXT', name: 'TEXT', description: 'TEXT', is_active: 'INTEGER', created_at: 'INTEGER', updated_at: 'INTEGER' },
     permissions: { id: 'TEXT', code: 'TEXT', description: 'TEXT', created_at: 'INTEGER' },
@@ -116,14 +116,14 @@ test('all four migrations apply and authorization tables are STRICT with expecte
   }
 });
 
-test('migration seeds no roles, permissions, assignments or administrator profiles', async () => {
+void test('migration seeds no roles, permissions, assignments or administrator profiles', async () => {
   for (const table of ['roles', 'permissions', 'user_roles', 'role_permissions']) {
     assert.equal(await db.prepare(`SELECT count(*) AS total FROM ${table}`).first('total'), 0);
   }
   assert.equal(await db.prepare('SELECT count(*) AS total FROM users').first('total'), originalRecords.get('users').length);
 });
 
-test('valid roles and permissions accept defaults, descriptions and inactive roles', async () => {
+void test('valid roles and permissions accept defaults, descriptions and inactive roles', async () => {
   const value = role();
   await insert('roles', value);
   assert.deepEqual(await db.prepare('SELECT is_active, description FROM roles WHERE id = ?').bind(value.id).first(), { is_active: 1, description: null });
@@ -131,7 +131,7 @@ test('valid roles and permissions accept defaults, descriptions and inactive rol
   await insert('permissions', permission({ code: 'events.manage_registrations' }));
 });
 
-test('duplicate role and permission codes and primary keys are rejected on insert/update', async () => {
+void test('duplicate role and permission codes and primary keys are rejected on insert/update', async () => {
   for (const [table, fixture] of [['roles', role], ['permissions', permission]]) {
     const existing = fixture();
     const other = fixture();
@@ -143,7 +143,7 @@ test('duplicate role and permission codes and primary keys are rejected on inser
   }
 });
 
-test('machine codes use lowercase identifiers and resource.action without wildcards', async () => {
+void test('machine codes use lowercase identifiers and resource.action without wildcards', async () => {
   for (const code of ['Admin', '1admin', 'admin role', '*', 'news.editor']) {
     await assert.rejects(insert('roles', role({ code })), /CHECK constraint failed/);
   }
@@ -153,12 +153,12 @@ test('machine codes use lowercase identifiers and resource.action without wildca
 });
 
 for (const code of ['events..create', 'events.create_', 'events.create.', 'events._create']) {
-  test(`malformed permission code ${code} is rejected`, async () => {
+  void test(`malformed permission code ${code} is rejected`, async () => {
     await assert.rejects(insert('permissions', permission({ code })), /CHECK constraint failed/);
   });
 }
 
-test('trailing underscores in role and permission codes are rejected on insert and update', async () => {
+void test('trailing underscores in role and permission codes are rejected on insert and update', async () => {
   for (const [table, fixture, invalidCode] of [
     ['roles', role, 'admin_'],
     ['permissions', permission, 'events.create_'],
@@ -171,7 +171,7 @@ test('trailing underscores in role and permission codes are rejected on insert a
   }
 });
 
-test('valid admin and news_editor role codes are accepted', async () => {
+void test('valid admin and news_editor role codes are accepted', async () => {
   await insert('roles', role({ code: 'admin' }));
   // news_editor already exists as a valid fixture in an earlier test.
   for (const code of ['admin', 'news_editor']) {
@@ -179,7 +179,7 @@ test('valid admin and news_editor role codes are accepted', async () => {
   }
 });
 
-test('valid events.create and events.manage_registrations permission codes are accepted', async () => {
+void test('valid events.create and events.manage_registrations permission codes are accepted', async () => {
   // manage_registrations already exists as a valid fixture in an earlier test.
   await insert('permissions', permission({ code: 'events.create' }));
   for (const code of ['events.create', 'events.manage_registrations']) {
@@ -187,7 +187,7 @@ test('valid events.create and events.manage_registrations permission codes are a
   }
 });
 
-test('invalid integer boolean values are rejected on insert/update', async () => {
+void test('invalid integer boolean values are rejected on insert/update', async () => {
   const id = await createRole();
   for (const is_active of [-1, 2, 0.5, 'invalid']) {
     await assert.rejects(insert('roles', role({ is_active })), /CHECK constraint failed|cannot store/);
@@ -195,7 +195,7 @@ test('invalid integer boolean values are rejected on insert/update', async () =>
   }
 });
 
-test('all required fields reject null, omission and blank identifiers', async () => {
+void test('all required fields reject null, omission and blank identifiers', async () => {
   const [userId] = await userIds();
   const roleId = await createRole();
   const permissionId = await createPermission();
@@ -219,7 +219,7 @@ test('all required fields reject null, omission and blank identifiers', async ()
   }
 });
 
-test('timestamps require nonnegative integers and role updates cannot precede creation', async () => {
+void test('timestamps require nonnegative integers and role updates cannot precede creation', async () => {
   const [userId] = await userIds();
   const roleId = await createRole();
   const permissionId = await createPermission();
@@ -239,7 +239,7 @@ test('timestamps require nonnegative integers and role updates cannot precede cr
   await assert.rejects(db.prepare('UPDATE roles SET updated_at = ? WHERE id = ?').bind(timestamp - 1, roleId).run(), /CHECK constraint failed/);
 });
 
-test('one user holds multiple roles and assignment metadata including nullable assigner is retained', async () => {
+void test('one user holds multiple roles and assignment metadata including nullable assigner is retained', async () => {
   const [userId, assignerId] = await userIds();
   const first = await createRole();
   const second = await createRole();
@@ -251,7 +251,7 @@ test('one user holds multiple roles and assignment metadata including nullable a
     { assigned_at: timestamp + 1, assigned_by_user_id: null });
 });
 
-test('duplicate assignments and grants are rejected including updates', async () => {
+void test('duplicate assignments and grants are rejected including updates', async () => {
   const [userId] = await userIds();
   const first = await createRole();
   const second = await createRole();
@@ -267,7 +267,7 @@ test('duplicate assignments and grants are rejected including updates', async ()
   await assert.rejects(db.prepare('UPDATE role_permissions SET permission_id = ? WHERE role_id = ? AND permission_id = ?').bind(permissionId, first, otherPermissionId).run(), /UNIQUE constraint failed/);
 });
 
-test('every foreign key rejects nonexistent references on insert and update', async () => {
+void test('every foreign key rejects nonexistent references on insert and update', async () => {
   const [userId, assignerId] = await userIds();
   const roleId = await createRole();
   const permissionId = await createPermission();
@@ -295,7 +295,7 @@ test('every foreign key rejects nonexistent references on insert and update', as
   }
 });
 
-test('assigned roles and granted permissions restrict parent deletion and ID changes', async () => {
+void test('assigned roles and granted permissions restrict parent deletion and ID changes', async () => {
   const [userId] = await userIds();
   const roleId = await createRole();
   const permissionId = await createPermission();
@@ -323,7 +323,7 @@ test('assigned roles and granted permissions restrict parent deletion and ID cha
   }
 });
 
-test('inactive roles can retain assignments and grants without deleting history', async () => {
+void test('inactive roles can retain assignments and grants without deleting history', async () => {
   const [userId] = await userIds();
   const roleId = await createRole();
   const permissionId = await createPermission();
@@ -334,7 +334,7 @@ test('inactive roles can retain assignments and grants without deleting history'
   assert.equal(await db.prepare('SELECT count(*) AS total FROM role_permissions WHERE role_id = ?').bind(roleId).first('total'), 1);
 });
 
-test('explicit FK indexes and restrictive references exist without duplicate lookup indexes', async () => {
+void test('explicit FK indexes and restrictive references exist without duplicate lookup indexes', async () => {
   for (const [index, column] of Object.entries({ user_roles_role_id_idx: 'role_id',
     user_roles_assigned_by_user_id_idx: 'assigned_by_user_id', role_permissions_permission_id_idx: 'permission_id' })) {
     assert.deepEqual((await db.prepare(`PRAGMA index_info(${index})`).all()).results.map((value) => value.name), [column]);
@@ -353,7 +353,7 @@ test('explicit FK indexes and restrictive references exist without duplicate loo
   }
 });
 
-test('existing event, account and authentication schema and records remain unchanged', async () => {
+void test('existing event, account and authentication schema and records remain unchanged', async () => {
   assert.deepEqual(await schema(), originalSchema);
   for (const [table, expected] of originalRecords) {
     const order = table === 'user_password_credentials' ? 'user_id' : 'id';
@@ -361,7 +361,7 @@ test('existing event, account and authentication schema and records remain uncha
   }
 });
 
-test('foreign-key enforcement is active and integrity checks remain healthy', async () => {
+void test('foreign-key enforcement is active and integrity checks remain healthy', async () => {
   assert.equal(await db.prepare('PRAGMA foreign_keys').first('foreign_keys'), 1);
   assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);
   assert.equal(await db.prepare('PRAGMA quick_check').first('quick_check'), 'ok');

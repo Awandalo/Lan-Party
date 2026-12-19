@@ -36,7 +36,7 @@ async function post(f, articleId, user, text, id = randomUUID()) {
   return page.comments.find(comment => comment.id === id);
 }
 
-test('0045 gates the feature, preserves existing records, and adds only an unassigned moderation role', () => local(async f => {
+void test('0045 gates the feature, preserves existing records, and adds only an unassigned moderation role', () => local(async f => {
   const existing = await article(f);
   const before = await f.sql('SELECT * FROM news_articles WHERE id=?', existing.id).first();
   const beforeRoles = (await f.sql('SELECT * FROM user_roles').all()).results;
@@ -55,7 +55,7 @@ test('0045 gates the feature, preserves existing records, and adds only an unass
   assert.deepEqual(page.comments, []);
 }, 44));
 
-test('thread setting defaults off, is private, survives republishing and stays separate from poll voting', () => local(async f => {
+void test('thread setting defaults off, is private, survives republishing and stays separate from poll voting', () => local(async f => {
   const poll = await article(f, { poll: true });
   const member = await f.user();
   const moderator = await staff(f, 'news_moderator');
@@ -83,7 +83,7 @@ test('thread setting defaults off, is private, survives republishing and stays s
   assert.equal((await poll.read()).poll.closed, true);
 }));
 
-test('members can edit and delete only their own open-thread comments, with safe text and a stable placeholder', () => local(async f => {
+void test('members can edit and delete only their own open-thread comments, with safe text and a stable placeholder', () => local(async f => {
   const { id, editor } = await article(f, { open: true });
   const member = await f.user(), other = await f.user();
   await f.sql("INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,'Fictional Fox',0,0)", member.id).run();
@@ -112,7 +112,7 @@ test('members can edit and delete only their own open-thread comments, with safe
   assert.equal(await f.sql('SELECT body FROM news_comments WHERE id=?', c.id).first('body'), null);
 }));
 
-test('partial redaction is server-owned, rejects stale author edits and blocks reintroducing removed text', () => local(async f => {
+void test('partial redaction is server-owned, rejects stale author edits and blocks reintroducing removed text', () => local(async f => {
   const { id } = await article(f, { open: true });
   const member = await f.user(), moderator = await staff(f, 'news_moderator');
   const c = await post(f, id, member, 'Keep this blocked passage and the rest.');
@@ -132,7 +132,7 @@ test('partial redaction is server-owned, rejects stale author edits and blocks r
   assert.deepEqual(audit, [{ action: 'redact', reason: 'Fictional moderation reason', actor_id: moderator.id }]);
 }));
 
-test('moderators can remove and recover on closed threads; text and audit expire independently', () => local(async f => {
+void test('moderators can remove and recover on closed threads; text and audit expire independently', () => local(async f => {
   const { id } = await article(f, { open: true });
   const member = await f.user(), moderator = await staff(f, 'news_moderator');
   const c = await post(f, id, member, 'Fictional private recovery text');
@@ -164,7 +164,7 @@ test('moderators can remove and recover on closed threads; text and audit expire
   assert.equal((await result(await discussion(f, id, member))).comments[0].state, 'removed');
 }));
 
-test('posting is bounded and replay-safe, and cursor paging handles tied timestamps', () => local(async f => {
+void test('posting is bounded and replay-safe, and cursor paging handles tied timestamps', () => local(async f => {
   const { id } = await article(f, { open: true });
   const member = await f.user(), fixedId = randomUUID();
   const input = { action: 'post', id: fixedId, text: 'Fictional replay' };
@@ -186,7 +186,7 @@ test('posting is bounded and replay-safe, and cursor paging handles tied timesta
   assert.equal(second.next, null);
 }));
 
-test('deactivation blocks access and deletion preserves comment text without former identity', () => local(async f => {
+void test('deactivation blocks access and deletion preserves comment text without former identity', () => local(async f => {
   const { id } = await article(f, { open: true });
   const member = await f.user(), observer = await f.user();
   await f.sql("INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES (?,'Former Nickname',0,0)", member.id).run();

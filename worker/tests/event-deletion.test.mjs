@@ -12,7 +12,7 @@ async function setup(f,status='draft'){
  if(status==='cancelled'){assert.equal((await call(f,admin,change('cancel'))).status,200);}
  return {admin,location,body,id,change,revision:status==='draft'?0:1};
 }
-test('deleting any never-registered lifecycle state removes public URLs but preserves source location and durable logs',()=>local(async f=>{
+void test('deleting any never-registered lifecycle state removes public URLs but preserves source location and durable logs',()=>local(async f=>{
  for(const status of ['draft','published','cancelled']){
   const {admin,id,location,change,revision}=await setup(f,status);
   if(status==='published'){assert.equal((await f.request('events/'+id)).status,200);assert.equal((await f.fetch('http://127.0.0.1:5173/events/'+id)).status,200);}
@@ -24,7 +24,7 @@ test('deleting any never-registered lifecycle state removes public URLs but pres
   assert(log.every(e=>e.event_id===null&&e.event_reference===id&&e.event_title==='Fictional deletion LAN'));assert.equal(log.at(-1).operation,'event.delete');
  }
 }));
-test('retained anonymous history from either aggregate locks dates and blocks deletion/cancellation, without deleting historical totals',()=>local(async f=>{
+void test('retained anonymous history from either aggregate locks dates and blocks deletion/cancellation, without deleting historical totals',()=>local(async f=>{
  for(const kind of ['event','day']){
   const {admin,id,body,change}=await setup(f),day=await f.sql('SELECT id FROM event_days WHERE event_id=? LIMIT 1',id).first('id');
   // Model a retained pre-0027 aggregate with no remaining identifying rows.
@@ -38,7 +38,7 @@ test('retained anonymous history from either aggregate locks dates and blocks de
   assert.equal(await f.sql('SELECT total FROM '+(kind==='event'?'anonymous_event_registrations':'anonymous_day_registrations')+' WHERE event_id=?',id).first('total'),1);
  }
 }));
-test('registration racing deletion cannot leave a registered event deleted or orphan a registration',()=>local(async f=>{
+void test('registration racing deletion cannot leave a registered event deleted or orphan a registration',()=>local(async f=>{
  const {admin,id,change}=await setup(f),registration=randomUUID();
  const [deletion,insert]=await Promise.allSettled([call(f,admin,change('delete')),f.sql('INSERT INTO registrations(id,user_id,event_id,registered_at,created_at,updated_at) VALUES (?,?,?,0,0,0)',registration,admin.id,id).run()]);
  assert.equal(deletion.status,'fulfilled');
@@ -48,7 +48,7 @@ test('registration racing deletion cannot leave a registered event deleted or or
   assert.equal(deletion.value.status,200);assert.match(String(insert.reason),/FOREIGN KEY constraint/);assert.equal(await f.sql('SELECT count(*) n FROM events WHERE id=?',id).first('n'),0);assert.equal(await f.sql('SELECT count(*) n FROM registrations WHERE id=?',registration).first('n'),0);
  }
 }));
-test('retained history arriving after preflight fences deletion, cancellation and calendar edits inside the transaction',()=>local(async f=>{
+void test('retained history arriving after preflight fences deletion, cancellation and calendar edits inside the transaction',()=>local(async f=>{
  for(const action of ['delete','cancel','update']){
   const {admin,id,body,change}=await setup(f),{locationId:_locationId,locationRevision:_locationRevision,...edit}=body;
   const input=action==='update'?{...edit,action,id,revision:0,operationId:randomUUID(),endsAt:body.endsAt+86_400}:change(action);

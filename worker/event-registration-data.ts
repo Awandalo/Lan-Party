@@ -1,3 +1,5 @@
+import type {JsonObject,JsonValue} from '../src/lib/json-value';
+import {isJsonObject,parseJsonValue,parseStringArray} from './json-input';
 import { hasAsciiControl } from '../src/lib/ascii-control';
 import {finalizedEvent} from './event-finalization-data';
 import {changeRegistration,ownPlaces} from '../src/lib/registration-allocation';
@@ -11,23 +13,32 @@ import {emailAddress} from './auth/accounts';
 export async function registrationReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_registration_notifications'").first();}
 export async function registrationCapacityReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM pragma_table_info('event_registration_control') WHERE name='capacity'").first();}
 export function storedRegistrationDraft(value:unknown):RegistrationDraft{
- const draft:RegistrationDraft=JSON.parse(String(value));
- if(!Array.isArray(draft?.days)||!Array.isArray(draft?.guests)){throw new EventError(503,'Registration history needs review before activation');}
- return draft;
+ const draft=parseJsonValue(String(value));
+ if(!isJsonObject(draft)||!Array.isArray(draft.days)||!draft.days.every((day):day is string=>typeof day==='string')||!Array.isArray(draft.guests)){
+  throw new EventError(503,'Registration history needs review before activation');
+ }
+ const guests=draft.guests.map(guest=>{
+  if(!isJsonObject(guest)||typeof guest.id!=='string'||typeof guest.name!=='string'||typeof guest.email!=='string'||!Array.isArray(guest.days)||!guest.days.every((day):day is string=>typeof day==='string')){
+   throw new EventError(503,'Registration history needs review before activation');
+  }
+  return {id:guest.id,name:guest.name,email:guest.email,days:guest.days};
+ });
+ return {days:draft.days,guests};
 }
 import {NAME_PREFIXES} from '../src/lib/name-prefixes';
-export interface RegistrationSnapshot {state:PreviewRegistrationState;meta:Record<string,unknown>;members:Array<{id:string;name:string;prefix?:string}>}
+type RegistrationMetaRow = Partial<{title:string;publication_status:string;registration_status:string;revision:number;sequence:number;ends_at:number;starts_at:number;now:number;registrationCapacity:number;max_guests:number;capacity:number;is_listed:number;rental_cents:number;anonymousTotal:number}>;
+type RegistrationBatchRow = RegistrationMetaRow & Partial<{user_id:string;status:string;draft:string|null;name:string;prefix:string|null;day:string;person_id:string;state:string;queue_sequence:number;anonymous:number}>;
+export interface RegistrationSnapshot {state:PreviewRegistrationState;meta:RegistrationMetaRow&{configurableCapacity:boolean;anonymousDays:Record<string,number>};members:Array<{id:string;name:string;prefix?:string}>}
 export async function registrationSnapshot(db:D1Database,id:string):Promise<RegistrationSnapshot>{
  const configurableCapacity=await registrationCapacityReady(db);
- const result=await db.batch<Record<string,unknown>>([
+ const result=await db.batch<RegistrationBatchRow>([
   db.prepare(`SELECT m.*,${configurableCapacity?'coalesce(c.capacity,m.capacity)':'m.capacity'} AS registrationCapacity,e.title,e.publication_status,e.registration_status,c.sequence,unixepoch() AS now,coalesce((SELECT total FROM anonymous_event_registrations WHERE event_id=e.id),0) AS anonymousTotal FROM event_management m JOIN events e ON e.id=m.event_id JOIN event_registration_control c ON c.event_id=m.event_id WHERE e.id=?`).bind(id),
   db.prepare(`SELECT r.id,r.user_id,r.status,p.draft,CASE WHEN u.status='active' THEN coalesce(n.nickname,'Member') ELSE 'Deactivated user' END AS name,CASE WHEN u.status='active' AND pfx.id IN (${NAME_PREFIXES.map(()=>'?').join(',')}) THEN pfx.label ELSE NULL END AS prefix FROM registrations r JOIN users u ON u.id=r.user_id LEFT JOIN event_registration_parties p ON p.registration_id=r.id LEFT JOIN user_nicknames n ON n.user_id=r.user_id LEFT JOIN name_prefixes pfx ON pfx.id=u.name_prefix_id WHERE r.event_id=? ORDER BY r.id`).bind(...NAME_PREFIXES.map(p=>p.id),id),
   db.prepare(`SELECT r.user_id,d.attendance_date AS day,p.person_id,p.state,p.queue_sequence FROM event_registration_places p JOIN registrations r ON r.id=p.registration_id JOIN event_days d ON d.id=p.event_day_id WHERE p.event_id=? AND r.status='registered' ORDER BY p.queue_sequence,p.person_id`).bind(id),
   db.prepare('SELECT d.attendance_date AS day,coalesce(a.total,0) AS anonymous FROM event_days d LEFT JOIN anonymous_day_registrations a ON a.event_day_id=d.id WHERE d.event_id=? ORDER BY d.attendance_date').bind(id)
  ]);
- const meta=result[0].results[0];if(!meta){throw new EventError(404,'Event not found');}
- meta.configurableCapacity=configurableCapacity;
- meta.anonymousDays=Object.fromEntries(result[3].results.map(d=>[String(d.day),Number(d.anonymous)]));
+ const row=result[0].results[0];if(!row){throw new EventError(404,'Event not found');}
+ const meta={...row,configurableCapacity,anonymousDays:Object.fromEntries(result[3].results.map(d=>[String(d.day),Number(d.anonymous)]))};
  if(result[1].results.some(p=>p.draft===null)){throw new EventError(503,'Registration history needs review before activation');}
  const parties:Array<Party>=result[1].results.map(p=>({...storedRegistrationDraft(p.draft),owner:String(p.user_id),active:p.status==='registered'}));
  const confirmed:Array<Group>=[],waiting:Array<Group>=[];
@@ -49,24 +60,25 @@ export function registrationProjection(snapshot:RegistrationSnapshot,userId:stri
  }) };
 }
 export const memberActor=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id WHERE u.id=? AND s.token_digest=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND u.updated_at<=unixepoch() AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.created_at<=unixepoch() AND s.expires_at>unixepoch() AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) AND ${mfaSessionCondition})`;
-function draftInput(raw:unknown):RegistrationDraft{
- if(!raw||typeof raw!=='object'||Array.isArray(raw)){throw new EventError(400,'Check registration fields');}
- const value=raw as Record<string,unknown>;
+function draftInput(value:JsonValue):RegistrationDraft{
+ if(!isJsonObject(value)){throw new EventError(400,'Check registration fields');}
  const {days,guests:guestInputs}=value;
  if(Object.keys(value).some(k=>!['days','guests'].includes(k))||!Array.isArray(days)||!Array.isArray(guestInputs)||guestInputs.length>20||days.length>31||!days.every((day):day is string=>typeof day==='string')){throw new EventError(400,'Check registration fields');}
- const inputs:Array<unknown>=guestInputs;
- const guests=inputs.map(input=>{
-  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['id','name','email','days'].includes(k))){throw new EventError(400,'Check guest details');}
-  const {id,name,email,days}=input as Record<string,unknown>;
+ const guests=guestInputs.map(input=>{
+  if(!isJsonObject(input)||Object.keys(input).some(k=>!['id','name','email','days'].includes(k))){throw new EventError(400,'Check guest details');}
+  const {id,name,email,days}=input;
   if(typeof id!=='string'||!UUID.test(id)||typeof name!=='string'||typeof email!=='string'||hasAsciiControl(name+email)||!Array.isArray(days)||days.length>31||!days.every((day):day is string=>typeof day==='string')){throw new EventError(400,'Check guest details');}
   return {id,name,email,days};
  });
  try{for(const guest of guests){emailAddress(guest.email.trim());}}catch{throw new EventError(400,'Check guest email');}
  return {days,guests};
 }
-export async function mutateRegistration(db:D1Database,id:string,userId:string,digest:string,raw:Record<string,unknown>,manager:boolean){
- const action=String(raw.action),allowed=manager?['open','close','capacity','cancel-event']:['save','cancel'];
- if(Object.keys(raw).some(k=>!['action','revision','operationId',...(action==='save'?['draft']:action==='capacity'?['capacity']:[])].includes(k))||!allowed.includes(action)||!Number.isSafeInteger(raw.revision)||!UUID.test(String(raw.operationId))){throw new EventError(400,'Invalid registration request');}
+export async function mutateRegistration(db:D1Database,id:string,userId:string,digest:string,raw:JsonObject,manager:boolean){
+ const action=String(raw.action);
+ if(action!=='save'&&action!=='cancel'&&action!=='open'&&action!=='close'&&action!=='capacity'&&action!=='cancel-event'){
+  throw new EventError(400,'Invalid registration request');
+ }
+ if(Object.keys(raw).some(k=>!['action','revision','operationId',...(action==='save'?['draft']:action==='capacity'?['capacity']:[])].includes(k))||manager===(action==='save'||action==='cancel')||!Number.isSafeInteger(raw.revision)||!UUID.test(String(raw.operationId))){throw new EventError(400,'Invalid registration request');}
  if(await finalizedEvent(db,id)){throw new EventError(409,'This event is permanently finalized');}
  const snapshot=await registrationSnapshot(db,id),{state,meta}=snapshot;
  if(meta.publication_status!=='published'||!manager&&meta.is_listed!==1){throw new EventError(409,'This event is not accepting changes');}
@@ -74,8 +86,8 @@ export async function mutateRegistration(db:D1Database,id:string,userId:string,d
  if(action==='capacity'&&state.ended){throw new EventError(409,'An ended event cannot change capacity');}
  if(state.parties.length>=1000&&!state.parties.some(p=>p.owner===userId)&&action==='save'){throw new EventError(409,'Contact the organizer to register');}
  if(action==='capacity'&&!Number.isSafeInteger(raw.capacity)){throw new EventError(400,'Use a whole-number capacity');}
- const command:PreviewCommand=action==='save'?{action,owner:userId,draft:draftInput(raw.draft)}:action==='cancel'?{action,owner:userId}:action==='capacity'?{action,capacity:Number(raw.capacity)}:{action:action as 'open'|'close'|'cancel-event'};
- let next:PreviewRegistrationState;try{next=changeRegistration(state,Number(raw.revision),command);}catch(error){throw new EventError(state.revision!==raw.revision?409:400,(error as Error).message);}
+ const command:PreviewCommand=action==='save'?{action,owner:userId,draft:draftInput(raw.draft)}:action==='cancel'?{action,owner:userId}:action==='capacity'?{action,capacity:Number(raw.capacity)}:{action};
+ let next:PreviewRegistrationState;try{next=changeRegistration(state,Number(raw.revision),command);}catch(error){throw new EventError(state.revision!==raw.revision?409:400,error instanceof Error?error.message:'Invalid registration change');}
  if(action==='capacity'&&!meta.configurableCapacity){throw new EventError(503,'Capacity changes are awaiting their database migration');}
  const payload=JSON.stringify(next.parties.map(p=>({...p,id:crypto.randomUUID()}))),groups=JSON.stringify([...next.confirmed.map(g=>({...g,status:'confirmed'})),...next.waiting.map(g=>({...g,status:'waitlisted'}))]);
  const sessionGuard=manager?eventActor(action==='cancel-event'?'events.cancel':'events.manage_registrations'):memberActor;
@@ -113,7 +125,7 @@ export async function effectiveRegisteredAttendance(db:D1Database,id:string,snap
  const people=[...new Map(activePeople.map(person=>[person.owner+':'+person.id,person])).values()].map(person=>{
   const confirmedDays=new Set(state.days.filter(day=>state.confirmed.some(g=>g.owner===person.owner&&g.day===day&&g.people.includes(person.id))));
   const correction=corrections.find(c=>c.user_id===person.owner&&c.person_id===person.id);
-  const removed=correction?JSON.parse(correction.removed_days) as Array<string>:[],added=correction?JSON.parse(correction.added_days) as Array<string>:[];
+  const removed=correction?parseStringArray(correction.removed_days):[],added=correction?parseStringArray(correction.added_days):[];
   return {...person,days:state.days.filter(day=>confirmedDays.has(day)&&!removed.includes(day)||added.includes(day))};
  });
  const count=(day?:string)=>{const present=people.filter(p=>day?p.days.includes(day):p.days.length>0),memberCount=present.filter(p=>p.member).length;return {members:memberCount,guests:present.length-memberCount,total:present.length};};
