@@ -1,6 +1,6 @@
 import type {ValidationState, Section} from './session-validation';
 
-export interface RoleReadResult {data: unknown; message: string; loading: boolean}
+export interface RoleReadResult {data: unknown; message: string; loading: boolean; accessDenied?: boolean}
 // Provider-owned memory only. Role reads can contain private membership and audit
 // IDs; never persist them or carry them across session/authorization boundaries.
 export class RoleReadCache {

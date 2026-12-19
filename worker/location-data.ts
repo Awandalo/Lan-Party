@@ -2,7 +2,7 @@ import type {JsonObject} from '../src/lib/json-value';
 import { hasAsciiControl } from '../src/lib/ascii-control';
 import {administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 
 export class LocationError extends Error {constructor(public status:number,message:string){super(message);}}
 export const locationColumns=`id,name,address_line AS addressLine,postal_code AS postalCode,city,country_code AS countryCode,

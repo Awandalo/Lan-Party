@@ -31,11 +31,17 @@ const validActivity=(value:unknown):value is EventActivityPage=>hasFields<EventA
 });
 const eventChecks={catalogue:validCatalogue,activity:validActivity};
 interface EventReaders {catalogue:EventCatalogue;activity:EventActivityPage}
-type EventRead<T>={data:T|null;loading:boolean;message:string;reload:()=>void};
+type EventRead<T>={data:T|null;loading:boolean;message:string;accessDenied:boolean;reload:()=>void};
 export async function loadEventRead(href:string,proof:string,signal:AbortSignal){
  try{
   const response=await fetch(href,{credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof},signal:AbortSignal.any([signal,AbortSignal.timeout(15_000)])});
-  if(!response.ok){return {data:null,message:response.status===503?'Events is unavailable. Its database migration may still be awaiting activation.':response.status===403||response.status===401?'Event access is restricted.':'Events could not be loaded. Reload to check again.'};}
+  if(!response.ok){
+   const accessDenied=[401,403,409].includes(response.status);
+   const message=accessDenied?'Event access is restricted.':response.status===503
+    ?'Events is unavailable. Its database migration may still be awaiting activation.'
+    :'Events could not be loaded. Reload to check again.';
+   return {data:null,message,accessDenied};
+  }
   const data:unknown=await response.json();
   if(!(href.startsWith('/api/manage/event-activity')?validActivity:validCatalogue)(data)){throw Error('Invalid events response');}
   return {data,message:''};
@@ -49,7 +55,7 @@ export function useEventRead(href:string,kind:keyof EventReaders){
  useEffect(()=>{if(allowed&&proof){cache.read(href,'events',signal=>loadEventRead(href,proof,signal),5000);}},[allowed,cache,proof,principal,revision,href,retry]);
  const value=result?.data;
  const data=useMemo(()=>allowed&&eventChecks[kind](value)?value:null,[allowed,kind,value]);
- return {data,loading:!allowed||!result||result.loading,message:allowed?result?.message??'':'',reload:()=>{cache.expire(href);setRetry(n=>n+1);}};
+ return {data,loading:!allowed||!result||result.loading,message:allowed?result?.message??'':'',accessDenied:!allowed||result?.accessDenied===true,reload:()=>{cache.expire(href);setRetry(n=>n+1);}};
 }
 export function useEventMutation(){
  const auth=useAuth(),[pending,setPending]=useState(false),[message,setMessage]=useState('');

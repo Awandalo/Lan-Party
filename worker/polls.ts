@@ -8,7 +8,7 @@ import {sessionCsrfBytes} from './auth/csrf';
 import {fromHex} from './auth/encoding';
 import {readInput} from './auth/registration';
 import {memberActor} from './event-registration-data';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 import {pollsReady,pollSummaries} from './poll-data';
 import {NewsError} from './news-data';
 const reply=(status:number,body:unknown)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','Vary':'Cookie, X-LAN-Session-Proof','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});

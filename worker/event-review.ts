@@ -11,7 +11,7 @@ import {sessionCsrfBytes} from './auth/csrf';
 import {fromHex} from './auth/encoding';
 import {administrationPermissions} from './manage';
 import {EventError,eventActor} from './event-data';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 import {reviewReady,reviewSnapshot,writeReview} from './event-review-data';
 
 const reply=(status:number,data:unknown)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Vary':'Cookie, X-LAN-Session-Proof','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});

@@ -7,7 +7,7 @@ import type {PreviewCommand,PreviewRegistrationState,Party,Group} from '../src/l
 import type {RegistrationDraft} from '../src/lib/event-registration';
 import {EventError,eventActor} from './event-data';
 import {mfaSessionCondition} from './auth/mfa-session';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 import {emailAddress} from './auth/accounts';
 
 export async function registrationReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_registration_notifications'").first();}

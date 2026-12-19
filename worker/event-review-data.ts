@@ -5,7 +5,7 @@ import {validPaymentRequestUrl,paymentRequestProviders} from '../src/lib/payment
 import {finalizedEvent} from './event-finalization-data';
 import {EventError,eventActor} from './event-data';
 import {registrationSnapshot,registrationProjection} from './event-registration-data';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 
 export async function reviewReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_review_activity'").first();}
 export async function reviewSnapshot(db:D1Database,id:string,userId:string){

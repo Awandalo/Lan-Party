@@ -5,7 +5,7 @@ import {achievementsReady} from './achievement-data';
 import {finalizedEvent,finalizationReady} from './event-finalization-data';
 import {administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 import {locationDraft,locationColumns} from './location-data';
 import type {LocationRow} from './location-data';
 import {validateEventDocument} from '../src/lib/event-document';

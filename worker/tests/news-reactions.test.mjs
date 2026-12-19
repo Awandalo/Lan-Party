@@ -6,11 +6,10 @@ import { local } from './helpers/role-fixture.mjs';
 const proof = user => ({ 'X-LAN-Session-Proof': user.csrf, 'X-CSRF-Token': user.csrf });
 const counts = (overrides = {}) => ({ 'thumbs-up': 0, heart: 0, smile: 0, laugh: 0, cry: 0, angry: 0, ...overrides });
 
-async function article(f, status = 'published') {
-  const id = randomUUID();
+async function article(f, status = 'published', id = randomUUID()) {
   await f.sql(`INSERT INTO news_articles(id, slug, title, content, excerpt, publication_status, created_at, updated_at, published_at)
     VALUES (?, ?, 'Fictional article', 'Fictional content', 'Fictional excerpt', ?, 1, 1, ?)`,
-    id, id, status, status === 'draft' ? null : 1).run();
+    id, id.toLowerCase(), status, status === 'draft' ? null : 1).run();
   return id;
 }
 
@@ -39,6 +38,15 @@ void test('article reactions are public counts with exactly one private selectio
   await state(await f.request('news-reactions/' + id, alice), { counts: counts({ smile: 1, laugh: 1 }), reaction: null });
   for (let attempt = 0; attempt < 2; attempt++) {
     await state(await write(f, id, alice, null), { counts: counts({ laugh: 1 }), reaction: null });
+  }
+}));
+
+void test('reaction reads enforce the UUID format even for stored articles', () => local(async f => {
+  const valid = await article(f, 'published', 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+  await state(await read(f, valid), { counts: counts(), reaction: null });
+  for (const id of ['ABBBBBBB-BBBB-CCCC-DDDD-EEEEEEEEEEEE', 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeee']) {
+    await article(f, 'published', id);
+    assert.equal((await read(f, id)).status, 404, id);
   }
 }));
 
