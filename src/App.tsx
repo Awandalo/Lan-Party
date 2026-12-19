@@ -38,6 +38,7 @@ function feedbackPage(admin=false){return <Suspense fallback={<section className
 export default function App() {
   const [menuOpen,setMenuOpen]=useState(false);
   const closeMenu=useCallback(()=>setMenuOpen(false),[setMenuOpen]);
+  const authRoutesEnabled = AUTH_UI_AVAILABLE && authUIEnabled();
   return (
     <AuthProvider><FeedbackProvider><AdministrationProvider><div className="site-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -50,26 +51,26 @@ export default function App() {
           <Route path="/events" element={<Events />} />
           {PUBLIC_EVENTS_AVAILABLE&&<Route path="/events/:eventId" element={<EventDetails/>}/> }
           {PUBLIC_EVENTS_AVAILABLE&&<Route path="/events/:eventId/registration" element={<EventDetails/>}/> }
-          {AUTH_UI_AVAILABLE && authUIEnabled() && <Route path="/manage" element={<Administration />} />}
-          {AUTH_UI_AVAILABLE && authUIEnabled() && <Route path="/manage/users/:userId" element={<Administration />} />}
-          {AUTH_UI_AVAILABLE && authUIEnabled() && <Route path="/manage/:section" element={<Administration />} />}
+          {authRoutesEnabled && <Route path="/manage" element={<Administration />} />}
+          {authRoutesEnabled && <Route path="/manage/users/:userId" element={<Administration />} />}
+          {authRoutesEnabled && <Route path="/manage/:section" element={<Administration />} />}
           {FEEDBACK_UI_AVAILABLE&&<><Route path="/account/feedback/*" element={feedbackPage()}/><Route path="/manage/feedback/*" element={feedbackPage(true)}/></>}
           <Route path="/news" element={<News />} />
           <Route path="/news/:slug" element={<NewsArticle />} />
           <Route path="/privacy" element={<Privacy />} />
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/reactivate" element={<ReactivateAccount />} />}
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/account/users" element={<UsersAdmin />} />}
+          {authRoutesEnabled && <Route path="/reactivate" element={<ReactivateAccount />} />}
+          {authRoutesEnabled && <Route path="/account/users" element={<UsersAdmin />} />}
           <Route path="/login" element={<Login />} />
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/mfa" element={<MfaChallenge />} />}
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/register" element={<Registration />} />}
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/account" element={<Account />} />}
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/account/profile" element={<Profile />} />}
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/account/profile/display-case" element={<DisplayCase />} />}
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/account/security" element={<AccountSecurity />} />}
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/verify-email" element={<VerifyEmail />} />}
+          {authRoutesEnabled && <Route path="/mfa" element={<MfaChallenge />} />}
+          {authRoutesEnabled && <Route path="/register" element={<Registration />} />}
+          {authRoutesEnabled && <Route path="/account" element={<Account />} />}
+          {authRoutesEnabled && <Route path="/account/profile" element={<Profile />} />}
+          {authRoutesEnabled && <Route path="/account/profile/display-case" element={<DisplayCase />} />}
+          {authRoutesEnabled && <Route path="/account/security" element={<AccountSecurity />} />}
+          {authRoutesEnabled && <Route path="/verify-email" element={<VerifyEmail />} />}
           {import.meta.env.DEV && <Route path="/local-mail" element={<LocalMail />} />}
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/forgot-password" element={<ForgotPassword />} />}
-          {(AUTH_UI_AVAILABLE && authUIEnabled()) && <Route path="/reset-password" element={<ResetPassword />} />}
+          {authRoutesEnabled && <Route path="/forgot-password" element={<ForgotPassword />} />}
+          {authRoutesEnabled && <Route path="/reset-password" element={<ResetPassword />} />}
           <Route path="*" element={
             <section className="page-section">
               <p className="eyebrow">404</p>
