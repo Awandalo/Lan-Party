@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import {createRequire,Module} from 'node:module';
 import {test} from 'node:test';
 const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('wrangler/package.json'))('esbuild');
-const result=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import EventDescription from './src/components/EventDescription';import EventEditor from './src/components/EventEditor';export {eventRentalCents} from './src/lib/event-pricing';export {euro,euroAmount,euroCents} from './src/lib/currency';export {suggestedEventEndDate,eventInputErrors,formatEventDateEntry,eventInputFromInstant,eventInputDate,resolveEventInput} from './src/lib/event-date-input';export {eventInstant,eventLocalTime,eventDates} from './src/lib/event-time';export {validateEventDocument,eventDocument} from './src/lib/event-document';export {eventLink} from './src/lib/event-content';export {RoleReadCache} from './src/lib/role-read-cache';export {routeLabel,logDestination,contextualNavigation} from './src/lib/navigation';export const editor=()=>renderToStaticMarkup(<EventEditor row={null} duplicate={false} templates={[]} pending={false} message="" onSave={async()=>{}} onCancel={()=>{}}/>);export const render=source=>renderToStaticMarkup(<EventDescription source={source}/>);`},bundle:true,packages:'external',platform:'node',format:'cjs',write:false,loader:{'.css':'empty'},define:{'import.meta.env.DEV':'false','import.meta.env.VITE_AUTH_MODE':'"hosted-dev"'}});
-const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(process.cwd());mod._compile(result.outputFiles[0].text,import.meta.filename);const {eventInputErrors,formatEventDateEntry,eventInputFromInstant,eventInputDate,resolveEventInput,render,editor,validateEventDocument,eventDocument,eventLink,eventInstant,eventLocalTime,eventDates,RoleReadCache,routeLabel,logDestination,contextualNavigation}=mod.exports;
+const result=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import EventDescription from './src/components/EventDescription';import EventEditor from './src/components/EventEditor';export {eventRentalCents} from './src/lib/event-pricing';export {euro,euroAmount,euroCents} from './src/lib/currency';export {suggestedEventEndDate,eventInputErrors,formatEventDateEntry,eventInputFromInstant,eventInputDate,resolveEventInput} from './src/lib/event-date-input';export {eventInstant,eventLocalTime,eventDates} from './src/lib/event-time';export {validateEventDocument,eventDocument} from './src/lib/event-document';export {eventLink} from './src/lib/event-content';export {RoleReadCache} from './src/lib/role-read-cache';export {routeLabel,logDestination,contextualNavigation} from './src/lib/navigation';export {loadEventRead} from './src/lib/event-management';export const editor=refresh=>renderToStaticMarkup(<EventEditor row={null} duplicate={false} templates={[]} pending={false} message="" refresh={refresh} onSave={async()=>{}} onCancel={()=>{}}/>);export const render=source=>renderToStaticMarkup(<EventDescription source={source}/>);`},bundle:true,packages:'external',platform:'node',format:'cjs',write:false,loader:{'.css':'empty'},define:{'import.meta.env.DEV':'false','import.meta.env.VITE_AUTH_MODE':'"hosted-dev"'}});
+const mod=new Module(import.meta.filename);mod.paths=Module._nodeModulePaths(process.cwd());mod._compile(result.outputFiles[0].text,import.meta.filename);const {eventInputErrors,formatEventDateEntry,eventInputFromInstant,eventInputDate,resolveEventInput,render,editor,loadEventRead,validateEventDocument,eventDocument,eventLink,eventInstant,eventLocalTime,eventDates,RoleReadCache,routeLabel,logDestination,contextualNavigation}=mod.exports;
 const seconds=value=>Date.parse(value)/1000;
+const readFixtureCatalogue=()=>loadEventRead('/api/manage/events?status=all','fictional',new AbortController().signal);
 
 const cell=(type,text)=>({type,attrs:{colspan:1,rowspan:1,colwidth:null},content:[{type:'paragraph',content:[{type:'text',text}]}]});
 
@@ -37,6 +38,24 @@ void test('creation has four steps with Pricing before review and settings on pa
  const html=editor();for(const label of ['Choose a completed Location','Event name','Start (Netherlands time)','End (Netherlands time)','Event description','Attendance &amp; guests','Pricing','Review &amp; Create']){assert.ok(html.includes(label),label);}
  for(const label of ['Attendance date','Day capacity','Add attendance day','Enable Finance','Maximum invited guests per member','Minimum participants']){assert.equal(html.includes(label),false,label);}
  assert.equal((html.match(/aria-current="step"/g)??[]).length,1);
+});
+void test('the event editor keeps its fields and offers a read retry during a catalogue error',()=>{
+ const pending=editor({loading:true,message:'',onRetry:()=>{}});
+ assert.match(pending,/Refreshing events before saving/);
+ assert.doesNotMatch(pending,/Retry events refresh/);
+ const failed=editor({loading:false,message:'Events could not be loaded.',onRetry:()=>{}});
+ assert.match(failed,/Event name/);
+ assert.match(failed,/Your edits are still here/);
+ assert.match(failed,/<button type="button"[^>]*>Retry events refresh<\/button>/);
+});
+void test('catalogue access denial is distinct from a retryable refresh failure',async t=>{
+ let status=503;
+ t.mock.method(globalThis,'fetch',async()=>new Response(null,{status}));
+ assert.equal((await readFixtureCatalogue()).accessDenied,false);
+ for(const denied of [401,403,409]){
+  status=denied;
+  assert.deepEqual(await readFixtureCatalogue(),{data:null,message:'Event access is restricted.',accessDenied:true});
+ }
 });
 void test('allowlisted rich text supports tables, headings and marks while rejecting executable or unbounded input',()=>{
  const doc={type:'doc',content:[{type:'heading',attrs:{level:2},content:[{type:'text',text:'LAN',marks:[{type:'bold'},{type:'underline'}]}]},{type:'paragraph',content:[{type:'text',text:'Venue',marks:[{type:'link',attrs:{href:'https://example.test',target:'_blank',rel:'noopener',class:null,title:null}}]}]},{type:'table',content:[{type:'tableRow',content:[cell('tableHeader','Day'),cell('tableHeader','Game')]},{type:'tableRow',content:[cell('tableCell','Friday'),cell('tableCell','<script>alert(1)</script>')]}]}]};
