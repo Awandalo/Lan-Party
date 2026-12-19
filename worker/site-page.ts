@@ -4,7 +4,7 @@ import { hostedProd, PROD_AUTH_ORIGIN } from './auth/production';
 import { eventsReady } from './event-data';
 import { eventEnvironmentEnabled } from './event-environment';
 import { newsReady } from './news-data';
-import { UUID } from './role-administration';
+import { UUID } from './uuid';
 import { previewTags, rewritePreview } from './site-preview';
 
 type SiteEnvironment = AuthenticationEnvironment & { ASSETS: Fetcher };

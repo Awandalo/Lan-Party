@@ -1,6 +1,6 @@
 import type {JsonObject} from '../src/lib/json-value';
 import {EventError,eventActor} from './event-data';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 
 export async function paymentTrackingReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE name='event_bill_payment_activity' AND type='table'").first();}
 export async function updateBillPayment(db:D1Database,id:string,userId:string,digest:string,raw:JsonObject){

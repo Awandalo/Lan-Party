@@ -8,7 +8,7 @@ import {digestToken} from './auth/tokens';
 import {sessionCsrfBytes} from './auth/csrf';
 import {fromHex} from './auth/encoding';
 import {eventsReady} from './event-data';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 import {registrationReady,registrationCapacityReady} from './event-registration-data';
 
 const reply=(status:number,data:unknown)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Vary':'Cookie, X-LAN-Session-Proof','X-Content-Type-Options':'nosniff'}});

@@ -2,7 +2,7 @@ import type {JsonObject} from '../src/lib/json-value';
 import {EventError,eventActor} from './event-data';
 import {reviewSnapshot} from './event-review-data';
 import {calculateEventBills} from '../src/lib/event-billing';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 
 export async function finalizationReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_finalizations'").first();}
 export async function paymentEmailChoiceReady(db:D1Database){return !!await db.prepare("SELECT 1 FROM pragma_table_info('event_finalizations') WHERE name='skip_payment_emails'").first();}

@@ -6,7 +6,7 @@ import { readInput } from './auth/registration';
 import { memberActor } from './event-registration-data';
 import { verifiedNewsMember } from './news-member';
 import type { NewsMember } from './news-member';
-import { UUID } from './role-administration';
+import { UUID } from './uuid';
 import { isJsonObject } from './json-input';
 
 const publishedArticle = "SELECT 1 FROM news_articles WHERE id=? AND publication_status='published'";

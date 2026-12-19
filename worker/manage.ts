@@ -17,7 +17,8 @@ import { authOrigin, authRouteEnabled, hosted, loopback } from './auth/environme
 import { readSessionCookie } from './auth/cookies';
 import { resolveSession } from './auth/sessions';
 import {validAuthMutation} from './auth/environment';
-import {isAdministrator,roleSchemaReady,roleCatalogue,roleActivity,roleDeletionState,mutateRole,RoleDeniedError,RoleInvalidError,RoleConflictError,RoleAssignedError,UUID} from './role-administration';
+import {isAdministrator,roleSchemaReady,roleCatalogue,roleActivity,roleDeletionState,mutateRole,RoleDeniedError,RoleInvalidError,RoleConflictError,RoleAssignedError} from './role-administration';
+import {UUID} from './uuid';
 
 const sectionPermissions = {
   news: ['news.create','news.update','news.publish','news.archive'],

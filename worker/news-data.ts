@@ -4,7 +4,7 @@ import {pollsReady,pollDraft,pollSummaries} from './poll-data';
 import {validateEventDocument} from '../src/lib/event-document';
 import type {EventNode} from '../src/lib/event-document';
 import {eventActor} from './event-data';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 import {isNewsLanguage,newsLanguage} from '../src/lib/news-language';
 import {commentsReady} from './news-comment-data';
 

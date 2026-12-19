@@ -12,7 +12,7 @@ import {EventError,eventActor} from './event-data';
 import {storedRegistrationDraft} from './event-registration-data';
 import {finalizedEvent} from './event-finalization-data';
 import {reviewSnapshot} from './event-review-data';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 
 const authority=eventActor('events.manage_registrations')+' AND '+eventActor('finance.manage');
 const BATCH_SIZE=5;

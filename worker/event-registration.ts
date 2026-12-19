@@ -11,7 +11,7 @@ import {fromHex} from './auth/encoding';
 import {administrationPermissions} from './manage';
 import {EventError,eventActor} from './event-data';
 import {effectiveRegisteredAttendance,registrationReady,registrationSnapshot,registrationProjection,mutateRegistration,memberActor} from './event-registration-data';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 import {deliverRegistrationNotifications} from './event-registration-mail';
 import {achievementsReady,memberAchievementRanks} from './achievement-data';
 

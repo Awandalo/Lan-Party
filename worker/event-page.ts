@@ -2,7 +2,7 @@ import {eventEnvironmentEnabled} from './event-environment';
 import type {AuthenticationEnvironment} from './auth/http';
 import {authRouteEnabled,} from './auth/environment';
 import {eventsReady} from './event-data';
-import {UUID} from './role-administration';
+import {UUID} from './uuid';
 import {eventDocument} from '../src/lib/event-document';
 import type {EventNode} from '../src/lib/event-document';
 import {EVENT_ARTWORK,EVENT_ARTWORK_ALT} from '../src/lib/event-artwork';

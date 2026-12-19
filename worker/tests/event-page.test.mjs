@@ -4,8 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {local} from './helpers/role-fixture.mjs';
 const origin='http://127.0.0.1:5173';
-async function event(f,{status='published',listed=1,title='Fictional LAN',text='Welcome to game night'}={}){
- const l=randomUUID(),id=randomUUID();await f.sql("INSERT INTO locations(id,name,created_at,updated_at) VALUES (?,'Fictional Hall',0,0)",l).run();
+async function event(f,{status='published',listed=1,title='Fictional LAN',text='Welcome to game night',id=randomUUID()}={}){
+ const l=randomUUID();await f.sql("INSERT INTO locations(id,name,created_at,updated_at) VALUES (?,'Fictional Hall',0,0)",l).run();
  await f.sql('INSERT INTO events(id,location_id,slug,title,description,publication_status,created_at,updated_at) VALUES (?,?,?,?,?,?,0,0)',id,l,id,title,JSON.stringify({type:'doc',content:[{type:'paragraph',content:[{type:'text',text}]}]}),status).run();
  await f.sql("INSERT INTO event_management(event_id,starts_at,ends_at,venue,capacity,max_guests,is_listed) VALUES (?,1,2,'{}',10,1,?)",id,listed).run();return id;
 }
@@ -27,6 +27,14 @@ void test('anonymous initial HTML carries escaped event metadata, canonical/imag
  const head=await get(f,id,{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');assert.equal(head.headers.get('Cache-Control'),'no-store');
  const trailing=await get(f,id+'/');assert.equal(trailing.status,200);assert.equal(meta(await trailing.text(),'og:url'),origin+'/events/'+id);
  const registration=await get(f,id+'/registration?day=2026-11-13');assert.equal(registration.status,200);assert.equal(meta(await registration.text(),'og:url'),origin+'/events/'+id);
+}));
+void test('public pages enforce the UUID format even for stored events',()=>local(async f=>{
+ const valid=await event(f,{id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'});
+ assert.equal((await get(f,valid)).status,200);
+ for(const id of ['ABBBBBBB-BBBB-CCCC-DDDD-EEEEEEEEEEEE','bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeee']){
+  await event(f,{id});
+  assert.equal((await get(f,id)).status,404,id);
+ }
 }));
 void test('Draft, unpublished, cancelled and unknown pages share a generic no-store fallback even with an owner session',()=>local(async f=>{
  const owner=await f.user({genuine:true}),ids=[];

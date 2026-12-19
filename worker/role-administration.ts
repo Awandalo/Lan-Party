@@ -1,8 +1,8 @@
 import { hasAsciiControl } from '../src/lib/ascii-control';
 import {ADMIN_ROLE_ID,USER_ROLE_ID,PROTECTED_PERMISSIONS,administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
+import {UUID} from './uuid';
 
-export const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export class RoleDeniedError extends Error {}
 export class RoleConflictError extends Error {}
 export class RoleInvalidError extends Error {}
