@@ -1,4 +1,5 @@
 import {arrayOf,hasFields,isBoolean,isInteger,isString,nullable,optional,responseError} from './response-fields';
+import {hasEventRevisionAcknowledgment} from './event-revision-acknowledgment';
 
 export interface ReviewPerson {registrationId:string;owner:string;id:string;name:string;kind:string;confirmed:Array<string>;days:Array<string>;complimentary?:boolean}
 export interface EventReviewData {
@@ -27,9 +28,12 @@ export function eventReviewRequest(id:string,proof:string,body?:undefined,signal
 export function eventReviewRequest(id:string,proof:string,body:object,signal?:AbortSignal):Promise<void>;
 export async function eventReviewRequest(id:string,proof:string,body?:object,signal?:AbortSignal):Promise<EventReviewData|void>{
  const response=await fetch('/api/event-review/'+encodeURIComponent(id),{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof,...(body && {'Content-Type':'application/json','X-CSRF-Token':proof})},...(body && {body:JSON.stringify({...body,operationId:crypto.randomUUID()})}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15_000)]):AbortSignal.timeout(15_000)});
+ if(response.ok&&body){
+  if(!await hasEventRevisionAcknowledgment(response)){throw new EventReviewRequestError(response.status,'Attendance review change could not be confirmed. Reload before trying again.');}
+  return;
+ }
  const value:unknown=await response.json();
  if(!response.ok){throw new EventReviewRequestError(response.status,responseError(value,'Attendance review could not be loaded'));}
- if(body){return;}
  if(!reviewData(value)){throw new EventReviewRequestError(response.status,'Invalid attendance review response');}
  return value;
 }

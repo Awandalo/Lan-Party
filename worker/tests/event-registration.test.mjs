@@ -16,9 +16,10 @@ async function setup(f,capacity=3){
 }
 const guest=(days,email='guest@example.test')=>({id:randomUUID(),name:'Fictional Guest',email,days});
 void test('real D1 persists independent guest days, private own view and confirmed-only member roster',()=>local(async f=>{
- const {id,a,b,admin,read,change,days}=await setup(f);const g=guest([days[1]]);
+ const {id,a,b,admin,read,change,days}=await setup(f);const g=guest([days[1]]),before=await read();
  const r=await change(a,'save',{draft:{days:[days[0]],guests:[g]}});assert.equal(r.status,200,await r.clone().text());
- const own=await read();assert.equal(own.own.guests[0].email,g.email);assert.equal(own.own.places.length,2);assert.deepEqual(own.crew.map(m=>m.days),[[days[0]]]);
+ const ack=await r.json();assert.deepEqual(ack,{revision:before.revision+1});
+ const own=await read();assert.equal(own.revision,ack.revision);assert.equal(own.own.guests[0].email,g.email);assert.equal(own.own.places.length,2);assert.deepEqual(own.crew.map(m=>m.days),[[days[0]]]);
  const other=await read(b);assert.equal(other.own,null);assert.equal(JSON.stringify(other).includes(g.email),false);assert.equal(JSON.stringify(other).includes(g.name),false);
  const manage=await read(admin,true);assert.equal(manage.total,2);assert.equal(manage.participants.length,2);assert.equal(manage.days[1].confirmed,1);assert.equal(JSON.stringify(manage).includes(g.email),false);
  assert.equal((await call(f,id,null)).status,401);

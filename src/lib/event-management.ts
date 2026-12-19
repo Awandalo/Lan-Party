@@ -3,6 +3,7 @@ import {useAuth} from './auth';
 import {validLocation,venueFields} from './locations';
 import type {LocationRow} from './locations';
 import {arrayOf,hasFields,isBoolean,isInteger,isNumber,isString,nullable,optional,responseError} from './response-fields';
+import {hasEventRevisionAcknowledgment} from './event-revision-acknowledgment';
 export type EventVenue=Pick<LocationRow,'name'|'addressLine'|'postalCode'|'city'|'countryCode'|'instructions'|'directionsUrl'>;
 export interface ManagedEvent {achievementsEnabled?:boolean;finalized?:boolean|0|1;id:string;title:string;description:string;locationId:string;status:string;listed:0|1|null;templateActive:0|1|null;registrationStatus:string;startsAt:number|null;endsAt:number|null;venue:EventVenue|null;days:Array<{date:string}>;revision:number|null;minimumParticipants:number|null;registrationHistory:0|1;rentalCents:number|null;capacity:number|null;maxGuests:number|null}
 export interface EventCatalogue {achievementsAvailable?:boolean;events:Array<ManagedEvent>;templates:Array<LocationRow>;canCreate:boolean;canUpdate:boolean;canDelete:boolean;canPublish:boolean;canCancel:boolean;canManageRegistrations?:boolean}
@@ -57,7 +58,13 @@ export function useEventMutation(){
   if(pending||!auth.session){return false;}setPending(true);setOwner(context);setMessage('');
   try{
    const response=await fetch(registrationEventId?'/api/event-participants/'+encodeURIComponent(registrationEventId):'/api/manage/events',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'Content-Type':'application/json','X-LAN-Request':'1','X-LAN-Session-Proof':auth.session.csrfToken,'X-CSRF-Token':auth.session.csrfToken},body:JSON.stringify({...body,operationId:crypto.randomUUID()}),signal:AbortSignal.timeout(15_000)});
-   if(response.ok){return true;}
+   if(response.ok){
+    if(registrationEventId&&!await hasEventRevisionAcknowledgment(response)){
+     setMessage('Registration change could not be confirmed. Reload before trying again.');
+     return false;
+    }
+    return true;
+   }
    const fallback='The change could not be confirmed. Reload and check Events Logs before trying again.';
    const value:unknown=[400,409].includes(response.status)?await response.json():null;
    setMessage(responseError(value,fallback));return false;
