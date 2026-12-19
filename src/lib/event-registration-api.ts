@@ -1,6 +1,7 @@
 import type {OwnEventRegistration,RegistrationGuest,RegistrationPlace} from './event-registration';
 import {arrayOf,hasFields,isBoolean,isInteger,isString,nullable,optional,responseError} from './response-fields';
-import {hasEventRevisionAcknowledgment} from './event-revision-acknowledgment';
+import {isEventRevisionAcknowledgment} from './event-revision-acknowledgment';
+import {requestEvent} from './event-request';
 export interface CrewCounts {members:number;guests:number;total:number;days:Array<{date:string;members:number;guests:number;total:number}>}
 export interface RegistrationData {
  crewCounts?:CrewCounts;
@@ -36,13 +37,12 @@ const registrationData=(value:unknown):value is RegistrationData=>hasFields<Regi
 export function registrationRequest(id:string,proof:string,manager?:boolean,body?:undefined,signal?:AbortSignal):Promise<RegistrationData>;
 export function registrationRequest(id:string,proof:string,manager:boolean,body:object,signal?:AbortSignal):Promise<void>;
 export async function registrationRequest(id:string,proof:string,manager=false,body?:object,signal?:AbortSignal):Promise<RegistrationData|void>{
- const response=await fetch('/api/'+(manager?'event-participants/':'event-registration/')+encodeURIComponent(id),{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',headers:{'X-LAN-Request':'1','X-LAN-Session-Proof':proof,...(body && {'Content-Type':'application/json','X-CSRF-Token':proof})},...(body && {body:JSON.stringify({...body,operationId:crypto.randomUUID()})}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15_000)]):AbortSignal.timeout(15_000)});
- if(response.ok&&body){
-  if(!await hasEventRevisionAcknowledgment(response)){throw Error('Registration change could not be confirmed. Reload before trying again.');}
+ const {ok,value}=await requestEvent('/api/'+(manager?'event-participants/':'event-registration/')+encodeURIComponent(id),proof,body,signal);
+ if(!ok){throw Error(responseError(value,'Registration could not be loaded'));}
+ if(body){
+  if(!isEventRevisionAcknowledgment(value)){throw Error('Registration change could not be confirmed. Reload before trying again.');}
   return;
  }
- const value:unknown=await response.json();
- if(!response.ok){throw Error(responseError(value,'Registration could not be loaded'));}
  if(!registrationData(value)){throw Error('Invalid registration response');}
  return value;
 }
