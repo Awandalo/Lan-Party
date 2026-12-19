@@ -1,4 +1,5 @@
 import { hasAsciiControl } from '../src/lib/ascii-control';
+import { hasFields, isInteger, isString, nullable } from '../src/lib/response-fields';
 import {ADMIN_ROLE_ID,USER_ROLE_ID,PROTECTED_PERMISSIONS,administratorPredicate} from './rbac-authority';
 import {mfaSessionCondition} from './auth/mfa-session';
 import {UUID} from './uuid';
@@ -48,16 +49,22 @@ interface RoleRow {id:string;code:string;name:string;description:string|null;isA
 interface PermissionRow {id:string;code:string;description:string}
 interface MappingRow {roleId:string;permissionId:string;grantedAt:number}
 interface MemberCountRow {roleId:string;count:number}
-type CatalogueRow=RoleRow|PermissionRow|MappingRow|MemberCountRow|{revision:number}|{allowed:number};
-function catalogueRows<T extends CatalogueRow>(rows:Array<CatalogueRow>,matches:(row:CatalogueRow)=>row is T):Array<T>{
- if(!rows.every(matches)){throw Error('Role catalogue returned unexpected columns');}
+const isFlag=(value:unknown):value is number=>value===0||value===1;
+const isRoleRow=(row:unknown)=>hasFields<RoleRow>(row,{
+ id:isString,code:isString,name:isString,description:nullable(isString),isActive:isFlag,isProtected:isFlag,
+});
+const isPermissionRow=(row:unknown)=>hasFields<PermissionRow>(row,{id:isString,code:isString,description:isString});
+const isMappingRow=(row:unknown)=>hasFields<MappingRow>(row,{roleId:isString,permissionId:isString,grantedAt:isInteger});
+const isMemberCountRow=(row:unknown)=>hasFields<MemberCountRow>(row,{roleId:isString,count:isInteger});
+function catalogueRows<T>(rows:Array<unknown>,matches:(row:unknown)=>row is T):Array<T>{
+ if(!rows.every(matches)){throw Error('Role catalogue returned an invalid row');}
  return rows;
 }
 const roleColumns='id,code,name,description,is_active AS isActive,is_protected AS isProtected';
 export async function roleCatalogue(db:D1Database,userId:string,includeMemberCounts=false) {
  // A version must describe these exact rows. Separate reads could attach a newer
  // revision to stale definitions and allow a subsequent editor to lose a change.
- const snapshot=await db.batch<CatalogueRow>([
+ const snapshot=await db.batch<unknown>([
   db.prepare('SELECT revision FROM rbac_state WHERE id=1'),
   db.prepare(`SELECT ${roleColumns} FROM roles ORDER BY code LIMIT 201`),
   db.prepare('SELECT id,code,description FROM permissions ORDER BY code LIMIT 101'),
@@ -70,17 +77,17 @@ export async function roleCatalogue(db:D1Database,userId:string,includeMemberCou
    AND NOT EXISTS(SELECT 1 FROM account_lifecycle al WHERE al.user_id=u.id)
    GROUP BY ur.role_id`)]:[]),
  ]);
- const roles=catalogueRows(snapshot[1].results,(row):row is RoleRow=>'isActive' in row);
+ const roles=catalogueRows(snapshot[1].results,isRoleRow);
  if(roles.length>200){throw Error('Role catalogue exceeds bound');}
- const permissions=catalogueRows(snapshot[2].results,(row):row is PermissionRow=>'code' in row&&'description' in row&&typeof row.description==='string');
+ const permissions=catalogueRows(snapshot[2].results,isPermissionRow);
  if(permissions.length>100||snapshot[3].results.length>20_000){throw Error('Permission catalogue exceeds bound');}
  const state=snapshot[0].results[0];
- const revision=state&&'revision' in state?state.revision:undefined;
- const memberCounts=includeMemberCounts?catalogueRows(snapshot[5].results,(row):row is MemberCountRow=>'count' in row):[];
- if(typeof revision!=='number'||!Number.isSafeInteger(revision)){throw Error('Role revision unavailable');}
- return {revision,administrator:snapshot[4].results.length===1,deletionAvailable:await roleDeletionReady(db),
-  roles:includeMemberCounts?roles.map(role=>({...role,assignedMemberCount:Number(memberCounts.find(row=>row.roleId===role.id)?.count??0)})):roles,
-  mappings:catalogueRows(snapshot[3].results,(row):row is MappingRow=>'permissionId' in row),
+ if(!hasFields<{revision:number}>(state,{revision:isInteger})){throw Error('Role revision unavailable');}
+ const memberCounts=includeMemberCounts?catalogueRows(snapshot[5].results,isMemberCountRow):[];
+ const mappings=catalogueRows(snapshot[3].results,isMappingRow);
+ return {revision:state.revision,administrator:snapshot[4].results.length===1,deletionAvailable:await roleDeletionReady(db),
+  roles:includeMemberCounts?roles.map(role=>({...role,assignedMemberCount:memberCounts.find(row=>row.roleId===role.id)?.count??0})):roles,
+  mappings,
   permissions:permissions.map(p=>({...p,protected:PROTECTED_PERMISSIONS.some(code=>p.code===code)}))};
 }
 export async function roleActivity(db:D1Database,before:string|null,filters:{date?:string;operation?:string;search?:string;includeNames?:boolean}={}) {

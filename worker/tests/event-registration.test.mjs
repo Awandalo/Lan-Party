@@ -15,6 +15,33 @@ async function setup(f,capacity=3){
  return {id,admin,a,b,c,read,change,days:(await read()).days.map(d=>d.date)};
 }
 const guest=(days,email='guest@example.test')=>({id:randomUUID(),name:'Fictional Guest',email,days});
+void test('malformed registration drafts leave the saved registration and revision intact',()=>local(async f=>{
+ const {id,a,read,change,days}=await setup(f);
+ const g=guest([days[1]]);
+ const valid={days:[days[0]],guests:[g]};
+ assert.equal((await change(a,'save',{draft:valid})).status,200);
+ const before=await read();
+ const invalidDrafts=[
+  ['non-object draft',null],
+  ['unexpected draft field',{...valid,extra:true}],
+  ['mixed member days',{...valid,days:[days[0],0]}],
+  ['non-array guests',{...valid,guests:{}}],
+  ['non-object guest',{...valid,guests:[null]}],
+  ['invalid guest ID',{...valid,guests:[{...g,id:'invalid'}]}],
+  ['non-string guest name',{...valid,guests:[{...g,name:4}]}],
+  ['invalid guest email',{...valid,guests:[{...g,email:'missing-domain'}]}],
+  ['mixed guest days',{...valid,guests:[{...g,days:[days[1],false]}]}],
+ ];
+ for(const [label,draft] of invalidDrafts){
+  const operationId=randomUUID();
+  const response=await call(f,id,a,{action:'save',revision:before.revision,operationId,draft});
+  assert.equal(response.status,400,label);
+  assert.equal(await f.sql('SELECT 1 FROM event_registration_operations WHERE operation_id=?',operationId).first(),null,label);
+ }
+ const after=await read();
+ assert.equal(after.revision,before.revision);
+ assert.deepEqual(after.own,before.own);
+},29));
 void test('real D1 persists independent guest days, private own view and confirmed-only member roster',()=>local(async f=>{
  const {id,a,b,admin,read,change,days}=await setup(f);const g=guest([days[1]]),before=await read();
  const r=await change(a,'save',{draft:{days:[days[0]],guests:[g]}});assert.equal(r.status,200,await r.clone().text());
