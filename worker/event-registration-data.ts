@@ -83,6 +83,93 @@ function registrationParticipants({state,members}:RegistrationSnapshot,attendanc
  });
 }
 export const memberActor=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id WHERE u.id=? AND s.token_digest=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND u.updated_at<=unixepoch() AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.created_at<=unixepoch() AND s.expires_at>unixepoch() AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) AND ${mfaSessionCondition})`;
+function changedPlaces(before:PreviewRegistrationState,after:PreviewRegistrationState){
+ const places=new Map<string,{owner:string;day:string;personId:string;status:string;sequence:number}>();
+ for(const [status,groups] of [['confirmed',before.confirmed],['waitlisted',before.waiting]] as const){
+  for(const {owner,day,people,sequence} of groups){
+   for(const personId of people){places.set(JSON.stringify([owner,day,personId]),{owner,day,personId,status,sequence});}
+  }
+ }
+ const upserts:Array<Group&{status:string}>=[];
+ for(const [status,groups] of [['confirmed',after.confirmed],['waitlisted',after.waiting]] as const){
+  for(const group of groups){
+   const people=group.people.filter(personId=>{
+    const key=JSON.stringify([group.owner,group.day,personId]),old=places.get(key);
+    places.delete(key);
+    return old?.status!==status||old.sequence!==group.sequence;
+   });
+   if(people.length){upserts.push({...group,people,status});}
+  }
+ }
+ return {removed:[...places.values()],upserts};
+}
+function registrationWrites(db:D1Database,id:string,before:PreviewRegistrationState,after:PreviewRegistrationState,action:string,userId:string){
+ const statements:Array<D1PreparedStatement>=[];
+ const previousParties=new Map(before.parties.map(p=>[p.owner,p]));
+ const parties=after.parties.flatMap(p=>{
+  const old=previousParties.get(p.owner);
+  let draft:string|null=null;
+  if(!old||action==='save'&&p.owner===userId){
+   const current=JSON.stringify({days:p.days,guests:p.guests});
+   if(!old||current!==JSON.stringify({days:old.days,guests:old.guests})){draft=current;}
+  }
+  return draft!==null||old?.active!==p.active?[{owner:p.owner,active:p.active,draft,id:crypto.randomUUID()}]:[];
+ });
+ if(action==='save'&&previousParties.get(userId)?.active===false){
+  // A re-registration replaces the selections retained by the cancellation.
+  statements.push(db.prepare('DELETE FROM registration_days WHERE registration_id=(SELECT id FROM registrations WHERE event_id=? AND user_id=?)').bind(id,userId));
+ }
+ if(parties.length){
+  const payload=JSON.stringify(parties);
+  statements.push(db.prepare(`INSERT INTO registrations(id,user_id,event_id,status,registered_at,cancelled_at,created_at,updated_at)
+   SELECT json_extract(value,'$.id'),json_extract(value,'$.owner'),?,CASE WHEN json_extract(value,'$.active')=1 THEN 'registered' ELSE 'cancelled' END,
+   unixepoch(),CASE WHEN json_extract(value,'$.active')=1 THEN NULL ELSE unixepoch() END,unixepoch(),unixepoch() FROM json_each(?) WHERE 1
+   ON CONFLICT(user_id,event_id) DO UPDATE SET status=excluded.status,
+   cancelled_at=CASE WHEN registrations.status<>excluded.status THEN excluded.cancelled_at ELSE registrations.cancelled_at END,updated_at=excluded.updated_at`).bind(id,payload));
+  if(parties.some(p=>p.draft!==null)){
+   statements.push(db.prepare(`INSERT INTO event_registration_parties(registration_id,draft)
+    SELECT r.id,json_extract(j.value,'$.draft') FROM json_each(?) j
+    JOIN registrations r ON r.user_id=json_extract(j.value,'$.owner') AND r.event_id=?
+    WHERE json_type(j.value,'$.draft')='text' ON CONFLICT(registration_id) DO UPDATE SET draft=excluded.draft`).bind(payload,id));
+  }
+ }
+ if(after.cancelled){
+  statements.push(db.prepare('DELETE FROM event_registration_places WHERE event_id=?').bind(id));
+  return statements;
+ }
+ const {removed,upserts}=changedPlaces(before,after);
+ if(removed.length){
+  statements.push(db.prepare(`DELETE FROM event_registration_places WHERE event_id=? AND (registration_id,event_day_id,person_id) IN (
+   SELECT r.id,d.id,json_extract(j.value,'$.personId') FROM json_each(?) j
+   JOIN registrations r ON r.user_id=json_extract(j.value,'$.owner') AND r.event_id=?
+   JOIN event_days d ON d.event_id=r.event_id AND d.attendance_date=json_extract(j.value,'$.day'))`).bind(id,JSON.stringify(removed),id));
+ }
+ if(upserts.length){
+  statements.push(db.prepare(`INSERT INTO event_registration_places(registration_id,event_id,event_day_id,person_id,state,queue_sequence)
+   SELECT r.id,?,d.id,person.value,json_extract(g.value,'$.status'),json_extract(g.value,'$.sequence')
+   FROM json_each(?) g JOIN json_each(json_extract(g.value,'$.people')) person
+   JOIN registrations r ON r.user_id=json_extract(g.value,'$.owner') AND r.event_id=?
+   JOIN event_days d ON d.event_id=r.event_id AND d.attendance_date=json_extract(g.value,'$.day')
+   WHERE 1 ON CONFLICT(registration_id,event_day_id,person_id) DO UPDATE SET state=excluded.state,queue_sequence=excluded.queue_sequence`).bind(id,JSON.stringify(upserts),id));
+ }
+ if(!removed.length&&!upserts.length){return statements;}
+ const owners=JSON.stringify([...new Set([...removed,...upserts].map(p=>p.owner))]);
+ // Leave cancelled selections in history. Existing confirmed selections
+ // keep their timestamp, while new and promoted member places get a new one.
+ statements.push(
+  db.prepare(`DELETE FROM registration_days WHERE event_id=? AND registration_id IN (
+   SELECT id FROM registrations WHERE event_id=? AND status='registered' AND user_id IN (SELECT value FROM json_each(?)))
+   AND NOT EXISTS(SELECT 1 FROM event_registration_places p JOIN registrations r ON r.id=p.registration_id
+    WHERE p.registration_id=registration_days.registration_id AND p.event_day_id=registration_days.event_day_id
+    AND p.state='confirmed' AND p.person_id=r.user_id)`).bind(id,id,owners),
+  db.prepare(`INSERT INTO registration_days
+   SELECT p.registration_id,p.event_id,p.event_day_id,unixepoch() FROM event_registration_places p
+   JOIN registrations r ON r.id=p.registration_id
+   WHERE p.event_id=? AND r.status='registered' AND r.user_id IN (SELECT value FROM json_each(?)) AND p.state='confirmed' AND p.person_id=r.user_id
+   AND NOT EXISTS(SELECT 1 FROM registration_days s WHERE s.registration_id=p.registration_id AND s.event_day_id=p.event_day_id)`).bind(id,owners),
+ );
+ return statements;
+}
 function draftInput(value:JsonValue):RegistrationDraft{
  if(!isJsonObject(value)){throw new EventError(400,'Check registration fields');}
  const {days,guests:guestInputs}=value;
@@ -112,20 +199,16 @@ export async function mutateRegistration(db:D1Database,id:string,userId:string,d
  const command:PreviewCommand=action==='save'?{action,owner:userId,draft:draftInput(raw.draft)}:action==='cancel'?{action,owner:userId}:action==='capacity'?{action,capacity:Number(raw.capacity)}:{action};
  let next:PreviewRegistrationState;try{next=changeRegistration(state,Number(raw.revision),command);}catch(error){throw new EventError(state.revision!==raw.revision?409:400,error instanceof Error?error.message:'Invalid registration change');}
  if(action==='capacity'&&!meta.configurableCapacity){throw new EventError(503,'Capacity changes are awaiting their database migration');}
- const payload=JSON.stringify(next.parties.map(p=>({...p,id:crypto.randomUUID()}))),groups=JSON.stringify([...next.confirmed.map(g=>({...g,status:'confirmed'})),...next.waiting.map(g=>({...g,status:'waitlisted'}))]);
  const sessionGuard=manager?eventActor(action==='cancel-event'?'events.cancel':'events.manage_registrations'):memberActor;
  const statements=[
   db.prepare(`UPDATE event_management SET revision=revision+1 WHERE event_id=? AND revision=? AND ${sessionGuard} AND ends_at=? AND max_guests=? AND capacity=? AND (SELECT count(*) FROM event_registration_operations WHERE actor_id=? AND occurred_at>unixepoch()-600)<20 AND EXISTS(SELECT 1 FROM events e WHERE e.id=event_management.event_id AND publication_status='published' ${manager?'':"AND registration_status='open' AND event_management.is_listed=1"}) ${['open','save','cancel','capacity'].includes(action)?'AND ends_at>unixepoch()':''}`).bind(id,state.revision,userId,digest,meta.ends_at,meta.max_guests,meta.capacity,userId),
   db.prepare("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('Registration conflict') END"),
   db.prepare('INSERT INTO event_registration_operations(operation_id,event_id,actor_id,action,occurred_at,revision) VALUES (?,?,?,?,unixepoch(),?)').bind(raw.operationId,id,userId,action,next.revision),
-  action==='capacity'?db.prepare('UPDATE event_registration_control SET sequence=?,capacity=? WHERE event_id=?').bind(next.sequence,next.capacity,id):db.prepare('UPDATE event_registration_control SET sequence=? WHERE event_id=?').bind(next.sequence,id),
+  ...(action==='capacity'
+   ?[db.prepare('UPDATE event_registration_control SET sequence=?,capacity=? WHERE event_id=? AND (sequence<>? OR capacity IS NOT ?)').bind(next.sequence,next.capacity,id,next.sequence,next.capacity)]
+   :next.sequence===state.sequence?[]:[db.prepare('UPDATE event_registration_control SET sequence=? WHERE event_id=?').bind(next.sequence,id)]),
   db.prepare("UPDATE events SET registration_status=?,publication_status=CASE WHEN ?=1 THEN 'cancelled' ELSE publication_status END,updated_at=unixepoch() WHERE id=?").bind(next.open?'open':'closed',next.cancelled?1:0,id),
-  db.prepare(`INSERT INTO registrations(id,user_id,event_id,status,registered_at,cancelled_at,created_at,updated_at) SELECT json_extract(value,'$.id'),json_extract(value,'$.owner'),?,CASE WHEN json_extract(value,'$.active')=1 THEN 'registered' ELSE 'cancelled' END,unixepoch(),CASE WHEN json_extract(value,'$.active')=1 THEN NULL ELSE unixepoch() END,unixepoch(),unixepoch() FROM json_each(?) WHERE 1 ON CONFLICT(user_id,event_id) DO UPDATE SET status=excluded.status,cancelled_at=CASE WHEN registrations.status<>excluded.status THEN excluded.cancelled_at ELSE registrations.cancelled_at END,updated_at=excluded.updated_at WHERE registrations.status<>excluded.status OR registrations.user_id=?`).bind(id,payload,manager?'':userId),
-  db.prepare(`INSERT INTO event_registration_parties(registration_id,draft) SELECT r.id,json_object('days',json(json_extract(j.value,'$.days')),'guests',json(json_extract(j.value,'$.guests'))) FROM json_each(?) j JOIN registrations r ON r.user_id=json_extract(j.value,'$.owner') AND r.event_id=? WHERE 1 ON CONFLICT(registration_id) DO UPDATE SET draft=excluded.draft`).bind(payload,id),
-  db.prepare('DELETE FROM event_registration_places WHERE event_id=?').bind(id),
-  db.prepare(`INSERT INTO event_registration_places SELECT r.id,?,d.id,person.value,json_extract(g.value,'$.status'),json_extract(g.value,'$.sequence') FROM json_each(?) g JOIN json_each(json_extract(g.value,'$.people')) person JOIN registrations r ON r.user_id=json_extract(g.value,'$.owner') AND r.event_id=? JOIN event_days d ON d.event_id=r.event_id AND d.attendance_date=json_extract(g.value,'$.day')`).bind(id,groups,id),
-  db.prepare("DELETE FROM registration_days WHERE event_id=? AND registration_id IN (SELECT id FROM registrations WHERE event_id=? AND status='registered')").bind(id,id),
-  db.prepare(`INSERT OR IGNORE INTO registration_days SELECT p.registration_id,p.event_id,p.event_day_id,unixepoch() FROM event_registration_places p JOIN registrations r ON r.id=p.registration_id WHERE p.event_id=? AND p.state='confirmed' AND p.person_id=r.user_id`).bind(id)
+  ...registrationWrites(db,id,state,next,action,userId),
  ];
  for(const owner of new Set(next.notices.map(n=>n.owner))){statements.push(db.prepare('INSERT INTO event_registration_notifications(id,operation_id,user_id,event_id,created_at) VALUES (?,?,?,?,unixepoch())').bind(crypto.randomUUID(),raw.operationId,owner,id));}
  if(manager){statements.push(db.prepare('INSERT INTO event_activity(operation_id,occurred_at,actor_id,event_id,event_reference,event_title,operation,fields) VALUES (?,unixepoch(),?,?,?,?,?,?)').bind(raw.operationId,userId,id,id,String(meta.title),action==='cancel-event'?'event.cancel':'event.update',JSON.stringify([action==='capacity'?'capacity':'registration.'+action])));}

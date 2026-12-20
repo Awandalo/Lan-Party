@@ -295,6 +295,66 @@ void test('increased operational capacity promotes existing waiters without dupl
  assert.equal(await f.sql('SELECT capacity FROM event_management WHERE event_id=?',id).first('capacity'),1);
 },31));
 
+void test('registration writes preserve unchanged rows and timestamps through saves, capacity, and cancellation',()=>local(async f=>{
+ const {id,a,b,c,admin,days,change,read}=await setup(f,2),later=await f.user();
+ const save=(member,selected)=>change(member,'save',{draft:{days:selected,guests:[]}});
+ const registration=member=>f.sql('SELECT id,registered_at,created_at,status,cancelled_at FROM registrations WHERE event_id=? AND user_id=?',id,member.id).first();
+ const selections=async member=>(await f.sql(`SELECT d.attendance_date AS day,s.selected_at AS selectedAt
+  FROM registration_days s JOIN event_days d ON d.id=s.event_day_id JOIN registrations r ON r.id=s.registration_id
+  WHERE r.event_id=? AND r.user_id=? ORDER BY d.attendance_date`,id,member.id).all()).results;
+ const stamp=(member,day,time)=>f.sql(`UPDATE registration_days SET selected_at=? WHERE registration_id=(
+  SELECT id FROM registrations WHERE user_id=? AND event_id=?) AND event_day_id=(
+  SELECT id FROM event_days WHERE event_id=? AND attendance_date=?)`,time,member.id,id,id,day).run();
+ assert.equal((await save(a,[days[0],days[1]])).status,200);
+ const originalA=await registration(a);
+ await stamp(a,days[0],11);await stamp(a,days[1],22);
+ const unchanged=[{day:days[0],selectedAt:11},{day:days[1],selectedAt:22}];
+ assert.equal((await save(b,[days[0],days[1]])).status,200);
+ assert.deepEqual(await selections(a),unchanged);
+ await stamp(b,days[0],33);await stamp(b,days[1],44);
+ const originalB=await registration(b);
+ // Fail any attempted write on A's existing rows, even if it would copy the same values.
+ for(const [table,key,actions] of [
+  ['registrations','id',['UPDATE']],
+  ['event_registration_parties','registration_id',['UPDATE']],
+  ['event_registration_places','registration_id',['INSERT','UPDATE','DELETE']],
+  ['registration_days','registration_id',['INSERT','UPDATE','DELETE']],
+ ]){
+  for(const action of actions){
+   const row=action==='INSERT'?'NEW':'OLD';
+   await f.sql(`CREATE TRIGGER fixture_preserve_${table}_${action} BEFORE ${action} ON ${table}
+    WHEN ${row}.${key}='${originalA.id}' BEGIN SELECT RAISE(ABORT,'unchanged row written'); END`).run();
+  }
+ }
+ assert.equal((await save(a,[days[0],days[1]])).status,200);
+ assert.equal((await save(c,[days[0],days[2]])).status,200);
+ assert.equal((await read(c)).own.places.find(p=>p.day===days[0]).status,'waitlisted');
+ await stamp(c,days[2],55);
+ assert.equal((await change(admin,'capacity',{capacity:3},true)).status,200);
+ assert.equal((await read(c)).own.places.find(p=>p.day===days[0]).status,'confirmed');
+ const cDays=await selections(c);
+ assert.equal(cDays[0].day,days[0]);assert.ok(cDays[0].selectedAt>55);
+ assert.deepEqual(cDays[1],{day:days[2],selectedAt:55});
+ assert.equal((await save(later,[days[0]])).status,200);
+ assert.deepEqual(await selections(later),[]);
+ assert.equal((await change(b,'cancel')).status,200);
+ assert.deepEqual(await selections(b),[{day:days[0],selectedAt:33},{day:days[1],selectedAt:44}]);
+ assert.equal((await registration(b)).status,'cancelled');
+ assert.equal((await read(later)).own.places[0].status,'confirmed');
+ assert.equal((await selections(later))[0].day,days[0]);
+ assert.equal((await save(b,[days[1]])).status,200);
+ assert.deepEqual(await registration(b),originalB);
+ const reselected=await selections(b);
+ assert.equal(reselected.length,1);assert.equal(reselected[0].day,days[1]);assert.ok(reselected[0].selectedAt>44);
+ await stamp(later,days[0],66);
+ assert.equal((await save(later,[days[0],days[2]])).status,200);
+ assert.equal((await selections(later)).length,2);
+ assert.equal((await save(later,[days[0]])).status,200);
+ assert.deepEqual(await selections(later),[{day:days[0],selectedAt:66}]);
+ assert.deepEqual(await selections(a),unchanged);
+ assert.deepEqual(await selections(c),cDays);
+},31));
+
 void test('profile prefix reaches confirmed member cards without publishing private names or guest details',()=>local(async f=>{
  const {id,a,b,change,read,days}=await setup(f);await f.sql('INSERT INTO user_nicknames(user_id,nickname,created_at,updated_at) VALUES(?,?,0,0)',a.id,'Pixel Alice').run();
  assert.equal((await change(a,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
