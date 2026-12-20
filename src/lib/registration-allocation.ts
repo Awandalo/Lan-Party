@@ -6,14 +6,66 @@ export interface PreviewRegistrationState {revision:number;sequence:number;open:
 export type PreviewCommand={action:'save';owner:string;draft:RegistrationDraft}|{action:'cancel';owner:string}|{action:'open'|'close'|'end'|'cancel-event'}|{action:'capacity';capacity:number};
 export function remaining(s:PreviewRegistrationState,day:string){return s.capacity-s.confirmed.filter(g=>g.day===day).reduce((n,g)=>n+g.people.length,0);}
 const email=(value:string)=>value.trim().toLowerCase();
-export function confirmedMembers(s:PreviewRegistrationState,members:Array<{id:string;name:string}>,day:string|null){
+export function indexRegistrationAttendance({confirmed,waiting}:Pick<PreviewRegistrationState,'confirmed'|'waiting'>){
+ const confirmedByOwner=new Map<string,Array<Group>>();
+ const waitingByOwner=new Map<string,Array<Group>>();
+ const daysByOwner=new Map<string,Map<string,Set<string>>>();
+ const countsByDay=new Map<string,{confirmed:number;waiting:number}>();
+ const positionsByDay=new Map<string,Map<number,number>>();
+ let total=0;
+ for(const [groups,byOwner,status] of [[confirmed,confirmedByOwner,'confirmed'],[waiting,waitingByOwner,'waiting']] as const){
+  for(const group of groups){
+   const {owner,day,people,sequence}=group;
+   const owned=byOwner.get(owner)??[];
+   owned.push(group);byOwner.set(owner,owned);
+   const counts=countsByDay.get(day)??{confirmed:0,waiting:0};
+   counts[status]+=people.length;countsByDay.set(day,counts);
+   if(status==='waiting'){
+    const sequences=positionsByDay.get(day)??new Map<number,number>();
+    sequences.set(sequence,(sequences.get(sequence)??0)+1);
+    positionsByDay.set(day,sequences);
+    continue;
+   }
+   const peopleDays=daysByOwner.get(owner)??new Map<string,Set<string>>();
+   for(const person of people){
+    let days=peopleDays.get(person);
+    if(!days){days=new Set();peopleDays.set(person,days);total++;}
+    days.add(day);
+   }
+   daysByOwner.set(owner,peopleDays);
+  }
+ }
+ for(const sequences of positionsByDay.values()){
+  // Equal sequences share a position. Later positions count every earlier group.
+  let position=1;
+  for(const [sequence,count] of [...sequences].sort(([a],[b])=>a-b)){
+   sequences.set(sequence,position);
+   position+=count;
+  }
+ }
+ return {
+  total,countsByDay,
+  confirmedDays(owner:string,person:string){return daysByOwner.get(owner)?.get(person);},
+  places(owner:string):Array<RegistrationPlace>{
+   return [
+    ...(confirmedByOwner.get(owner)??[]).flatMap(({day,people})=>people.map(personId=>({personId,day,status:'confirmed' as const}))),
+    ...(waitingByOwner.get(owner)??[]).flatMap(({day,people,sequence})=>{
+     const position=positionsByDay.get(day)?.get(sequence);
+     return people.map(personId=>({personId,day,status:'waitlisted' as const,position}));
+    }),
+   ];
+  },
+ };
+}
+export function confirmedMembers(s:PreviewRegistrationState,members:Array<{id:string;name:string}>,day:string|null,attendance=indexRegistrationAttendance(s)){
  return members.flatMap(member=>{
-  const dates=s.days.filter(date=>(day===null||date===day)&&s.confirmed.some(group=>group.owner===member.id&&group.day===date&&group.people.includes(member.id)));
+  const confirmed=attendance.confirmedDays(member.id,member.id);
+  const dates=s.days.filter(date=>(day===null||date===day)&&confirmed?.has(date));
   return dates.length?[{...member,days:dates}]:[];
  });
 }
-export function ownPlaces(s:PreviewRegistrationState,owner:string):Array<RegistrationPlace>{
- return [...s.confirmed.flatMap(g=>g.owner===owner?g.people.map(personId=>({personId,day:g.day,status:'confirmed' as const})):[]),...s.waiting.filter(g=>g.owner===owner).flatMap(g=>g.people.map(personId=>({personId,day:g.day,status:'waitlisted' as const,position:s.waiting.filter(other=>other.day===g.day&&other.sequence<g.sequence).length+1})))];
+export function ownPlaces(s:PreviewRegistrationState,owner:string,attendance=indexRegistrationAttendance(s)):Array<RegistrationPlace>{
+ return attendance.places(owner);
 }
 export function changeRegistration(input:PreviewRegistrationState,revision:number,command:PreviewCommand):PreviewRegistrationState {
  if(input.revision!==revision){throw Error('Registration changed. Reload before trying again.');}

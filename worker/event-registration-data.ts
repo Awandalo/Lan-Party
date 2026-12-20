@@ -2,7 +2,8 @@ import type {JsonObject,JsonValue} from '../src/lib/json-value';
 import {isJsonObject,parseJsonValue,parseStringArray} from './json-input';
 import { hasAsciiControl } from '../src/lib/ascii-control';
 import {finalizedEvent} from './event-finalization-data';
-import {changeRegistration,ownPlaces} from '../src/lib/registration-allocation';
+import {changeRegistration,indexRegistrationAttendance} from '../src/lib/registration-allocation';
+import type {RegistrationPlace} from '../src/lib/event-registration';
 import type {PreviewCommand,PreviewRegistrationState,Party,Group} from '../src/lib/registration-allocation';
 import type {RegistrationDraft} from '../src/lib/event-registration';
 import {EventError,eventActor} from './event-data';
@@ -41,23 +42,45 @@ export async function registrationSnapshot(db:D1Database,id:string):Promise<Regi
  const meta={...row,configurableCapacity,anonymousDays:Object.fromEntries(result[3].results.map(d=>[String(d.day),Number(d.anonymous)]))};
  if(result[1].results.some(p=>p.draft===null)){throw new EventError(503,'Registration history needs review before activation');}
  const parties:Array<Party>=result[1].results.map(p=>({...storedRegistrationDraft(p.draft),owner:String(p.user_id),active:p.status==='registered'}));
- const confirmed:Array<Group>=[],waiting:Array<Group>=[];
- for(const row of result[2].results){const list=row.state==='confirmed'?confirmed:waiting;let group=list.find(g=>g.owner===row.user_id&&g.day===row.day&&g.sequence===row.queue_sequence);if(!group){group={owner:String(row.user_id),day:String(row.day),sequence:Number(row.queue_sequence),people:[]};list.push(group);}group.people.push(String(row.person_id));}
- const state:PreviewRegistrationState={revision:Number(meta.revision),sequence:Number(meta.sequence),open:meta.registration_status==='open',ended:Number(meta.ends_at)<=Number(meta.now),cancelled:meta.publication_status==='cancelled',capacity:Number(meta.registrationCapacity),days:result[3].results.map(r=>String(r.day)),maxGuests:Number(meta.max_guests),parties,confirmed,waiting,notices:[]};
+ const confirmed=new Map<string,Group>(),waiting=new Map<string,Group>();
+ for(const row of result[2].results){
+  const groups=row.state==='confirmed'?confirmed:waiting;
+  const owner=String(row.user_id),day=String(row.day),sequence=Number(row.queue_sequence);
+  const key=JSON.stringify([owner,day,sequence]);
+  const group=groups.get(key)??{owner,day,sequence,people:[]};
+  group.people.push(String(row.person_id));
+  groups.set(key,group);
+ }
+ const state:PreviewRegistrationState={revision:Number(meta.revision),sequence:Number(meta.sequence),open:meta.registration_status==='open',ended:Number(meta.ends_at)<=Number(meta.now),cancelled:meta.publication_status==='cancelled',capacity:Number(meta.registrationCapacity),days:result[3].results.map(r=>String(r.day)),maxGuests:Number(meta.max_guests),parties,confirmed:[...confirmed.values()],waiting:[...waiting.values()],notices:[]};
  return {meta,state,members:result[1].results.map(p=>({id:String(p.user_id),name:String(p.name),...(Boolean(p.prefix) && {prefix:String(p.prefix)})}))};
 }
-export function registrationProjection(snapshot:RegistrationSnapshot,userId:string,manager=false){
- const {state,meta,members}=snapshot,party=state.parties.find(p=>p.owner===userId),places=ownPlaces(state,userId);
- const crew=members.flatMap(m=>{const days=state.days.filter(day=>state.confirmed.some(g=>g.owner===m.id&&g.day===day&&g.people.includes(m.id)));return days.length?[{...m,days}]:[];});
+export function registrationProjection(snapshot:RegistrationSnapshot,userId:string,manager=false,attendance=indexRegistrationAttendance(snapshot.state)){
+ const {state,meta,members}=snapshot,party=state.parties.find(p=>p.owner===userId),places=attendance.places(userId);
+ const crew=members.flatMap(m=>{
+  const confirmed=attendance.confirmedDays(m.id,m.id),days=state.days.filter(day=>confirmed?.has(day));
+  return days.length?[{...m,days}]:[];
+ });
  // Anonymous attendance is historical evidence, not an occupied seat.
- const daily=state.days.map(day=>({date:day,confirmed:state.confirmed.filter(g=>g.day===day).reduce((n,g)=>n+g.people.length,0),waiting:state.waiting.filter(g=>g.day===day).reduce((n,g)=>n+g.people.length,0),capacity:state.capacity}));
+ const daily=state.days.map(day=>({date:day,...(attendance.countsByDay.get(day)??{confirmed:0,waiting:0}),capacity:state.capacity}));
  return {revision:state.revision,open:state.open&&!state.ended&&!state.cancelled,ended:state.ended,cancelled:state.cancelled,maxGuests:state.maxGuests,startsAt:Number(meta.starts_at),endsAt:Number(meta.ends_at),days:daily,own:party?{days:party.days,guests:party.guests,active:party.active,places}:null,crew,...(manager && {
-  participants:state.parties.flatMap(p=>p.active?[
-   {id:p.owner,name:members.find(m=>m.id===p.owner)?.name??'Member',kind:'Member',owner:p.owner,places:ownPlaces(state,p.owner).filter(x=>x.personId===p.owner)},
-   ...p.guests.map(g=>({id:g.id,name:g.name,kind:'Invited guest',owner:p.owner,places:ownPlaces(state,p.owner).filter(x=>x.personId===g.id)})),
-  ]:[]),
-  total:new Set(state.confirmed.flatMap(g=>g.people.map(person=>g.owner+':'+person))).size,
+  participants:registrationParticipants(snapshot,attendance,userId,places),
+  total:attendance.total,
  }) };
+}
+function registrationParticipants({state,members}:RegistrationSnapshot,attendance:ReturnType<typeof indexRegistrationAttendance>,userId:string,ownPlaces:Array<RegistrationPlace>){
+ const names=new Map(members.map(m=>[m.id,m.name]));
+ return state.parties.flatMap(p=>{
+  if(!p.active){return [];}
+  const byPerson=new Map<string,Array<RegistrationPlace>>();
+  for(const place of p.owner===userId?ownPlaces:attendance.places(p.owner)){
+   const personPlaces=byPerson.get(place.personId)??[];
+   personPlaces.push(place);byPerson.set(place.personId,personPlaces);
+  }
+  return [
+   {id:p.owner,name:names.get(p.owner)??'Member',kind:'Member',owner:p.owner,places:byPerson.get(p.owner)??[]},
+   ...p.guests.map(g=>({id:g.id,name:g.name,kind:'Invited guest',owner:p.owner,places:byPerson.get(g.id)??[]})),
+  ];
+ });
 }
 export const memberActor=`EXISTS(SELECT 1 FROM users u JOIN auth_sessions s ON s.user_id=u.id WHERE u.id=? AND s.token_digest=? AND u.status='active' AND u.email_verified_at IS NOT NULL AND u.updated_at<=unixepoch() AND s.auth_version=u.auth_version AND s.revoked_at IS NULL AND s.created_at<=unixepoch() AND s.expires_at>unixepoch() AND NOT EXISTS(SELECT 1 FROM account_lifecycle WHERE user_id=u.id) AND ${mfaSessionCondition})`;
 function draftInput(value:JsonValue):RegistrationDraft{
@@ -112,7 +135,7 @@ export async function mutateRegistration(db:D1Database,id:string,userId:string,d
 
 // One registered-days view for upcoming and past events. Apply only explicit
 // organizer corrections; no inferred actual-attendance/no-show/history mode.
-export async function effectiveRegisteredAttendance(db:D1Database,id:string,snapshot:RegistrationSnapshot){
+export async function effectiveRegisteredAttendance(db:D1Database,id:string,snapshot:RegistrationSnapshot,attendance=indexRegistrationAttendance(snapshot.state)){
  const {state,members}=snapshot;
  const ready=await db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='event_attendance_review'").first();
  const corrections=ready?(await db.prepare("SELECT r.user_id,v.person_id,v.removed_days,v.added_days FROM event_attendance_review v JOIN registrations r ON r.id=v.registration_id WHERE r.event_id=? AND r.status='registered'").bind(id).all<{user_id:string;person_id:string;removed_days:string;added_days:string}>()).results:[];
@@ -122,13 +145,24 @@ export async function effectiveRegisteredAttendance(db:D1Database,id:string,snap
   {owner:p.owner,id:p.owner,member:true},
   ...p.guests.map(g=>({owner:p.owner,id:g.id,member:false})),
  ]:[]);
- const people=[...new Map(activePeople.map(person=>[person.owner+':'+person.id,person])).values()].map(person=>{
-  const confirmedDays=new Set(state.days.filter(day=>state.confirmed.some(g=>g.owner===person.owner&&g.day===day&&g.people.includes(person.id))));
-  const correction=corrections.find(c=>c.user_id===person.owner&&c.person_id===person.id);
+ const correctionsByPerson=new Map(corrections.map(c=>[JSON.stringify([c.user_id,c.person_id]),c]));
+ const counts={members:0,guests:0,total:0};
+ const countsByDay=new Map(state.days.map(date=>[date,{date,members:0,guests:0,total:0}]));
+ const memberDays=new Map<string,Array<string>>();
+ for(const [key,person] of new Map(activePeople.map(person=>[JSON.stringify([person.owner,person.id]),person]))){
+  const confirmedDays=attendance.confirmedDays(person.owner,person.id);
+  const correction=correctionsByPerson.get(key);
   const removed=correction?parseStringArray(correction.removed_days):[],added=correction?parseStringArray(correction.added_days):[];
-  return {...person,days:state.days.filter(day=>confirmedDays.has(day)&&!removed.includes(day)||added.includes(day))};
- });
- const count=(day?:string)=>{const present=people.filter(p=>day?p.days.includes(day):p.days.length>0),memberCount=present.filter(p=>p.member).length;return {members:memberCount,guests:present.length-memberCount,total:present.length};};
- const crew=members.flatMap(member=>{const days=people.find(p=>p.member&&p.id===member.id)?.days??[];return days.length?[{...member,days}]:[];});
- return {crew,crewCounts:{...count(),days:state.days.map(date=>({date,...count(date)}))}};
+  const days=state.days.filter(day=>confirmedDays?.has(day)&&!removed.includes(day)||added.includes(day));
+  if(!days.length){continue;}
+  if(person.member){memberDays.set(person.id,days);}
+  const kind=person.member?'members':'guests';
+  counts[kind]++;counts.total++;
+  for(const day of days){
+   const daily=countsByDay.get(day);
+   if(daily){daily[kind]++;daily.total++;}
+  }
+ }
+ const crew=members.flatMap(member=>{const days=memberDays.get(member.id);return days?[{...member,days}]:[];});
+ return {crew,crewCounts:{...counts,days:[...countsByDay.values()]}};
 }

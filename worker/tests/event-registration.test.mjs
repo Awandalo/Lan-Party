@@ -180,6 +180,74 @@ void test('a recreated account receives no reservation after deletion and joins 
 },29));
 
 
+void test('full account deletion preserves historical totals and waitlist order with bounded D1 calls',t=>local(async f=>{
+ const {id,a,b,c,days,change,read}=await setup(f,1),later=await f.user();
+ assert.equal((await change(a,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
+ assert.equal((await change(b,'save',{draft:{days:[days[0]],guests:[guest([days[0]])]}})).status,200);
+ assert.equal((await change(c,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
+ assert.equal((await change(later,'save',{draft:{days:[days[0]],guests:[]}})).status,200);
+ const location=await f.sql('SELECT location_id FROM events WHERE id=?',id).first('location_id');
+ const time=await f.sql('SELECT unixepoch() now').first('now');
+ const histories=Array.from({length:30},(_,index)=>({
+  event:randomUUID(),day:randomUUID(),registration:randomUUID(),guestId:randomUUID(),
+  publication:['published','archived','cancelled','published','published'][index%5],
+  cancelled:index%5===3,future:index%5===4,
+ }));
+ const historyStatements=[];
+ for(const {event,day,registration,guestId,publication,cancelled,future} of histories){
+  const starts=future?time+3600:1,ends=starts+600;
+  historyStatements.push(
+   f.sql("INSERT INTO events(id,location_id,slug,title,description,publication_status,created_at,updated_at) VALUES (?,?,?,'Fictional history','Local fixture',?,0,0)",event,location,event,publication),
+   f.sql("INSERT INTO event_days(id,event_id,attendance_date,starts_at,ends_at,created_at,updated_at) VALUES (?,?,'2030-10-25',?,?,0,0)",day,event,starts,ends),
+   f.sql("INSERT INTO event_management(event_id,starts_at,ends_at,venue,capacity,max_guests) VALUES (?,?,?,'{}',4,1)",event,starts,ends),
+   f.sql('INSERT INTO registrations(id,user_id,event_id,status,registered_at,cancelled_at,created_at,updated_at) VALUES (?,?,?,?,0,?,0,0)',registration,a.id,event,cancelled?'cancelled':'registered',cancelled?0:null),
+   f.sql('INSERT INTO registration_days VALUES (?,?,?,0)',registration,event,day),
+   f.sql('INSERT INTO event_registration_parties VALUES (?,?)',registration,JSON.stringify({days:['2030-10-25'],guests:[{id:guestId,name:'Fictional Guest',email:'history@example.test',days:['2030-10-25']}]})),
+  );
+  if(!cancelled&&publication!=='cancelled'){
+   historyStatements.push(f.sql("INSERT INTO event_registration_places VALUES (?,?,?,?,'confirmed',1),(?,?,?,?,'confirmed',1)",registration,event,day,a.id,registration,event,day,guestId));
+  }
+ }
+ await f.db.batch(historyStatements);
+ await f.sql("INSERT INTO auth_recent_authentication(session_digest,user_id,auth_version,method,authenticated_at,expires_at) VALUES (?,?,0,'password',unixepoch(),unixepoch()+300)",a.digest,a.id).run();
+ const remove=()=>f.request('auth/lifecycle/delete',a,{confirm:'DELETE',acknowledged:true},{'X-CSRF-Token':a.csrf,'X-Fixture-Read-Profile':'1'});
+ const places=async()=> (await f.sql('SELECT person_id,state,queue_sequence FROM event_registration_places WHERE event_id=? ORDER BY queue_sequence,person_id',id).all()).results;
+ const before=await places();
+ await f.sql("CREATE TRIGGER fixture_fail_account_delete BEFORE DELETE ON users BEGIN SELECT RAISE(ABORT,'fictional rollback'); END").run();
+ assert.equal((await remove()).status,503);
+ assert.deepEqual(await places(),before);
+ assert.equal(await f.sql('SELECT count(*) n FROM anonymous_event_registrations').first('n'),0);
+ assert.equal(await f.sql('SELECT count(*) n FROM registrations WHERE user_id=?',a.id).first('n'),31);
+ assert.equal(await f.sql('SELECT status FROM users WHERE id=?',a.id).first('status'),'active');
+ await f.sql('DROP TRIGGER fixture_fail_account_delete').run();
+ const futureEvent=histories.find(h=>h.future).event;
+ await f.sql(`CREATE TRIGGER fixture_reopen_registration AFTER INSERT ON account_lifecycle WHEN NEW.state='deleting'
+  BEGIN UPDATE events SET registration_status='open' WHERE id='${futureEvent}'; END`).run();
+ assert.equal((await remove()).status,503);
+ assert.equal(await f.sql('SELECT registration_status FROM events WHERE id=?',futureEvent).first('registration_status'),'closed');
+ assert.equal(await f.sql('SELECT count(*) n FROM registrations WHERE user_id=?',a.id).first('n'),31);
+ assert.deepEqual(await places(),before);
+ await f.sql('DROP TRIGGER fixture_reopen_registration').run();
+ const response=await remove();
+ assert.equal(response.status,200,await response.clone().text());
+ assert.match(response.headers.get('Set-Cookie'),/Max-Age=0/i);
+ const rows=(await f.sql('SELECT event_id,total FROM anonymous_event_registrations').all()).results;
+ const perDay=(await f.sql('SELECT event_day_id,total FROM anonymous_day_registrations').all()).results;
+ const completed=histories.filter(h=>!h.future&&!h.cancelled&&h.publication!=='cancelled');
+ assert.deepEqual(new Map(rows.map(r=>[r.event_id,r.total])),new Map(completed.map(h=>[h.event,2])));
+ assert.deepEqual(new Map(perDay.map(r=>[r.event_day_id,r.total])),new Map(completed.map(h=>[h.day,2])));
+ assert.equal(await f.sql('SELECT count(*) n FROM users WHERE id=?',a.id).first('n'),0);
+ assert.equal(await f.sql('SELECT count(*) n FROM registrations WHERE user_id=?',a.id).first('n'),0);
+ assert.deepEqual(await places(),before.filter(p=>p.person_id!==a.id).map(p=>p.person_id===c.id?{...p,state:'confirmed'}:p));
+ assert.ok((await read(b)).own.places.every(p=>p.status==='waitlisted'&&p.position===1));
+ assert.equal((await read(later)).own.places[0].position,2);
+ const calls=Number(response.headers.get('X-Fixture-D1-Calls'));
+ const statements=Number(response.headers.get('X-Fixture-D1-Batch-Statements'));
+ t.diagnostic('Full deletion request across 30 historical events and 1 open event: '+calls+' D1 calls, '+statements+' batched SQL statements');
+ assert.ok(calls>0&&calls<=40,'The deletion request should leave at least ten calls of headroom under the D1 Free limit');
+ assert.ok(statements>0&&statements<=65,'Historical deletion should use set-based writes');
+},45));
+
 void test('manager can change 40 places to 20 with existing registrations without changing the venue snapshot',()=>local(async f=>{
  const {id,a,b,admin,read,change,days}=await setup(f,40);
  assert.equal((await change(a,'save',{draft:{days,guests:[guest([days[1]])]}})).status,200);

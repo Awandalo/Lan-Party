@@ -80,6 +80,63 @@ void test('larger confirmed recipient sets continue in bounded chunks without re
  assert.equal((await s.send(next)).status,200);assert.equal((await s.mails()).length,6);assert.equal(new Set((await s.mails()).map(m=>m.idempotencyKey)).size,6);
 },35));
 
+void test('complete hosted DEV payment send leaves headroom for one through five recipients',async t=>{
+ const totals=[];
+ for(let size=1;size<=5;size++){await local(async f=>{
+  const s=await paymentExample(f,{includeGuest:size>1});
+  for(let index=2;index<size;index++){
+   const member=await f.user();
+   const response=await f.request('event-registration/'+s.id,member,{action:'save',revision:await s.revision(),operationId:randomUUID(),draft:{days:[s.days[0]],guests:[]}},proof(member));
+   assert.equal(response.status,200,await response.clone().text());
+  }
+  await s.finalize();
+  const preview=await s.preview();
+  assert.equal(preview.recipients.length,size);
+  const response=await s.send(preview,{},{
+   'X-Fixture-Read-Profile':'1',
+   'X-Fixture-Dev-Allowlist':JSON.stringify(preview.recipients.map(r=>r.email)),
+   Origin:'https://dev.lan-party.club',
+  });
+  assert.equal(response.status,200,await response.clone().text());
+  assert.deepEqual(await response.json(),{revision:preview.revision+1,stopped:false,remaining:0});
+  const calls=Number(response.headers.get('X-Fixture-D1-Calls'));
+  assert.ok(calls>0);
+  totals.push(calls);
+  const receipts=(await f.sql("SELECT m.state,m.provider_id FROM event_payment_info_emails m JOIN event_bills b ON b.id=m.bill_id WHERE b.event_id=?",s.id).all()).results;
+  assert.equal(receipts.length,size);
+  assert.ok(receipts.every(r=>r.state==='sent'&&r.provider_id));
+  const attempts=await f.sql('SELECT sum(attempts) n FROM auth_email_daily_budget').first('n');
+  const messages=await (await f.fetch('http://127.0.0.1:5173/fixture-payment-provider')).json();
+  assert.equal(attempts,size);
+  assert.equal(messages.length,size);
+ },36);}
+ t.diagnostic('D1 calls including route, claim, budget and receipts: '+totals.join(', '));
+ assert.ok(totals.every((calls,index)=>calls+index+1<=40),'D1 and provider calls should leave at least ten calls of headroom under the Free limit');
+});
+
+void test('claimed payment emails stop before disclosure when live sender or recipient details change',async()=>{
+ for(const change of ['session','permission','member address','guest draft']){await local(async f=>{
+  const s=await paymentExample(f);
+  await s.finalize();
+  const preview=await s.preview();
+  const changes={
+   session:`UPDATE auth_sessions SET revoked_at=unixepoch() WHERE user_id='${s.admin.id}'`,
+   permission:`DELETE FROM user_roles WHERE user_id='${s.admin.id}'`,
+   'member address':`UPDATE users SET email='replacement@example.test',email_normalized='replacement@example.test' WHERE id='${s.member.id}'`,
+   'guest draft':`UPDATE event_registration_parties SET draft=json_set(draft,'$.guests[0].email','replacement@example.test')
+    WHERE registration_id=(SELECT id FROM registrations WHERE event_id='${s.id}' AND user_id='${s.member.id}')`,
+  };
+  await f.sql(`CREATE TRIGGER fixture_payment_after_claim AFTER INSERT ON event_payment_info_emails
+   WHEN NEW.recipient_key='member' BEGIN ${changes[change]}; END`).run();
+  const response=await s.send(preview);
+  assert.equal(response.status,200,await response.clone().text());
+  assert.deepEqual(await response.json(),{revision:preview.revision+1,stopped:true,remaining:0},change);
+  assert.deepEqual(await s.mails(),[],change);
+  const states=(await f.sql('SELECT state,provider_id FROM event_payment_info_emails ORDER BY recipient_key').all()).results;
+  assert.deepEqual(states,[{state:'failed',provider_id:null},{state:'failed',provider_id:null}],change);
+ },35);}
+});
+
 void test('failed audit rolls back claims/revision before sending; deactivated owners and their guests are excluded',()=>local(async f=>{
  const s=await paymentExample(f);await s.finalize();const p=await s.preview();
  await f.sql("CREATE TRIGGER reject_payment_audit BEFORE INSERT ON event_activity BEGIN SELECT RAISE(ABORT,'Fictional audit failure'); END").run();

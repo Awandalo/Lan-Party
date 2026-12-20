@@ -14,6 +14,7 @@ import {effectiveRegisteredAttendance,registrationReady,registrationSnapshot,reg
 import {UUID} from './uuid';
 import {deliverRegistrationNotifications} from './event-registration-mail';
 import {achievementsReady,memberAchievementRanks} from './achievement-data';
+import {indexRegistrationAttendance} from '../src/lib/registration-allocation';
 
 const reply=(status:number,data:unknown)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Vary':'Cookie, X-LAN-Session-Proof','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
 export async function eventRegistration(request:Request,env:AuthenticationEnvironment,ctx:ExecutionContext){
@@ -34,7 +35,8 @@ export async function eventRegistration(request:Request,env:AuthenticationEnviro
   if(request.method==='GET'){
    const snapshot=await registrationSnapshot(env.DB,match[2]);
    if(!manager&&(snapshot.meta.publication_status!=='published'||snapshot.meta.is_listed!==1)){return reply(404,{error:'Event not found'});}
-   const data={...registrationProjection(snapshot,account.userId,manager),...(!manager && await effectiveRegisteredAttendance(env.DB,match[2],snapshot))};
+   const attendance=indexRegistrationAttendance(snapshot.state);
+   const data={...registrationProjection(snapshot,account.userId,manager,attendance),...(!manager && await effectiveRegisteredAttendance(env.DB,match[2],snapshot,attendance))};
    if(await achievementsReady(env.DB)){
     const ids=[...data.crew.map(m=>m.id),...(data.participants??[]).filter(p=>p.kind==='Member').map(p=>p.id)];
     const badges=(await env.DB.prepare("SELECT s.user_id,s.selected_code FROM member_achievement_showcase s JOIN users u ON u.id=s.user_id WHERE u.status='active' AND s.user_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).all<{user_id:string;selected_code:string|null}>()).results;
