@@ -14,7 +14,12 @@ before(async()=>{
  import app from './worker/index';import {sessionCsrfToken} from './worker/auth/csrf';import {generateToken,digestToken} from './worker/auth/tokens';
  import {localMailbox,EmailDeliveryError} from './worker/auth/email';
  import {deleteAccount} from './worker/auth/account-deletion';
- let paymentOutcome='sent';const paymentMessages=[];let rejectRegistrationMail=false;const originalMail=localMailbox.send.bind(localMailbox);localMailbox.send=async mail=>{if(rejectRegistrationMail&&mail.purpose==='event-registration')throw Error('Fictional mail failure');if(mail.purpose==='event-payment'){paymentMessages.push(mail);if(paymentOutcome!=='sent')throw new EmailDeliveryError(paymentOutcome);await originalMail(mail);return {id:crypto.randomUUID()};}return originalMail(mail);};
+ let paymentOutcome='sent';const paymentMessages=[],providerMessages=[];let rejectRegistrationMail=false;const originalMail=localMailbox.send.bind(localMailbox);localMailbox.send=async mail=>{if(rejectRegistrationMail&&mail.purpose==='event-registration')throw Error('Fictional mail failure');if(mail.purpose==='event-payment'){paymentMessages.push(mail);if(paymentOutcome!=='sent')throw new EmailDeliveryError(paymentOutcome);await originalMail(mail);return {id:crypto.randomUUID()};}return originalMail(mail);};
+ globalThis.fetch=async(url,options)=>{
+  if(String(url)!=='https://api.resend.com/emails')throw Error('External requests are disabled in this fixture');
+  providerMessages.push(JSON.parse(options.body));
+  return Response.json({id:crypto.randomUUID()});
+ };
  const background=new Set();
  export default{async fetch(request,env,ctx){const path=new URL(request.url).pathname;
  if(!path.startsWith('/api/'))env={...env,ASSETS:{fetch:async asset=>new URL(asset.url).pathname==='/index.html'
@@ -22,6 +27,7 @@ before(async()=>{
   :new Response(null,{status:404})}};
  if(path==='/fixture-news-delete'){await deleteAccount(env.DB,request.headers.get('X-Fixture-Actor'),0,request.headers.get('X-Fixture-Digest'));return new Response('deleted');}
  if(path==='/fixture-payment-emails')return Response.json(paymentMessages);
+ if(path==='/fixture-payment-provider')return Response.json(providerMessages);
  if(path==='/fixture-news-comment-maintenance'){const tasks=[];await app.scheduled({cron:'0 3 * * *'},{...env,AUTH_ENVIRONMENT:'dev'},{waitUntil:task=>tasks.push(task)});await Promise.all(tasks);return new Response('purged');}
  if(path==='/fixture-drain'){await Promise.all([...background]);return new Response('drained');}
  if(path==='/fixture-registration-maintenance'){await app.scheduled({cron:'0 3 * * *'},{...env,AUTH_ENVIRONMENT:'dev'},ctx);return new Response('scheduled');}
@@ -57,14 +63,29 @@ before(async()=>{
    return app.fetch(request,{...env,DB:db},ctx);
   }
   if(request.headers.get('X-Fixture-Read-Profile')==='1'){
-   const sqls=[],tasks=[];
-   const statement=(value,sql)=>new Proxy(value,{get(target,key){if(key==='bind')return(...args)=>statement(target.bind(...args),sql);const entry=Reflect.get(target,key);if(['first','all','run'].includes(key))return(...args)=>{sqls.push(sql);return entry.apply(target,args);};return typeof entry==='function'?entry.bind(target):entry;}});
-   const db=new Proxy(env.DB,{get(target,key){if(key==='prepare')return sql=>statement(target.prepare(sql),sql);const entry=Reflect.get(target,key);return typeof entry==='function'?entry.bind(target):entry;}});
+   const sqls=[],tasks=[],prepared=new WeakMap();let batches=0;
+   const statement=(value,sql)=>{
+    const wrapped=new Proxy(value,{get(target,key){if(key==='bind')return(...args)=>statement(target.bind(...args),sql);const entry=Reflect.get(target,key);if(['first','all','run'].includes(key))return(...args)=>{sqls.push(sql);return entry.apply(target,args);};return typeof entry==='function'?entry.bind(target):entry;}});
+    prepared.set(wrapped,value);
+    return wrapped;
+   };
+   const db=new Proxy(env.DB,{get(target,key){
+    if(key==='prepare')return sql=>statement(target.prepare(sql),sql);
+    if(key==='batch')return statements=>{batches++;return target.batch(statements.map(s=>prepared.get(s)));};
+    const entry=Reflect.get(target,key);return typeof entry==='function'?entry.bind(target):entry;
+   }});
+   const allowlist=request.headers.get('X-Fixture-Dev-Allowlist');
+   if(allowlist&&path.startsWith('/api/event-finance/')){
+    const devOrigin='https://dev.lan-party.club';
+    request=new Request(devOrigin+path,request);
+    env={...env,AUTH_ENVIRONMENT:'dev',AUTH_SESSION_MODE:'hosted-dev',AUTH_PUBLIC_ORIGIN:devOrigin,AUTH_EMAIL_TRANSPORT:'resend',AUTH_DEV_RECIPIENT_ALLOWLIST:allowlist,RESEND_API_KEY:'fictional-fixture-key',AUTH_EMAIL_PROVIDER_DAILY_LIMIT:'100',AUTH_EMAIL_PROVIDER_MONTHLY_LIMIT:'3000'};
+   }
    const response=await app.fetch(request,{...env,DB:db},{waitUntil:p=>tasks.push(p)});
    response.headers.set('X-Fixture-Background-Cleanup',String(tasks.length));
    response.headers.set('X-Fixture-Role-Schema-Reads',String(sqls.filter(s=>s.includes("name IN ('rbac_state','role_activity')")).length));
    response.headers.set('X-Fixture-Feedback-Schema-Reads',String(sqls.filter(s=>s.includes("name IN ('feedback_requests','feedback_events','feedback_reads')")).length));
    response.headers.set('X-Fixture-Foreground-Queries',String(sqls.length));
+   response.headers.set('X-Fixture-D1-Calls',String(sqls.length+batches));
    for(const task of tasks)ctx.waitUntil(task);
    return response;
   }
