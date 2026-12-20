@@ -22,17 +22,23 @@ export async function reviewSnapshot(db:D1Database,id:string,userId:string){
   db.prepare('SELECT d.attendance_date AS day,v.excluded,v.added FROM event_review_anonymous_days v JOIN event_days d ON d.id=v.event_day_id WHERE d.event_id=?').bind(id),
   db.prepare('SELECT action,person_name AS personName,reason,detail,occurred_at AS occurredAt FROM event_review_activity WHERE event_id=? ORDER BY sequence DESC LIMIT 20').bind(id)
  ]);
+ const registrationIds=new Map(rows[1].results.map(r=>[r.user_id,r.id]));
+ const corrections=new Map(rows[0].results.map(r=>[JSON.stringify([r.registration_id,r.person_id]),r]));
+ const anonymousByDay=new Map(rows[4].results.map(r=>[r.day,r]));
  const projection=registrationProjection(snapshot,userId,true);
  const people=(projection.participants??[]).map(p=>{
-  const registrationId=rows[1].results.find(r=>r.user_id===p.owner)?.id;
+  const registrationId=registrationIds.get(p.owner);
   if(!registrationId){throw new EventError(503,'Registration history needs review before activation');}
-  const review=rows[0].results.find(r=>r.registration_id===registrationId&&r.person_id===p.id);
+  const review=corrections.get(JSON.stringify([registrationId,p.id]));
   const removed=review?parseStringArray(String(review.removed_days)):[];
   const added=review?parseStringArray(String(review.added_days)):[];
   const confirmed=p.places.filter(d=>d.status==='confirmed').map(d=>d.day);
   return {registrationId,owner:p.owner,id:p.id,name:p.name,kind:p.kind,confirmed,days:snapshot.state.days.filter(d=>confirmed.includes(d)&&!removed.includes(d)||added.includes(d)),complimentary:review?.complimentary===1};
  });
- const anonymousDays=projection.days.map(d=>({date:d.date,total:Math.max(0,Number(snapshot.meta.anonymousDays[d.date]??0)-Number(rows[4].results.find(r=>r.day===d.date)?.excluded??0)+Number(rows[4].results.find(r=>r.day===d.date)?.added??0))}));
+ const anonymousDays=projection.days.map(({date})=>{
+  const adjustment=anonymousByDay.get(date);
+  return {date,total:Math.max(0,Number(snapshot.meta.anonymousDays[date]??0)-Number(adjustment?.excluded??0)+Number(adjustment?.added??0))};
+ });
  return {snapshot,people,anonymousDays,deletedAccounts:Number(rows[3].results[0]?.deleted_accounts??0),
   anonymousPeople:Math.max(0,Number(snapshot.meta.anonymousTotal??0)-Number(rows[3].results[0]?.excluded_people??0)+Number(rows[3].results[0]?.added_people??0)),
   settings:rows[2].results[0]??{payment_url:'',instructions:''},activity:rows[5].results};

@@ -1,11 +1,11 @@
 import {errorMessage} from '../lib/frontend-response';
-import {useState} from 'react';
+import {useMemo,useState} from 'react';
 import {registrationPreviewEnabled} from '../lib/registration-preview-mode';
 import EventRegistrationWizard from '../components/EventRegistrationWizard';
 import RegistrationSummary from '../components/RegistrationSummary';
 import type {RegistrationDraft} from '../lib/event-registration';
 import {registrationDate,registrationDayHours} from '../lib/event-registration';
-import {changeRegistration,remaining,ownPlaces,confirmedMembers} from '../lib/registration-preview-model';
+import {changeRegistration,remaining,ownPlaces,confirmedMembers,indexRegistrationAttendance} from '../lib/registration-preview-model';
 import type {PreviewCommand,PreviewRegistrationState} from '../lib/registration-preview-model';
 import '../CSS/Roles_style.css';
 import '../CSS/EventDetails_style.css';
@@ -24,8 +24,9 @@ function Preview(){
  const [state,setState]=useState(initial),[viewer,setViewer]=useState('alice'),[editing,setEditing]=useState(false),[message,setMessage]=useState(''),[cancelConfirm,setCancelConfirm]=useState(false),[capacity,setCapacity]=useState('3');
  const [selectedDay,setSelectedDay]=useState<string|null>(null);
  const [dayArtwork]=useState(()=>Array.from({length:3},()=>1+Math.floor(Math.random()*10)));
- const own=state.parties.find(p=>p.owner===viewer&&p.active),places=ownPlaces(state,viewer),member=members.find(m=>m.id===viewer),mutable=state.open&&!state.ended&&!state.cancelled;
- const roster=confirmedMembers(state,members,selectedDay);
+ const attendance=useMemo(()=>indexRegistrationAttendance(state),[state]);
+ const own=state.parties.find(p=>p.owner===viewer&&p.active),places=ownPlaces(state,viewer,attendance),member=members.find(m=>m.id===viewer),mutable=state.open&&!state.ended&&!state.cancelled;
+ const roster=confirmedMembers(state,members,selectedDay,attendance);
  // Resolve model errors before React's updater so errors remain inline.
  function apply(command:PreviewCommand){try{const next=changeRegistration(state,state.revision,command);setState(next);setMessage('Local change applied. No email was sent.');return true;}catch(error){setMessage(errorMessage(error,'The result could not be confirmed.'));return false;}}
  function save(draft:RegistrationDraft){if(apply({action:'save',owner:viewer,draft})){setEditing(false);}}
