@@ -63,7 +63,7 @@ before(async()=>{
    return app.fetch(request,{...env,DB:db},ctx);
   }
   if(request.headers.get('X-Fixture-Read-Profile')==='1'){
-   const sqls=[],tasks=[],prepared=new WeakMap();let batches=0;
+   const sqls=[],tasks=[],prepared=new WeakMap();let batches=0,batchStatements=0;
    const statement=(value,sql)=>{
     const wrapped=new Proxy(value,{get(target,key){if(key==='bind')return(...args)=>statement(target.bind(...args),sql);const entry=Reflect.get(target,key);if(['first','all','run'].includes(key))return(...args)=>{sqls.push(sql);return entry.apply(target,args);};return typeof entry==='function'?entry.bind(target):entry;}});
     prepared.set(wrapped,value);
@@ -71,7 +71,7 @@ before(async()=>{
    };
    const db=new Proxy(env.DB,{get(target,key){
     if(key==='prepare')return sql=>statement(target.prepare(sql),sql);
-    if(key==='batch')return statements=>{batches++;return target.batch(statements.map(s=>prepared.get(s)));};
+    if(key==='batch')return statements=>{batches++;batchStatements+=statements.length;return target.batch(statements.map(s=>prepared.get(s)));};
     const entry=Reflect.get(target,key);return typeof entry==='function'?entry.bind(target):entry;
    }});
    const allowlist=request.headers.get('X-Fixture-Dev-Allowlist');
@@ -86,6 +86,7 @@ before(async()=>{
    response.headers.set('X-Fixture-Feedback-Schema-Reads',String(sqls.filter(s=>s.includes("name IN ('feedback_requests','feedback_events','feedback_reads')")).length));
    response.headers.set('X-Fixture-Foreground-Queries',String(sqls.length));
    response.headers.set('X-Fixture-D1-Calls',String(sqls.length+batches));
+   response.headers.set('X-Fixture-D1-Batch-Statements',String(batchStatements));
    for(const task of tasks)ctx.waitUntil(task);
    return response;
   }

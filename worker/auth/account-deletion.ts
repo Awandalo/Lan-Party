@@ -18,8 +18,8 @@ export async function prepareAccountDeletion(db:D1Database,userId:string,version
 }
 export async function deleteAccount(db:D1Database,userId:string,version:number,digest:string){
  const guard=await prepareAccountDeletion(db,userId,version,digest);
- const registrations=await registrationRemoval(db,userId);
  const managedRegistration=await registrationReady(db);
+ const registrations=managedRegistration?await registrationRemoval(db,userId):{statements:[],operations:[]};
  const completed=`e.publication_status IN ('published','archived')
  AND EXISTS(SELECT 1 FROM event_days d WHERE d.event_id=e.id AND d.status='scheduled')
  AND ${managedRegistration?"coalesce((SELECT m.ends_at FROM event_management m WHERE m.event_id=e.id),":""}(SELECT max(d.ends_at) FROM event_days d WHERE d.event_id=e.id AND d.status='scheduled')${managedRegistration?')':''}<=unixepoch()`;
